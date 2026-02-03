@@ -1,0 +1,35 @@
+import { z } from 'zod';
+
+const envSchema = z.object({
+  PORT: z.coerce.number().default(3000),
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  SUPABASE_URL: z.string().url(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
+  OPENAI_API_KEY: z.string().min(1),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+let _env: Env | null = null;
+
+export function getEnv(): Env {
+  if (!_env) {
+    const result = envSchema.safeParse(process.env);
+    if (!result.success) {
+      const formatted = result.error.format();
+      const missing = Object.entries(formatted)
+        .filter(([key, val]) => key !== '_errors' && val)
+        .map(([key]) => key);
+      throw new Error(
+        `Missing or invalid environment variables: ${missing.join(', ')}`
+      );
+    }
+    _env = result.data;
+  }
+  return _env;
+}
+
+/** Reset cached env (for testing) */
+export function resetEnv(): void {
+  _env = null;
+}
