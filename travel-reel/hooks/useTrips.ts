@@ -1,4 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
+import * as FileSystem from 'expo-file-system/legacy';
+import { decode } from 'base64-arraybuffer';
 import { supabase } from '../services/supabase';
 import { Trip, TripUpdate } from '../types/database.types';
 import { useAuth } from './useAuth';
@@ -7,6 +9,10 @@ import { useAuth } from './useAuth';
 export interface TripCreateInput {
   name: string;
   description?: string;
+  destination?: string;
+  start_date?: string;  // ISO date string (YYYY-MM-DD)
+  end_date?: string;    // ISO date string (YYYY-MM-DD)
+  cover_image?: string; // URL to uploaded image
 }
 
 interface UseTripsReturn {
@@ -17,6 +23,7 @@ interface UseTripsReturn {
   createTrip: (data: TripCreateInput) => Promise<{ data: Trip | null; error: string | null }>;
   updateTrip: (id: string, data: TripUpdate) => Promise<{ error: string | null }>;
   deleteTrip: (id: string) => Promise<{ error: string | null }>;
+  uploadCoverImage: (uri: string) => Promise<{ url: string | null; error: string | null }>;
 }
 
 export function useTrips(): UseTripsReturn {
@@ -143,6 +150,46 @@ export function useTrips(): UseTripsReturn {
     [user]
   );
 
+  const uploadCoverImage = useCallback(
+    async (uri: string): Promise<{ url: string | null; error: string | null }> => {
+      if (!user) {
+        return { url: null, error: 'User not authenticated' };
+      }
+
+      try {
+        // Read image as base64 string using string literal encoding
+        // (FileSystem.EncodingType.Base64 can be undefined in some Expo versions)
+        const base64 = await FileSystem.readAsStringAsync(uri, { encoding: 'base64' });
+
+        // Generate a unique file name with timestamp
+        const timestamp = Date.now();
+        const filePath = `${user.id}/${timestamp}.jpg`;
+
+        // Upload to Supabase Storage using decoded ArrayBuffer
+        const { error: uploadError } = await supabase.storage
+          .from('trip-covers')
+          .upload(filePath, decode(base64), {
+            contentType: 'image/jpeg',
+            upsert: false,
+          });
+
+        if (uploadError) {
+          return { url: null, error: uploadError.message };
+        }
+
+        // Get public URL
+        const { data: publicUrlData } = supabase.storage
+          .from('trip-covers')
+          .getPublicUrl(filePath);
+
+        return { url: publicUrlData.publicUrl, error: null };
+      } catch (e) {
+        return { url: null, error: e instanceof Error ? e.message : 'Unknown error uploading image' };
+      }
+    },
+    [user]
+  );
+
   // Fetch trips when user changes
   useEffect(() => {
     fetchTrips();
@@ -156,5 +203,6 @@ export function useTrips(): UseTripsReturn {
     createTrip,
     updateTrip,
     deleteTrip,
+    uploadCoverImage,
   };
 }

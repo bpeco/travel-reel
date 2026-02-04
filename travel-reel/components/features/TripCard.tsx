@@ -5,7 +5,9 @@ import {
   Text,
   StyleSheet,
 } from 'react-native';
-import { colors, spacing, borderRadius, typography, shadows } from '../../constants/theme';
+import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
+import { ChevronRight } from 'lucide-react-native';
+import { colors, spacing, borderRadius, typography, shadows, textStyles, semanticBorderRadius } from '@/constants';
 import { Trip } from '../../types/database.types';
 
 interface TripCardProps {
@@ -24,77 +26,88 @@ function formatDate(dateString: string): string {
 }
 
 export function TripCard({ trip, onPress, onLongPress }: TripCardProps) {
+  const scale = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const handlePressIn = () => {
+    scale.value = withSpring(0.98);
+  };
+
+  const handlePressOut = () => {
+    scale.value = withSpring(1);
+  };
+
   return (
-    <TouchableOpacity
-      style={styles.container}
-      onPress={onPress}
-      onLongPress={onLongPress}
-      activeOpacity={0.7}
-      delayLongPress={500}
-    >
-      <View style={styles.content}>
-        <View style={styles.textContainer}>
-          <Text style={styles.name} numberOfLines={1}>
-            {trip.name}
-          </Text>
-          {trip.description && (
-            <Text style={styles.description} numberOfLines={2}>
-              {trip.description}
+    <Animated.View style={animatedStyle}>
+      <TouchableOpacity
+        style={styles.container}
+        onPress={onPress}
+        onLongPress={onLongPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        activeOpacity={1}
+        delayLongPress={500}
+      >
+        <View style={styles.content}>
+          <View style={styles.textContainer}>
+            <Text style={styles.name} numberOfLines={1}>
+              {trip.name}
             </Text>
-          )}
-          <Text style={styles.date}>
-            Created {trip.created_at ? formatDate(trip.created_at) : 'Unknown'}
-          </Text>
+            {trip.description && (
+              <Text style={styles.description} numberOfLines={2}>
+                {trip.description}
+              </Text>
+            )}
+            <Text style={styles.date}>
+              Created {trip.created_at ? formatDate(trip.created_at) : 'Unknown'}
+            </Text>
+          </View>
+          <View style={styles.chevronContainer}>
+            <ChevronRight size={20} color={colors.light.mutedForeground} />
+          </View>
         </View>
-        <View style={styles.chevronContainer}>
-          <Text style={styles.chevron}>›</Text>
-        </View>
-      </View>
-    </TouchableOpacity>
+      </TouchableOpacity>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.lg,
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xs,
-    ...shadows.md,
+    backgroundColor: colors.light.card,
+    borderRadius: semanticBorderRadius.card,
+    marginHorizontal: spacing[4],
+    marginVertical: spacing[1],
+    ...shadows.card,
   },
   content: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: spacing.md,
+    padding: spacing[4],
   },
   textContainer: {
     flex: 1,
-    marginRight: spacing.sm,
+    marginRight: spacing[2],
   },
   name: {
-    fontSize: typography.fontSize.lg,
-    fontWeight: typography.fontWeight.semibold,
-    color: colors.textPrimary,
-    marginBottom: spacing.xs,
+    ...textStyles.h5,
+    color: colors.light.foreground,
+    marginBottom: spacing[1],
   },
   description: {
-    fontSize: typography.fontSize.sm,
-    color: colors.textSecondary,
-    lineHeight: typography.fontSize.sm * typography.lineHeight.normal,
-    marginBottom: spacing.xs,
+    ...textStyles.bodySmall,
+    color: colors.light.mutedForeground,
+    marginBottom: spacing[1],
   },
   date: {
-    fontSize: typography.fontSize.xs,
-    color: colors.textMuted,
+    ...textStyles.caption,
+    color: colors.light.mutedForeground,
   },
   chevronContainer: {
     justifyContent: 'center',
     alignItems: 'center',
     width: 24,
-  },
-  chevron: {
-    fontSize: 24,
-    color: colors.textMuted,
-    fontWeight: typography.fontWeight.medium,
   },
 });

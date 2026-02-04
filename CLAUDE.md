@@ -64,7 +64,7 @@ Your job is to:
 | **Mobile** | Expo / React Native (TypeScript) |
 | **Navigation** | React Navigation (bottom tabs + nested stacks) |
 | **Maps** | react-native-maps (Google Maps) |
-| **Styling** | Custom styled components (travel/adventure theme) |
+| **Styling** | Design token system (colors, typography, spacing, shadows, gradients, animations) + Lucide icons + expo-linear-gradient + react-native-reanimated + expo-haptics |
 | **Auth** | Supabase Auth (email/password + Google OAuth) |
 | **Database** | Supabase PostgreSQL with RLS |
 | **Backend API** | Node.js (Express or Fastify) on Railway |
@@ -103,8 +103,15 @@ travel-reel/
 ├── utils/                # Helper functions
 │   ├── routing.ts       # Nearest-neighbor algorithm
 │   └── validation.ts    # Input validation
-├── constants/            # App constants
-│   └── theme.ts         # Colors, typography
+├── constants/            # Design token system
+│   ├── colors.ts        # Light/dark palettes, category colors
+│   ├── typography.ts    # Plus Jakarta Sans text styles
+│   ├── spacing.ts       # Tailwind-scale spacing
+│   ├── shadows.ts       # Platform-aware shadows
+│   ├── borderRadius.ts  # Semantic border radius
+│   ├── gradients.ts     # Gradient configs (sunset, ocean, etc.)
+│   ├── animations.ts    # Spring presets, timing, easing
+│   └── index.ts         # Barrel export + unified theme
 └── __tests__/           # Jest tests
 
 backend/
@@ -361,6 +368,20 @@ tools: [{
 **Screens:**
 - `app/add-reel.tsx` - URL input
 - `app/processing.tsx` - Progress indicator
+
+### Phase 4.5: Share to TravelReel
+**Goals:**
+- Install and configure `expo-share-intent` for iOS/Android share sheet
+- Build share intent handler hook (`useShareHandler`)
+- Build trip picker modal for selecting destination trip
+- Integrate share flow into root layout (auth-aware)
+- Pre-fill add-reel screen with shared URL
+
+**Key Files:**
+- `hooks/useShareHandler.ts` - Share intent capture + URL validation
+- `components/features/TripPickerModal.tsx` - Trip selection modal
+- `app/_layout.tsx` - Share intent initialization
+- `app/add-reel.tsx` - URL param pre-fill
 
 ### Phase 5: Location Validation UI
 **Goals:**

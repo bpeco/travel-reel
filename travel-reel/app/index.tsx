@@ -1,7 +1,7 @@
 import { Redirect } from 'expo-router';
 import { useAuth } from '../hooks/useAuth';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
-import { colors } from '../constants/theme';
+import { colors } from '@/constants';
 
 export default function Index() {
   const { user, initialized } = useAuth();
@@ -9,7 +9,7 @@ export default function Index() {
   if (!initialized) {
     return (
       <View style={styles.container}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={colors.light.primary} />
       </View>
     );
   }
@@ -26,6 +26,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: colors.background,
+    backgroundColor: colors.light.background,
   },
 });

@@ -1,9 +1,24 @@
-import { useEffect } from 'react';
+import { useEffect, useCallback, useState } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, ActivityIndicator, StyleSheet, Alert } from 'react-native';
+import { ShareIntentProvider, useShareIntent } from 'expo-share-intent';
+import { isValidReelUrl } from '../utils/url-validation';
+import { TripPickerModal } from '../components/features/TripPickerModal';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import {
+  useFonts,
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+} from '@expo-google-fonts/plus-jakarta-sans';
+import * as SplashScreen from 'expo-splash-screen';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
-import { colors } from '../constants/theme';
+import { colors } from '../constants/colors';
+
+SplashScreen.preventAutoHideAsync();
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, loading, initialized } = useAuth();
@@ -16,54 +31,177 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     const inAuthGroup = segments[0] === '(auth)';
 
     if (!user && !inAuthGroup) {
-      // Not signed in, redirect to login
       router.replace('/(auth)/login');
     } else if (user && inAuthGroup) {
-      // Signed in, redirect to home
       router.replace('/(tabs)');
     }
   }, [user, initialized, segments]);
 
+  // Share intent handling
+  const { shareIntent, resetShareIntent } = useShareIntent();
+  const [showTripPicker, setShowTripPicker] = useState(false);
+  const [pendingShareUrl, setPendingShareUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!initialized || !user) return;
+    if (!shareIntent?.text) return;
+
+    const url = shareIntent.text.trim();
+    if (isValidReelUrl(url)) {
+      setPendingShareUrl(url);
+      setShowTripPicker(true);
+    } else {
+      Alert.alert('Invalid URL', "This URL isn't from TikTok or Instagram");
+      resetShareIntent();
+    }
+  }, [shareIntent, initialized, user]);
+
+  const handleTripSelect = useCallback((tripId: string, tripName: string) => {
+    setShowTripPicker(false);
+    if (pendingShareUrl) {
+      router.push({
+        pathname: '/add-reel',
+        params: { tripId, tripName, url: pendingShareUrl },
+      });
+      setPendingShareUrl(null);
+      resetShareIntent();
+    }
+  }, [pendingShareUrl, router, resetShareIntent]);
+
+  const handleTripPickerClose = useCallback(() => {
+    setShowTripPicker(false);
+    setPendingShareUrl(null);
+    resetShareIntent();
+  }, [resetShareIntent]);
+
+  const handleCreateNewTrip = useCallback(() => {
+    setShowTripPicker(false);
+    // Navigate to new-trip, the share URL will be lost (user can re-share)
+    router.push('/new-trip');
+    resetShareIntent();
+  }, [router, resetShareIntent]);
+
   if (!initialized || loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={colors.light.primary} />
       </View>
     );
   }
 
-  return <>{children}</>;
-}
-
-export default function RootLayout() {
   return (
     <>
-      <StatusBar style="dark" />
-      <AuthProvider>
-        <AuthGuard>
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="(auth)" />
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen
-              name="trip/[id]"
-              options={{
-                headerShown: true,
-                headerStyle: { backgroundColor: colors.background },
-                headerTintColor: colors.primary,
-              }}
-            />
-          </Stack>
-        </AuthGuard>
-      </AuthProvider>
+      {children}
+      <TripPickerModal
+        visible={showTripPicker}
+        onSelect={handleTripSelect}
+        onClose={handleTripPickerClose}
+        onCreateNew={handleCreateNewTrip}
+      />
     </>
   );
 }
 
+export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
+  });
+
+  const onLayoutRootView = useCallback(async () => {
+    if (fontsLoaded || fontError) {
+      await SplashScreen.hideAsync();
+    }
+  }, [fontsLoaded, fontError]);
+
+  if (!fontsLoaded && !fontError) {
+    return null;
+  }
+
+  return (
+    <GestureHandlerRootView style={styles.root} onLayout={onLayoutRootView}>
+      <StatusBar style="dark" />
+      <ShareIntentProvider>
+        <AuthProvider>
+          <AuthGuard>
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.light.background },
+              }}
+            >
+              <Stack.Screen name="(auth)" />
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen
+                name="trip/[id]"
+                options={{
+                  headerShown: false,
+                }}
+              />
+              <Stack.Screen
+                name="new-trip"
+                options={{
+                  headerShown: false,
+                  presentation: 'modal',
+                }}
+              />
+              <Stack.Screen
+                name="add-reel"
+                options={{
+                  headerShown: true,
+                  headerStyle: { backgroundColor: colors.light.background },
+                  headerTintColor: colors.light.primary,
+                  headerShadowVisible: false,
+                }}
+              />
+              <Stack.Screen
+                name="processing"
+                options={{
+                  headerShown: true,
+                  headerStyle: { backgroundColor: colors.light.background },
+                  headerTintColor: colors.light.primary,
+                  headerShadowVisible: false,
+                  gestureEnabled: false,
+                  headerBackVisible: false,
+                }}
+              />
+              <Stack.Screen
+                name="locations"
+                options={{
+                  headerShown: true,
+                  headerStyle: { backgroundColor: colors.light.background },
+                  headerTintColor: colors.light.primary,
+                  headerShadowVisible: false,
+                }}
+              />
+              <Stack.Screen
+                name="itinerary/[id]"
+                options={{
+                  headerShown: true,
+                  headerStyle: { backgroundColor: colors.light.background },
+                  headerTintColor: colors.light.primary,
+                  headerShadowVisible: false,
+                }}
+              />
+            </Stack>
+          </AuthGuard>
+        </AuthProvider>
+      </ShareIntentProvider>
+    </GestureHandlerRootView>
+  );
+}
+
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: colors.background,
+    backgroundColor: colors.light.background,
   },
 });

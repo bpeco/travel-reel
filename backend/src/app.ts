@@ -2,6 +2,8 @@ import Fastify, { FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
 import { processReelRoute } from './routes/process-reel';
 import { jobRoute } from './routes/job';
+import { locationsRoute } from './routes/locations';
+import { itinerariesRoute } from './routes/itineraries';
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
@@ -23,6 +25,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   // Routes
   await app.register(processReelRoute);
   await app.register(jobRoute);
+  await app.register(locationsRoute);
+  await app.register(itinerariesRoute);
 
   return app;
 }

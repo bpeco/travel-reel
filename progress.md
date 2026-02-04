@@ -1,7 +1,7 @@
 # Travel-Reel: Implementation Progress
 
-**Last Updated:** 2026-02-02
-**Current Feature:** Feature 4 (Backend - Location Extraction)
+**Last Updated:** 2026-02-04
+**Current Feature:** Feature 8 (Share to TravelReel)
 
 ---
 
@@ -166,107 +166,362 @@
 ---
 
 ## Feature 4: Backend - Location Extraction
-**Status:** ⏳ Up Next
-**Tested:** ❌
+**Status:** ✅ Complete
+**Tested:** ✅
 
 ### What This Feature Does
-- Use Claude API to extract locations from transcript
+- Use OpenAI gpt-4o-mini to extract locations from transcript (structured JSON output)
 - Validate if content is travel-related
-- Return locations with confidence levels
-- Geocode with Google Places API
+- Return locations with categories
+- Geocode with Google Places API (Text Search)
+- Cache geocoded locations in Supabase
+- Deduplicate previously processed reel URLs
 
 ### Completion Criteria
-- [ ] Extracts location names from transcript
-- [ ] Flags non-travel reels
-- [ ] Returns confidence level per location
-- [ ] Geocodes locations (lat/lng)
-- [ ] Caches geocoding results
+- [x] Extracts location names from transcript
+- [x] Flags non-travel reels
+- [x] Returns category per location
+- [x] Geocodes locations (lat/lng) via Google Places
+- [x] Caches geocoding results in `locations` table
+- [x] Deduplicates already-processed URLs (copies location extractions)
 
 ### Tests Required
-- [ ] Extracts locations correctly
-- [ ] Rejects non-travel content
-- [ ] Geocoding works for valid locations
+- [x] Location extraction service - 12 tests (travel content, non-travel, empty, error handling)
+- [x] Places geocoding service - 10 tests (success, not found, error, caching)
+- [x] Integration tests - 15 tests (full pipeline, deduplication, rejected URLs)
+- [x] All 37 backend tests pass
+
+### Files Created/Modified
+- `backend/src/services/location-extraction.service.ts` - OpenAI gpt-4o-mini extraction
+- `backend/src/services/places.service.ts` - Google Places Text Search geocoding
+- `backend/src/routes/process-reel.ts` - Updated with full pipeline (extraction + geocoding + dedup)
+- `backend/src/services/supabase.service.ts` - Added location cache/extraction DB ops
+- `backend/src/types/job.types.ts` - Added ExtractedLocation, ResolvedLocation types
+- `backend/src/types/api.types.ts` - Updated JobStatusResponse with locations
+- `backend/src/config/env.ts` - Added GOOGLE_PLACES_API_KEY, OPENAI_API_KEY
+- `backend/tests/unit/location-extraction.service.test.ts` - 12 tests
+- `backend/tests/unit/places.service.test.ts` - 10 tests
+- `backend/tests/integration/process-reel.test.ts` - Updated to 15 tests
+
+### Notes
+- Used OpenAI gpt-4o-mini instead of Claude for extraction (cost-effective, JSON mode)
+- Google Places Text Search API used for geocoding (more flexible than Autocomplete for known place names)
+- Deduplication: if a URL was already processed successfully, copies existing location extractions instead of re-downloading/transcribing
 
 ---
 
 ## Feature 5: Reel Processing UI
-**Status:** 🔒 Blocked (Features 2, 3, 4 required)  
-**Tested:** ❌
+**Status:** ✅ Complete
+**Tested:** ✅
 
 ### What This Feature Does
-- "Add Reel" screen with URL input
-- Progress indicator during processing
-- Deep link support (share from TikTok/Instagram)
-- Rate limit tracking (10 reels/month)
+- "Add Reel" screen with URL input + paste from clipboard
+- Processing screen with animated progress bar + step checklist
+- Locations result screen (placeholder for Feature 6 map+validation)
+- Client-side URL validation (TikTok/Instagram)
+- User-friendly error messages for all HTTP error codes
+- Job polling (2.5s interval) with auto-stop on completion/failure
 
 ### Completion Criteria
-- [ ] User can paste URL
-- [ ] Shows progress: downloading → transcribing → extracting
-- [ ] Deep links auto-open app
-- [ ] Shows rejection message if not travel-related
-- [ ] Blocks when rate limit hit (10/month)
+- [x] User can paste URL (TextInput + clipboard button)
+- [x] Shows progress: downloading → transcribing → analyzing → finding locations → finalizing
+- [x] Shows rejection message if not travel-related (via failed job status)
+- [x] Blocks when rate limit hit (429 → user-friendly message)
+- [x] Platform badge shows TikTok/Instagram when URL valid
+- [x] Locations result screen shows extracted locations with categories
+- [ ] Deep links auto-open app (deferred - requires trip selection flow)
 
 ### Tests Required
-- [ ] URL validation works
-- [ ] Progress updates correctly
-- [ ] Rate limit enforced
+- [x] URL validation - 17 tests (valid/invalid URLs, platform detection, error messages)
+- [x] useProcessReel hook - 11 tests (submit success/errors, polling lifecycle, cleanup)
+- [x] useProcessReel error mapping - 6 error code scenarios (422, 429, 409, 403, 400, network)
+- [x] All 87 frontend tests pass (post UI/UX migration; 1 obsolete FAB test removed)
+
+### Files Created/Modified
+- `types/api.types.ts` - Frontend API response types
+- `utils/url-validation.ts` - Client-side URL validation
+- `services/api.ts` - Backend HTTP client with auth headers
+- `hooks/useProcessReel.ts` - Submit + poll hook with error mapping
+- `components/features/ProgressBar.tsx` - Animated progress bar
+- `components/features/ProcessingSteps.tsx` - Step checklist with pulsing dots
+- `components/features/index.ts` - Updated barrel exports
+- `app/add-reel.tsx` - URL input screen with clipboard paste
+- `app/processing.tsx` - Processing status screen (progress/success/error states)
+- `app/locations.tsx` - Location results screen (placeholder for Feature 6)
+- `app/trip/[id].tsx` - Added "Add Reel" button in empty state
+- `app/_layout.tsx` - Registered add-reel, processing, locations routes
+- `.env` - Added EXPO_PUBLIC_API_URL
+- `__tests__/url-validation.test.ts` - 17 tests
+- `__tests__/useProcessReel.test.ts` - 17 tests
+
+### E2E Verification
+- ✅ **Verified (2026-02-02):** Full end-to-end test in Expo Go on physical device. Trip detail → Add Reel → paste TikTok URL → processing progress bar + step checklist animate correctly → success screen shows location count → View Locations shows numbered list with categories, cities, countries. All error cases (invalid URL, duplicate, rate limit) display correct messages.
+
+### Notes
+- Deep linking deferred to later - requires trip selection flow and complex auth handling
+- Processing screen disables back gesture/button to prevent abandoning mid-process
+- expo-clipboard installed for paste functionality
+- Locations screen is a simple FlatList placeholder; will be replaced in Feature 6 with map + validation
+
+---
+
+## UI/UX Migration: Enhanced Design System
+**Status:** ✅ Complete
+**Tested:** ✅
+
+### What This Does
+- Migrate from MVP styling (constants/theme.ts, emoji icons) to full design token system
+- Plus Jakarta Sans font family, Lucide icons, gradient buttons, spring animations, haptic feedback
+- Compound Card component, EmptyState, CategoryBadge, ProcessingAnimation components
+
+### Phase 0: Design Token Foundation
+- [x] Installed dependencies (reanimated, gesture-handler, haptics, linear-gradient, blur, lucide, fonts)
+- [x] Copied 8 design token files (colors, typography, spacing, shadows, borderRadius, gradients, animations, index)
+- [x] Font loading + GestureHandlerRootView in root layout
+- [x] Reanimated babel plugin
+
+### Phase 1A: Core Components
+- [x] Rewrote Button (10 variants, gradient support, haptics, spring animation)
+- [x] Rewrote Input (animated border focus, icon support)
+- [x] Rewrote FloatingActionButton (gradient, Lucide Plus, haptics)
+- [x] Created Card compound component (Header/Title/Description/Content/Footer)
+- [x] Created EmptyState (floating icon animation, action button)
+- [x] Created CategoryBadge (5 category colors)
+- [x] Created ProcessingAnimation (replaces ProgressBar + ProcessingSteps)
+
+### Phase 1B: Screen Reskinning
+- [x] All 12 screens/components migrated to new design tokens, Lucide icons, gradients
+- [x] Deleted constants/theme.ts, ProgressBar.tsx, ProcessingSteps.tsx
+
+### Tests
+- [x] Fixed lucide mock (React.createElement instead of class function call)
+- [x] Fixed Easing mock (added out/in/inOut)
+- [x] Updated FAB tests (Lucide Plus icon replaces "+" text)
+- [x] 87/87 tests pass across 6 suites
+
+### Files Deleted
+- `constants/theme.ts` — replaced by design token system
+- `components/features/ProgressBar.tsx` — replaced by ProcessingAnimation
+- `components/features/ProcessingSteps.tsx` — replaced by ProcessingAnimation
+
+---
+
+## UI/UX Migration Phase 2: Full Screen Alignment with Reference Design
+**Status:** ✅ Complete
+**Tested:** ✅
+
+### What This Does
+- Fix auth loading race condition (sign-in required page reload)
+- Add trip metadata fields (destination, dates, cover image)
+- Create new UI components (CoverImagePicker, DatePicker, DestinationInput, BoardingPassAnimation, BottomNav)
+- Rebuild Home, Create Trip, and Trip Detail screens to match reference design
+- Replace TripFormModal with full-screen New Trip page
+- Custom glass morphism bottom navigation replacing default Expo tab bar
+
+### Auth Bug Fix
+- [x] Removed manual `loading: false` from signIn/signUp/signInWithGoogle — onAuthStateChange is now single source of truth
+- [x] Sign-in works on first attempt without page reload
+
+### Database Changes
+- [x] Added `destination` (TEXT), `start_date` (DATE), `end_date` (DATE), `cover_image` (TEXT) to `trips` table
+- [x] Created `trip-covers` Supabase Storage bucket (public, 5MB limit, jpeg/png/webp)
+- [x] RLS policies for storage (per-user folder access + public reads)
+- [x] Regenerated `types/database.types.ts`
+
+### New Components Created
+- [x] `components/ui/CoverImagePicker.tsx` — 192px image picker with spring animation
+- [x] `components/ui/DatePicker.tsx` — iOS modal / Android native date picker
+- [x] `components/ui/DestinationInput.tsx` — Google Places autocomplete with 300ms debounce
+- [x] `components/features/BoardingPassAnimation.tsx` — 6-second choreographed animation with 12 particles
+- [x] `components/navigation/BottomNav.tsx` — Glass morphism nav (Home, Chat, Profile)
+
+### Screen Rebuilds
+- [x] `app/(tabs)/index.tsx` — Welcome header, search bar, stats card, redesigned trip cards with cover images
+- [x] `app/new-trip.tsx` — Full-screen create trip form (replaces TripFormModal)
+- [x] `app/trip/[id].tsx` — Ocean gradient header, animated stats counters
+- [x] `app/(tabs)/_layout.tsx` — Default tab bar hidden
+- [x] `app/(tabs)/profile.tsx` — Added BottomNav
+
+### Files Deleted
+- `components/features/TripFormModal.tsx` — replaced by `app/new-trip.tsx`
+
+### Hook Updates
+- [x] `hooks/useTrips.ts` — TripCreateInput includes destination, dates, cover_image; added `uploadCoverImage()` function
+
+### Dependencies Installed
+- `expo-image-picker`, `@react-native-community/datetimepicker`
+
+### Tests
+- [x] Updated `__tests__/trip-management.test.tsx` — removed TripFormModal tests, updated mocks and trip data
+- [x] Updated `__tests__/setup.ts` — added mocks for expo-image-picker, react-native-safe-area-context, supabase storage
+- [x] 81/81 tests pass across 6 suites
+
+### Post-Migration Polish
+- [x] Added `isReusing` flag to backend `JobProgress` — all three `updateProgress` calls in `reuseExistingReel` now include `isReusing: true`
+- [x] Added `'reusing'` processing stage — shows "Reusing a fellow traveler's data!" with Sparkles icon when reusing a previously processed reel
+- [x] Smoother progress bar — replaced `Animated.spring` with `Animated.timing` (800ms, `Easing.inOut(Easing.quad)`)
+- [x] 118/118 tests pass (81 frontend + 37 backend)
 
 ---
 
 ## Feature 6: Location Validation UI
-**Status:** 🔒 Blocked (Feature 5 required)  
-**Tested:** ❌
+**Status:** ✅ Complete
+**Tested:** ✅
 
 ### What This Feature Does
-- Display extracted locations on map + checklist
-- Flag ambiguous locations
+- Display extracted locations in full-screen checklist
+- Location summary header (count + primary city/country)
 - Search bar with Google Places autocomplete
 - Confirm/edit/delete/add locations
+- "Open in Maps" per-location (opens Google Maps externally via Linking)
 
 ### Completion Criteria
-- [ ] Map shows all extracted locations
-- [ ] Checklist shows locations with confidence
-- [ ] User can confirm locations (tap checkbox)
-- [ ] User can search and add missing locations
-- [ ] User can delete incorrect locations
-- [ ] "Validate All" button proceeds to next step
+- [x] Location summary header shows count and area
+- [x] Checklist shows locations with category badges and city/country
+- [x] User can confirm locations (tap checkbox)
+- [x] User can search and add missing locations
+- [x] User can delete incorrect locations
+- [x] User can open any location in Google Maps (map pin button)
+- [x] "Confirm All & Continue" button proceeds to trip detail
 
 ### Tests Required
-- [ ] Map renders locations correctly
-- [ ] Search autocomplete works
-- [ ] Add/edit/delete operations work
+- [x] useLocations hook - fetch, confirm, remove, add, confirmAll (10 tests)
+- [x] Categories utility tests (7 tests)
+- [x] All 97 frontend tests pass across 8 suites
+- [x] All 49 backend tests pass across 5 suites (includes /locations endpoint)
+
+### Files Created/Modified
+- `hooks/useLocations.ts` - Location management hook
+- `components/features/LocationMap.tsx` - Summary header (count + area, no embedded map)
+- `components/features/LocationCard.tsx` - Location card with confirm/remove/open-in-maps
+- `components/features/CategoryBadge.tsx` - Category color badges
+- `components/features/SearchLocationModal.tsx` - Google Places search modal
+- `app/locations.tsx` - Full-screen location validation screen
+- `backend/src/routes/locations.ts` - Backend locations endpoint
+- `__tests__/useLocations.test.ts` - Hook tests
+- `__tests__/categories.test.ts` - Category utility tests
+
+### Notes
+- Embedded `react-native-maps` was removed to keep Expo Go compatibility — locations open in Google Maps externally instead
+- Removed `react-native-maps` and `expo-dev-client` from dependencies
+- Restored `app.json` (was converted to `app.config.ts` during failed native build attempt)
 
 ---
 
 ## Feature 7: Itinerary Generation & Display
-**Status:** 🔒 Blocked (Feature 6 required)  
-**Tested:** ❌
+**Status:** ✅ Complete
+**Tested:** ✅
 
 ### What This Feature Does
-- Optimize route with nearest-neighbor algorithm
-- Display ordered stops on map + list
-- Show travel time between stops
-- Drag-and-drop reorder
-- Save itinerary
+- Optimize route with nearest-neighbor + 2-opt improvement algorithm
+- Display ordered stops in timeline list with distance between stops
+- Open route in Google Maps (external, up to 7 waypoints)
+- User can select/deselect stops before confirming
+- Save/confirm itinerary
+- Warning for 15+ locations
 
 ### Completion Criteria
-- [ ] Route is optimized (nearest-neighbor)
-- [ ] Map shows route between stops
-- [ ] List shows stops in order with travel time
-- [ ] User can drag to reorder stops
-- [ ] User can add notes to stops
-- [ ] User can save itinerary
-- [ ] Warning shown if 15+ locations
+- [x] Route optimized (nearest-neighbor + 2-opt improvement)
+- [x] Google Maps integration (external app, up to 7 waypoints)
+- [x] List shows stops in order with distance to next
+- [x] User can select/deselect stops before confirming
+- [x] User can save/confirm itinerary
+- [x] Warning shown if 15+ locations
 
 ### Tests Required
-- [ ] Nearest-neighbor algorithm works correctly
-- [ ] Reorder updates route
-- [ ] Save persists to database
+- [x] Backend routing unit tests - 13 tests (nearest-neighbor, 2-opt, haversine, edge cases)
+- [x] Backend itinerary integration tests - 10 tests (create, fetch, confirm, error handling)
+- [x] Frontend itinerary-flow tests - 8 tests (rendering, stop selection, confirm, Google Maps)
+- [x] Frontend useItinerary hook tests - 4 tests (fetch, confirm, error states)
+- [x] All 35 new tests pass
+
+### Database Changes (Complete)
+- [x] Created `itinerary_status` enum ('draft', 'confirmed', 'archived')
+- [x] Created `itineraries` table with RLS policies
+  - Columns: id, trip_id, reel_id (nullable), name, status, created_at, updated_at, deleted_at
+  - Users can CRUD itineraries via trip ownership chain
+  - Service role bypass for backend operations
+  - Soft delete enabled (deleted_at)
+- [x] Created `stops` table with RLS policies
+  - Columns: id, itinerary_id, location_id, order_index, user_notes, created_at, deleted_at
+  - Users can CRUD stops via itinerary → trip ownership chain
+  - Service role bypass for backend operations
+  - Soft delete enabled (deleted_at)
+- [x] Created indexes: itineraries(trip_id, reel_id), stops(itinerary_id, order_index)
+- [x] Updated TypeScript types: added Itinerary, ItineraryInsert, ItineraryUpdate, Stop, StopInsert, StopUpdate, ItineraryStatus
+- [x] Fixed RLS policy warning for rejected_reel_urls (authenticated users can read, service role can insert)
+- [x] Fixed function security warning (update_updated_at_column now has immutable search_path)
+- [x] Security advisors: Only auth leaked password protection remains (config setting, not code issue)
+
+### Files Created/Modified
+
+**Backend:**
+- `backend/src/routes/itineraries.ts` - POST/GET itinerary endpoints
+- `backend/src/services/itinerary.service.ts` - Itinerary creation + route optimization
+- `backend/src/utils/routing.ts` - Nearest-neighbor + 2-opt + haversine distance
+- `backend/tests/unit/routing.test.ts` - 13 tests
+- `backend/tests/integration/itineraries.test.ts` - 10 tests
+
+**Frontend:**
+- `travel-reel/hooks/useItinerary.ts` - Fetch + confirm itinerary hook
+- `travel-reel/app/itinerary/[id].tsx` - Itinerary detail screen with timeline
+- `travel-reel/components/features/StopCard.tsx` - Stop timeline card component
+- `travel-reel/app/locations.tsx` - Modified to generate itinerary on confirm
+- `travel-reel/__tests__/itinerary-flow.test.tsx` - 8 tests
+- `travel-reel/__tests__/useItinerary.test.ts` - 4 tests
+
+**Modified:**
+- `travel-reel/types/database.types.ts` - Added itinerary and stop types + itinerary_status enum
+
+### Notes
+- Drag-and-drop reorder and stop notes were descoped — users select/deselect stops instead
+- "View on Google Maps" button includes `openingMaps` loading state to prevent double-taps
+- Google Maps external link supports up to 7 waypoints (Google Maps URL limit)
+
+### Migrations Applied
+- `create_updated_at_trigger_function` - Created trigger function for auto-updating updated_at
+- `create_itineraries_and_stops` - Created both tables with full RLS policies
+- `add_rls_policies_rejected_reel_urls` - Added missing RLS policies for rejected_reel_urls cache table
+- `fix_update_updated_at_function_security` - Set search_path to prevent schema hijacking
 
 ---
 
-## Feature 8: Settings & Polish
-**Status:** 🔒 Blocked (Feature 7 required)  
+## Feature 8: Share to TravelReel
+**Status:** ⏳ Pending
+**Tested:** ❌
+
+### What This Feature Does
+- Share TikTok/Instagram URLs directly from other apps via iOS/Android share sheet
+- App appears in share sheet when sharing a URL
+- Trip picker modal lets user choose which trip to add the reel to
+- Pre-fills add-reel screen with the shared URL
+- Handles auth state (defers share if not logged in)
+
+### Completion Criteria
+- [ ] App appears in share sheet when sharing a URL from TikTok/Instagram/Safari
+- [ ] Shared URL is validated (TikTok/Instagram only)
+- [ ] Trip picker modal shows user's trips + "Create new trip" option
+- [ ] Selected trip navigates to add-reel with URL pre-filled
+- [ ] Invalid URLs show alert and dismiss gracefully
+- [ ] Works on cold start (app not running) and warm start (app in background)
+- [ ] Unauthenticated users can complete auth first, then resume share flow
+
+### Tests Required
+- [ ] useShareHandler hook - share intent capture, URL validation, auth deferral
+- [ ] TripPickerModal - renders trips, selection callback, create new trip option
+- [ ] URL pre-fill in add-reel screen
+
+### Technical Approach
+- `expo-share-intent` package for native share sheet integration
+- `useShareHandler` hook wraps `useShareIntent()` with URL validation
+- `TripPickerModal` component for trip selection
+- Root layout initializes share intent listener
+- add-reel screen accepts `url` search param for pre-fill
+
+---
+
+## Feature 9: Settings & Polish
+**Status:** ⏳ Pending
 **Tested:** ❌
 
 ### What This Feature Does
@@ -293,9 +548,9 @@
 
 ## Current Status
 
-**Completed Features:** 3/8
+**Completed Features:** 7/9
 **In Progress:** None
-**Next Up:** Feature 4 (Backend - Location Extraction)
+**Next Up:** Feature 8 (Share to TravelReel)
 
 ---
 

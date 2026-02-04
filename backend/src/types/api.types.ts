@@ -31,6 +31,19 @@ export interface JobStatusResponse {
   result?: {
     reelId: string;
     transcript: string;
+    isTravelReel?: boolean;
+    locations?: Array<{
+      rawText: string;
+      resolvedLocation?: {
+        name: string;
+        lat: number;
+        lng: number;
+        placeId: string;
+        category: string;
+        city?: string;
+        country?: string;
+      };
+    }>;
   };
   error?: string;
 }

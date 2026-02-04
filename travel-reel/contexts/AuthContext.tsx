@@ -110,7 +110,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         password,
       });
 
-      setState((prev) => ({ ...prev, loading: false }));
+      // Only set loading: false on error - onAuthStateChange handles success
+      if (error) {
+        setState((prev) => ({ ...prev, loading: false }));
+      }
       return { error };
     },
     []
@@ -125,7 +128,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         password,
       });
 
-      setState((prev) => ({ ...prev, loading: false }));
+      // Only set loading: false on error - onAuthStateChange handles success
+      if (error) {
+        setState((prev) => ({ ...prev, loading: false }));
+      }
       return { error };
     },
     []
@@ -203,13 +209,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               access_token: accessToken,
               refresh_token: refreshToken,
             });
+            // onAuthStateChange will handle setting loading: false on success
+          } else {
+            // No tokens found - user cancelled or error - reset loading
+            setState((prev) => ({ ...prev, loading: false }));
           }
+        } else {
+          // Browser dismissed without success - reset loading
+          setState((prev) => ({ ...prev, loading: false }));
         }
         // User cancelled or dismissed the browser - just reset loading state
         // No error to report, this is expected user behavior
       }
 
-      setState((prev) => ({ ...prev, loading: false }));
+      // Only set loading: false if we didn't successfully set session
+      // (onAuthStateChange handles success path)
       return { error: null };
     } catch (e) {
       setState((prev) => ({ ...prev, loading: false }));

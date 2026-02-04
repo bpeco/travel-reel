@@ -1,34 +1,67 @@
-import React from 'react';
-import {
-  TouchableOpacity,
-  Text,
-  StyleSheet,
-  ViewStyle,
-} from 'react-native';
-import { colors, spacing, shadows } from '../../constants/theme';
+import React, { useCallback } from 'react';
+import { StyleSheet, ViewStyle, Pressable } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
+import { Plus } from 'lucide-react-native';
+import { spacing, shadows, gradients, springs } from '@/constants';
 
 interface FloatingActionButtonProps {
   onPress: () => void;
-  icon?: string;
   style?: ViewStyle;
   testID?: string;
 }
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
 export function FloatingActionButton({
   onPress,
-  icon = '+',
   style,
   testID,
 }: FloatingActionButtonProps) {
+  const scale = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const handlePressIn = useCallback(() => {
+    scale.value = withSpring(0.9, springs.bouncy);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }, []);
+
+  const handlePressOut = useCallback(() => {
+    scale.value = withSpring(1, springs.bouncy);
+  }, []);
+
+  const handlePress = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    onPress();
+  }, [onPress]);
+
   return (
-    <TouchableOpacity
-      style={[styles.button, style]}
-      onPress={onPress}
-      activeOpacity={0.8}
+    <AnimatedPressable
+      style={[styles.button, animatedStyle, style]}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
+      onPress={handlePress}
       testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel="Add new item"
     >
-      <Text style={styles.icon}>{icon}</Text>
-    </TouchableOpacity>
+      <LinearGradient
+        colors={gradients.sunset.colors as [string, string, ...string[]]}
+        start={gradients.sunset.start}
+        end={gradients.sunset.end}
+        style={styles.gradient}
+      >
+        <Plus size={28} color="#FFFFFF" strokeWidth={2.5} />
+      </LinearGradient>
+    </AnimatedPressable>
   );
 }
 
@@ -37,20 +70,19 @@ const BUTTON_SIZE = 56;
 const styles = StyleSheet.create({
   button: {
     position: 'absolute',
-    bottom: spacing.xl,
-    right: spacing.lg,
+    bottom: 100,
+    right: spacing[6],
     width: BUTTON_SIZE,
     height: BUTTON_SIZE,
     borderRadius: BUTTON_SIZE / 2,
-    backgroundColor: colors.secondary,
+    overflow: 'hidden',
+    ...shadows.float,
+  },
+  gradient: {
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    ...shadows.lg,
-  },
-  icon: {
-    fontSize: 28,
-    color: colors.white,
-    fontWeight: '300',
-    marginTop: -2, // Visual alignment for + symbol
+    width: '100%',
+    height: '100%',
   },
 });

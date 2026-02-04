@@ -12,6 +12,7 @@ jest.mock('../../src/services/supabase.service', () => ({
     limit: 10,
   }),
   validateTripOwnership: jest.fn().mockResolvedValue(true),
+  checkReelExistsInTrip: jest.fn().mockResolvedValue(false),
   createReel: jest.fn().mockResolvedValue({
     id: 'reel-123',
     trip_id: 'trip-123',
@@ -21,6 +22,13 @@ jest.mock('../../src/services/supabase.service', () => ({
   updateReelStatus: jest.fn().mockResolvedValue(undefined),
   incrementReelCount: jest.fn().mockResolvedValue(undefined),
   cacheRejectedUrl: jest.fn().mockResolvedValue(undefined),
+  findCachedLocationByName: jest.fn().mockResolvedValue(null),
+  upsertLocation: jest.fn().mockResolvedValue('loc-123'),
+  saveLocationExtraction: jest.fn().mockResolvedValue(undefined),
+  findCompletedReelByUrl: jest.fn().mockResolvedValue(null),
+  copyLocationExtractions: jest.fn().mockResolvedValue(undefined),
+  getLocationsFromExtractions: jest.fn().mockResolvedValue([]),
+  getTripDestination: jest.fn().mockResolvedValue('Japan'),
   resetSupabaseClient: jest.fn(),
 }));
 
@@ -39,15 +47,49 @@ jest.mock('../../src/services/whisper.service', () => ({
   resetWhisperClient: jest.fn(),
 }));
 
+jest.mock('../../src/services/location-extraction.service', () => ({
+  extractLocations: jest.fn().mockResolvedValue({
+    isTravelRelated: true,
+    locations: [
+      {
+        name: 'Ichiran Ramen',
+        category: 'restaurant',
+        context: 'amazing restaurant',
+      },
+    ],
+  }),
+  resetClient: jest.fn(),
+}));
+
+jest.mock('../../src/services/places.service', () => ({
+  geocodeLocation: jest.fn().mockResolvedValue({
+    name: 'Ichiran Ramen',
+    lat: 35.6595,
+    lng: 139.7004,
+    placeId: 'ChIJ_test123',
+    category: 'restaurant',
+    city: 'Tokyo',
+    country: 'Japan',
+  }),
+}));
+
 const supabaseService = jest.requireMock(
   '../../src/services/supabase.service'
 ) as {
   checkRejectedUrl: jest.Mock;
   checkMonthlyLimit: jest.Mock;
   validateTripOwnership: jest.Mock;
+  checkReelExistsInTrip: jest.Mock;
   createReel: jest.Mock;
   updateReelStatus: jest.Mock;
   incrementReelCount: jest.Mock;
+  cacheRejectedUrl: jest.Mock;
+  findCachedLocationByName: jest.Mock;
+  upsertLocation: jest.Mock;
+  saveLocationExtraction: jest.Mock;
+  findCompletedReelByUrl: jest.Mock;
+  copyLocationExtractions: jest.Mock;
+  getLocationsFromExtractions: jest.Mock;
 };
 
 const VALID_TIKTOK_URL = 'https://www.tiktok.com/@user/video/1234567890';
@@ -231,6 +273,23 @@ describe('API Routes', () => {
       expect(res.json().used).toBe(10);
     });
 
+    it('should reject duplicate URL in same trip', async () => {
+      supabaseService.checkReelExistsInTrip.mockResolvedValueOnce(true);
+
+      const res = await app.inject({
+        method: 'POST',
+        url: '/process-reel',
+        payload: {
+          url: VALID_TIKTOK_URL,
+          tripId: VALID_TRIP_ID,
+          userId: VALID_USER_ID,
+        },
+      });
+
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error).toBe('This reel is already in your trip');
+    });
+
     it('should reject request with missing fields', async () => {
       const res = await app.inject({
         method: 'POST',
@@ -240,6 +299,99 @@ describe('API Routes', () => {
 
       expect(res.statusCode).toBe(400);
     });
+
+    it('should reuse existing reel data when URL was already processed', async () => {
+      // Mock findCompletedReelByUrl to return existing data
+      const existingReelData = {
+        reel: {
+          id: 'existing-reel-456',
+          trip_id: 'other-trip-789',
+          url: VALID_TIKTOK_URL,
+          transcript: 'This is Tokyo, visit Shibuya and Senso-ji Temple',
+          is_travel_reel: true,
+          processing_status: 'completed' as const,
+          error_message: null,
+        },
+        locationExtractions: [
+          {
+            raw_text: 'Shibuya',
+            resolved_location_id: 'loc-shibuya',
+          },
+          {
+            raw_text: 'Senso-ji Temple',
+            resolved_location_id: 'loc-sensoji',
+          },
+        ],
+      };
+
+      supabaseService.findCompletedReelByUrl.mockResolvedValueOnce(existingReelData);
+
+      // Mock getLocationsFromExtractions to return the locations
+      supabaseService.getLocationsFromExtractions.mockResolvedValueOnce([
+        {
+          rawText: 'Shibuya',
+          resolvedLocation: {
+            name: 'Shibuya',
+            lat: 35.6617,
+            lng: 139.7040,
+            placeId: 'ChIJ_shibuya',
+            category: 'district',
+            city: 'Tokyo',
+            country: 'Japan',
+          },
+        },
+        {
+          rawText: 'Senso-ji Temple',
+          resolvedLocation: {
+            name: 'Senso-ji Temple',
+            lat: 35.7148,
+            lng: 139.7967,
+            placeId: 'ChIJ_sensoji',
+            category: 'temple',
+            city: 'Tokyo',
+            country: 'Japan',
+          },
+        },
+      ]);
+
+      const res = await app.inject({
+        method: 'POST',
+        url: '/process-reel',
+        payload: {
+          url: VALID_TIKTOK_URL,
+          tripId: VALID_TRIP_ID,
+          userId: VALID_USER_ID,
+        },
+      });
+
+      expect(res.statusCode).toBe(202);
+      const { jobId } = res.json();
+
+      // Wait for async processing
+      await new Promise((r) => setTimeout(r, 100));
+
+      const jobRes = await app.inject({ method: 'GET', url: `/job/${jobId}` });
+      const body = jobRes.json();
+
+      // Job should be completed with reused data
+      expect(body.status).toBe('completed');
+      expect(body.result.transcript).toBe(existingReelData.reel.transcript);
+      expect(body.result.locations).toHaveLength(2);
+
+      // Verify we did NOT call expensive operations
+      const extractionService = jest.requireMock('../../src/services/location-extraction.service');
+      const placesService = jest.requireMock('../../src/services/places.service');
+      expect(extractionService.extractLocations).not.toHaveBeenCalled();
+      expect(placesService.geocodeLocation).not.toHaveBeenCalled();
+
+      // Verify we DID copy data
+      expect(supabaseService.copyLocationExtractions).toHaveBeenCalledWith(
+        'existing-reel-456',
+        'reel-123'
+      );
+      expect(supabaseService.incrementReelCount).toHaveBeenCalledWith(VALID_USER_ID);
+    });
+
   });
 
   describe('GET /job/:id', () => {
@@ -284,6 +436,38 @@ describe('API Routes', () => {
       const body = res.json();
       expect(body.status).toBeDefined();
       expect(['processing', 'completed', 'failed']).toContain(body.status);
+    });
+
+    it('should reject non-travel reel via OpenAI analysis', async () => {
+      // Mock extractLocations to return isTravelRelated: false
+      const extractionService = jest.requireMock('../../src/services/location-extraction.service');
+      extractionService.extractLocations.mockResolvedValueOnce({
+        isTravelRelated: false,
+        locations: [],
+      });
+
+      const res = await app.inject({
+        method: 'POST',
+        url: '/process-reel',
+        payload: {
+          url: VALID_TIKTOK_URL,
+          tripId: VALID_TRIP_ID,
+          userId: VALID_USER_ID,
+        },
+      });
+
+      expect(res.statusCode).toBe(202);
+      const { jobId } = res.json();
+
+      // Wait a bit for async processing
+      await new Promise((r) => setTimeout(r, 100));
+
+      const jobRes = await app.inject({ method: 'GET', url: `/job/${jobId}` });
+      const body = jobRes.json();
+
+      // Job should be failed due to non-travel content
+      expect(body.status).toBe('failed');
+      expect(body.error).toContain('travel content');
     });
   });
 });

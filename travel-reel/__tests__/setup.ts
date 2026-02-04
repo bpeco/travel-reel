@@ -2,6 +2,137 @@
 process.env.EXPO_PUBLIC_SUPABASE_URL = 'https://test.supabase.co';
 process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY = 'test-anon-key';
 
+// Mock react-native-reanimated
+jest.mock('react-native-reanimated', () => {
+  const { View } = require('react-native');
+  return {
+    __esModule: true,
+    default: {
+      createAnimatedComponent: (component: any) => component,
+      call: jest.fn(),
+      Value: jest.fn(),
+      event: jest.fn(),
+      add: jest.fn(),
+      eq: jest.fn(),
+      set: jest.fn(),
+      cond: jest.fn(),
+      interpolate: jest.fn(),
+      View: View,
+      ScrollView: View,
+      FlatList: View,
+      Extrapolate: { CLAMP: 'clamp' },
+      Transition: { Together: 'together', Out: 'out', In: 'in' },
+    },
+    useSharedValue: jest.fn((init) => ({ value: init })),
+    useAnimatedStyle: jest.fn((fn) => fn()),
+    withTiming: jest.fn((val) => val),
+    withSpring: jest.fn((val) => val),
+    withRepeat: jest.fn((val) => val),
+    withSequence: jest.fn((...vals) => vals[0]),
+    withDelay: jest.fn((delay, val) => val),
+    Easing: {
+      linear: jest.fn(),
+      ease: jest.fn(),
+      bezier: jest.fn(),
+      out: jest.fn(() => jest.fn()),
+      in: jest.fn(() => jest.fn()),
+      inOut: jest.fn(() => jest.fn()),
+      quad: jest.fn(),
+      cubic: jest.fn(),
+    },
+    createAnimatedComponent: (component: any) => component,
+    FadeIn: { duration: jest.fn().mockReturnThis() },
+    FadeOut: { duration: jest.fn().mockReturnThis() },
+    Layout: { springify: jest.fn().mockReturnThis() },
+    SlideInRight: { duration: jest.fn().mockReturnThis() },
+    SlideOutLeft: { duration: jest.fn().mockReturnThis() },
+  };
+});
+
+// Mock expo-haptics
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  notificationAsync: jest.fn(),
+  selectionAsync: jest.fn(),
+}));
+
+// Mock expo-linear-gradient
+jest.mock('expo-linear-gradient', () => {
+  const { View } = require('react-native');
+  return { LinearGradient: View };
+});
+
+// Mock expo-blur
+jest.mock('expo-blur', () => {
+  const { View } = require('react-native');
+  return { BlurView: View };
+});
+
+// Mock expo-image-picker
+jest.mock('expo-image-picker', () => ({
+  requestMediaLibraryPermissionsAsync: jest.fn().mockResolvedValue({ status: 'granted' }),
+  launchImageLibraryAsync: jest.fn().mockResolvedValue({ canceled: true }),
+  MediaTypeOptions: { Images: 'Images', Videos: 'Videos', All: 'All' },
+}));
+
+// Mock react-native-safe-area-context
+jest.mock('react-native-safe-area-context', () => {
+  const { View } = require('react-native');
+  return {
+    SafeAreaView: View,
+    SafeAreaProvider: ({ children }: any) => children,
+    useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  };
+});
+
+// Mock lucide-react-native
+jest.mock('lucide-react-native', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  const MockIcon = (props: any) => React.createElement(View, props);
+  return new Proxy({}, {
+    get: () => MockIcon,
+  });
+});
+
+// Mock expo-splash-screen
+jest.mock('expo-splash-screen', () => ({
+  preventAutoHideAsync: jest.fn(),
+  hideAsync: jest.fn(),
+}));
+
+// Mock @expo-google-fonts/plus-jakarta-sans
+jest.mock('@expo-google-fonts/plus-jakarta-sans', () => ({
+  useFonts: jest.fn().mockReturnValue([true, null]),
+  PlusJakartaSans_400Regular: 'PlusJakartaSans_400Regular',
+  PlusJakartaSans_500Medium: 'PlusJakartaSans_500Medium',
+  PlusJakartaSans_600SemiBold: 'PlusJakartaSans_600SemiBold',
+  PlusJakartaSans_700Bold: 'PlusJakartaSans_700Bold',
+  PlusJakartaSans_800ExtraBold: 'PlusJakartaSans_800ExtraBold',
+}));
+
+// Mock react-native-gesture-handler
+jest.mock('react-native-gesture-handler', () => {
+  const { View } = require('react-native');
+  return {
+    GestureHandlerRootView: View,
+    Swipeable: View,
+    DrawerLayout: View,
+    State: {},
+    PanGestureHandler: View,
+    TapGestureHandler: View,
+    FlingGestureHandler: View,
+    ForceTouchGestureHandler: View,
+    LongPressGestureHandler: View,
+    NativeViewGestureHandler: View,
+    ScrollView: View,
+    FlatList: View,
+    Directions: {},
+    gestureHandlerRootHOC: jest.fn(),
+  };
+});
+
 // Mock AsyncStorage
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock')
@@ -37,11 +168,29 @@ const mockSupabaseFrom = jest.fn().mockReturnValue({
   single: jest.fn().mockResolvedValue({ data: null, error: null }),
 });
 
+const mockSupabaseStorage = {
+  from: jest.fn(() => ({
+    upload: jest.fn().mockResolvedValue({ data: { path: 'test-path' }, error: null }),
+    getPublicUrl: jest.fn(() => ({ data: { publicUrl: 'https://test.supabase.co/storage/test-path' } })),
+  })),
+};
+
 jest.mock('../services/supabase', () => ({
   supabase: {
     auth: mockSupabaseAuth,
     from: mockSupabaseFrom,
+    storage: mockSupabaseStorage,
   },
 }));
 
-export { mockSupabaseAuth, mockSupabaseFrom };
+// Mock expo-share-intent
+jest.mock('expo-share-intent', () => ({
+  useShareIntent: () => ({
+    shareIntent: { text: null, type: null },
+    resetShareIntent: jest.fn(),
+    error: null,
+  }),
+  ShareIntentProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+
+export { mockSupabaseAuth, mockSupabaseFrom, mockSupabaseStorage };

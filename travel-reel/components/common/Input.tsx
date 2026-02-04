@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   TextInput,
@@ -8,15 +8,30 @@ import {
   ViewStyle,
   TextStyle,
   TouchableOpacity,
+  useColorScheme,
 } from 'react-native';
-import { colors, spacing, borderRadius, typography } from '../../constants/theme';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import {
+  colors,
+  spacing,
+  semanticBorderRadius,
+  typography,
+} from '@/constants';
 
 interface InputProps extends Omit<TextInputProps, 'style'> {
   label?: string;
   error?: string;
   containerStyle?: ViewStyle;
   inputStyle?: TextStyle;
+  leftIcon?: React.ReactNode;
+  rightIcon?: React.ReactNode;
 }
+
+const AnimatedView = Animated.createAnimatedComponent(View);
 
 export function Input({
   label,
@@ -24,26 +39,51 @@ export function Input({
   containerStyle,
   inputStyle,
   secureTextEntry,
+  leftIcon,
+  rightIcon,
   ...props
 }: InputProps) {
+  const systemColorScheme = useColorScheme() ?? 'light';
+  const c = colors[systemColorScheme];
+
   const [isFocused, setIsFocused] = useState(false);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+  const borderColorProgress = useSharedValue(0);
 
   const showPasswordToggle = secureTextEntry !== undefined;
 
+  useEffect(() => {
+    borderColorProgress.value = withTiming(isFocused ? 1 : 0, { duration: 200 });
+  }, [isFocused]);
+
+  const animatedBorderStyle = useAnimatedStyle(() => {
+    const borderColor = error
+      ? c.destructive
+      : isFocused
+      ? c.ring
+      : c.border;
+
+    return {
+      borderColor,
+    };
+  });
+
   return (
     <View style={[styles.container, containerStyle]}>
-      {label && <Text style={styles.label}>{label}</Text>}
-      <View style={styles.inputWrapper}>
+      {label && (
+        <Text style={[styles.label, { color: c.foreground }]}>{label}</Text>
+      )}
+      <AnimatedView style={[styles.inputWrapper, animatedBorderStyle]}>
+        {leftIcon && <View style={styles.leftIcon}>{leftIcon}</View>}
         <TextInput
           style={[
             styles.input,
-            isFocused && styles.inputFocused,
-            error && styles.inputError,
-            showPasswordToggle && styles.inputWithToggle,
+            { color: c.foreground, backgroundColor: c.background },
+            leftIcon ? styles.inputWithLeftIcon : undefined,
+            (showPasswordToggle || rightIcon) ? styles.inputWithRightIcon : undefined,
             inputStyle,
           ]}
-          placeholderTextColor={colors.textMuted}
+          placeholderTextColor={c.mutedForeground}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
           secureTextEntry={secureTextEntry && !isPasswordVisible}
@@ -55,65 +95,68 @@ export function Input({
             onPress={() => setIsPasswordVisible(!isPasswordVisible)}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <Text style={styles.toggleText}>
+            <Text style={[styles.toggleText, { color: c.primary }]}>
               {isPasswordVisible ? 'Hide' : 'Show'}
             </Text>
           </TouchableOpacity>
         )}
-      </View>
-      {error && <Text style={styles.error}>{error}</Text>}
+        {!showPasswordToggle && rightIcon && (
+          <View style={styles.rightIcon}>{rightIcon}</View>
+        )}
+      </AnimatedView>
+      {error && (
+        <Text style={[styles.error, { color: c.destructive }]}>{error}</Text>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    marginBottom: spacing.md,
+    marginBottom: spacing[4],
   },
   label: {
-    fontSize: typography.fontSize.sm,
-    fontWeight: typography.fontWeight.medium,
-    color: colors.textPrimary,
-    marginBottom: spacing.xs,
+    ...typography.textStyles.label,
+    marginBottom: spacing[2],
   },
   inputWrapper: {
     position: 'relative',
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: semanticBorderRadius.input,
   },
   input: {
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: borderRadius.md,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    fontSize: typography.fontSize.md,
-    color: colors.textPrimary,
+    flex: 1,
+    paddingVertical: spacing[4],
+    paddingHorizontal: spacing[4],
+    ...typography.textStyles.input,
     minHeight: 48,
   },
-  inputFocused: {
-    borderColor: colors.primary,
+  inputWithLeftIcon: {
+    paddingLeft: spacing[0],
   },
-  inputError: {
-    borderColor: colors.error,
+  inputWithRightIcon: {
+    paddingRight: spacing[12],
   },
-  inputWithToggle: {
-    paddingRight: spacing.xl + spacing.lg,
+  leftIcon: {
+    marginLeft: spacing[4],
+    marginRight: spacing[2],
+  },
+  rightIcon: {
+    position: 'absolute',
+    right: spacing[4],
   },
   toggleButton: {
     position: 'absolute',
-    right: spacing.md,
-    top: 0,
-    bottom: 0,
-    justifyContent: 'center',
+    right: spacing[4],
+    paddingVertical: spacing[2],
   },
   toggleText: {
-    fontSize: typography.fontSize.sm,
-    fontWeight: typography.fontWeight.medium,
-    color: colors.primary,
+    ...typography.textStyles.label,
   },
   error: {
-    fontSize: typography.fontSize.xs,
-    color: colors.error,
-    marginTop: spacing.xs,
+    ...typography.textStyles.caption,
+    marginTop: spacing[2],
   },
 });

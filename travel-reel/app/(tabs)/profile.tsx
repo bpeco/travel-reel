@@ -1,8 +1,12 @@
 import React from 'react';
 import { View, Text, StyleSheet, Alert } from 'react-native';
-import { colors, spacing, typography, borderRadius } from '../../constants/theme';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Mail, Crown, BarChart3 } from 'lucide-react-native';
+import { colors, spacing, typography, borderRadius, textStyles } from '@/constants';
 import { useAuth } from '../../contexts/AuthContext';
-import { Button } from '../../components/common';
+import { Button, Card } from '../../components/common';
+import { BottomNav } from '../../components/navigation/BottomNav';
 
 export default function ProfileScreen() {
   const { user, profile, signOut, loading } = useAuth();
@@ -28,40 +32,56 @@ export default function ProfileScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.content}>
         <View style={styles.avatarContainer}>
-          <View style={styles.avatar}>
+          <LinearGradient
+            colors={['#FF6B6B', '#FFA726', '#FFD93D']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.avatar}
+          >
             <Text style={styles.avatarText}>
               {user?.email?.charAt(0).toUpperCase() || '?'}
             </Text>
-          </View>
+          </LinearGradient>
         </View>
 
-        <View style={styles.infoCard}>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Email</Text>
-            <Text style={styles.infoValue}>{user?.email || 'Unknown'}</Text>
-          </View>
+        <Card>
+          <Card.Content>
+            <View style={styles.infoRow}>
+              <View style={styles.infoLabelContainer}>
+                <Mail size={16} color={colors.light.mutedForeground} />
+                <Text style={styles.infoLabel}>Email</Text>
+              </View>
+              <Text style={styles.infoValue}>{user?.email || 'Unknown'}</Text>
+            </View>
 
-          <View style={styles.divider} />
+            <View style={styles.divider} />
 
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Subscription</Text>
-            <Text style={styles.infoValue}>
-              {profile?.subscription_tier === 'premium' ? 'Premium' : 'Free'}
-            </Text>
-          </View>
+            <View style={styles.infoRow}>
+              <View style={styles.infoLabelContainer}>
+                <Crown size={16} color={colors.light.mutedForeground} />
+                <Text style={styles.infoLabel}>Subscription</Text>
+              </View>
+              <Text style={styles.infoValue}>
+                {profile?.subscription_tier === 'premium' ? 'Premium' : 'Free'}
+              </Text>
+            </View>
 
-          <View style={styles.divider} />
+            <View style={styles.divider} />
 
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Reels this month</Text>
-            <Text style={styles.infoValue}>
-              {profile?.reels_processed_this_month || 0} / 10
-            </Text>
-          </View>
-        </View>
+            <View style={styles.infoRow}>
+              <View style={styles.infoLabelContainer}>
+                <BarChart3 size={16} color={colors.light.mutedForeground} />
+                <Text style={styles.infoLabel}>Reels this month</Text>
+              </View>
+              <Text style={styles.infoValue}>
+                {profile?.reels_processed_this_month || 0} / 10
+              </Text>
+            </View>
+          </Card.Content>
+        </Card>
 
         <View style={styles.actions}>
           <Button
@@ -73,62 +93,61 @@ export default function ProfileScreen() {
           />
         </View>
       </View>
-    </View>
+      <BottomNav currentRoute="profile" />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.light.background,
   },
   content: {
     flex: 1,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xl,
+    paddingHorizontal: spacing[6],
+    paddingTop: spacing[8],
+    paddingBottom: 100, // Space for BottomNav
   },
   avatarContainer: {
     alignItems: 'center',
-    marginBottom: spacing.xl,
+    marginBottom: spacing[8],
   },
   avatar: {
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },
   avatarText: {
-    fontSize: typography.fontSize.xxxl,
-    fontWeight: typography.fontWeight.bold,
+    ...textStyles.h1,
     color: colors.white,
-  },
-  infoCard: {
-    backgroundColor: colors.white,
-    borderRadius: borderRadius.lg,
-    padding: spacing.md,
   },
   infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing[2],
+  },
+  infoLabelContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[2],
   },
   infoLabel: {
-    fontSize: typography.fontSize.md,
-    color: colors.textSecondary,
+    ...textStyles.label,
+    color: colors.light.mutedForeground,
   },
   infoValue: {
-    fontSize: typography.fontSize.md,
-    fontWeight: typography.fontWeight.medium,
-    color: colors.textPrimary,
+    ...textStyles.body,
+    color: colors.light.foreground,
   },
   divider: {
     height: 1,
-    backgroundColor: colors.border,
+    backgroundColor: colors.light.border,
   },
   actions: {
-    marginTop: spacing.xxl,
+    marginTop: spacing[12],
   },
 });

@@ -1,5 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { getEnv } from '../config/env';
+import { ResolvedLocation, ExtractedLocation } from '../types/job.types';
 
 let _supabase: SupabaseClient | null = null;
 
@@ -83,6 +84,53 @@ export async function validateTripOwnership(
 
   if (error)
     throw new Error(`Failed to validate trip ownership: ${error.message}`);
+  return !!data;
+}
+
+export async function getTripDestination(tripId: string): Promise<string | null> {
+  const { data, error } = await getSupabase()
+    .from('trips')
+    .select('destination')
+    .eq('id', tripId)
+    .maybeSingle();
+
+  if (error) throw new Error(`Failed to get trip destination: ${error.message}`);
+  return data?.destination ?? null;
+}
+
+/**
+ * Get a reel with its trip_id for ownership validation.
+ */
+export async function getReelWithTrip(
+  reelId: string
+): Promise<{ id: string; trip_id: string; url: string } | null> {
+  const { data, error } = await getSupabase()
+    .from('reels')
+    .select('id, trip_id, url')
+    .eq('id', reelId)
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  if (error) throw new Error(`Failed to get reel: ${error.message}`);
+  return data;
+}
+
+/**
+ * Check if a reel with the given URL already exists in the trip.
+ */
+export async function checkReelExistsInTrip(
+  url: string,
+  tripId: string
+): Promise<boolean> {
+  const { data, error } = await getSupabase()
+    .from('reels')
+    .select('id')
+    .eq('url', url)
+    .eq('trip_id', tripId)
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  if (error) throw new Error(`Failed to check reel in trip: ${error.message}`);
   return !!data;
 }
 
@@ -171,6 +219,216 @@ export async function cacheRejectedUrl(
 
   if (error)
     throw new Error(`Failed to cache rejected URL: ${error.message}`);
+}
+
+/**
+ * Find a cached location by exact name match, checking if not expired.
+ */
+export async function findCachedLocationByName(
+  name: string
+): Promise<ResolvedLocation | null> {
+  const { data, error } = await getSupabase()
+    .from('locations')
+    .select('*')
+    .eq('name', name)
+    .gt('expires_at', new Date().toISOString())
+    .maybeSingle();
+
+  if (error) throw new Error(`Failed to check cached location: ${error.message}`);
+  if (!data) return null;
+
+  return {
+    name: data.name,
+    lat: data.lat,
+    lng: data.lng,
+    placeId: data.google_place_id,
+    category: data.category,
+    city: data.city,
+    country: data.country,
+  };
+}
+
+/**
+ * Upsert a location into the cache.
+ */
+export async function upsertLocation(location: {
+  name: string;
+  category: string;
+  lat: number;
+  lng: number;
+  city?: string;
+  country?: string;
+  google_place_id: string;
+}): Promise<string> {
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000); // 60 days
+
+  const { data, error } = await getSupabase()
+    .from('locations')
+    .upsert(
+      {
+        name: location.name,
+        category: location.category,
+        lat: location.lat,
+        lng: location.lng,
+        city: location.city,
+        country: location.country,
+        google_place_id: location.google_place_id,
+        cached_at: now.toISOString(),
+        expires_at: expiresAt.toISOString(),
+      },
+      { onConflict: 'google_place_id' }
+    )
+    .select('id')
+    .single();
+
+  if (error) throw new Error(`Failed to upsert location: ${error.message}`);
+  return data.id;
+}
+
+/**
+ * Save a location extraction audit record.
+ */
+export async function saveLocationExtraction(extraction: {
+  reel_id: string;
+  raw_text: string;
+  resolved_location_id?: string;
+}): Promise<void> {
+  const { error } = await getSupabase()
+    .from('location_extractions')
+    .insert({
+      reel_id: extraction.reel_id,
+      raw_text: extraction.raw_text,
+      resolved_location_id: extraction.resolved_location_id,
+      user_confirmed: false,
+      user_removed: false,
+    });
+
+  if (error) throw new Error(`Failed to save location extraction: ${error.message}`);
+}
+
+/**
+ * Find a completed reel by URL (for deduplication).
+ * Returns the reel record and its location extractions.
+ */
+export async function findCompletedReelByUrl(url: string): Promise<{
+  reel: ReelRecord;
+  locationExtractions: Array<{
+    raw_text: string;
+    resolved_location_id: string | null;
+  }>;
+} | null> {
+  // Find a completed, travel-related reel with this URL
+  const { data: reel, error: reelError } = await getSupabase()
+    .from('reels')
+    .select('*')
+    .eq('url', url)
+    .eq('processing_status', 'completed')
+    .eq('is_travel_reel', true)
+    .maybeSingle();
+
+  if (reelError) throw new Error(`Failed to find completed reel: ${reelError.message}`);
+  if (!reel) return null;
+
+  // Fetch location extractions for this reel
+  const { data: extractions, error: extractionsError } = await getSupabase()
+    .from('location_extractions')
+    .select('raw_text, resolved_location_id')
+    .eq('reel_id', reel.id);
+
+  if (extractionsError) throw new Error(`Failed to fetch location extractions: ${extractionsError.message}`);
+
+  return {
+    reel: reel as ReelRecord,
+    locationExtractions: extractions || [],
+  };
+}
+
+/**
+ * Copy location extractions from one reel to another.
+ */
+export async function copyLocationExtractions(
+  sourceReelId: string,
+  targetReelId: string
+): Promise<void> {
+  // Fetch source extractions
+  const { data: sourceExtractions, error: fetchError } = await getSupabase()
+    .from('location_extractions')
+    .select('raw_text, resolved_location_id')
+    .eq('reel_id', sourceReelId);
+
+  if (fetchError) throw new Error(`Failed to fetch source extractions: ${fetchError.message}`);
+  if (!sourceExtractions || sourceExtractions.length === 0) return;
+
+  // Insert copies for target reel
+  const newExtractions = sourceExtractions.map((extraction) => ({
+    reel_id: targetReelId,
+    raw_text: extraction.raw_text,
+    resolved_location_id: extraction.resolved_location_id,
+    user_confirmed: false,
+    user_removed: false,
+  }));
+
+  const { error: insertError } = await getSupabase()
+    .from('location_extractions')
+    .insert(newExtractions);
+
+  if (insertError) throw new Error(`Failed to copy location extractions: ${insertError.message}`);
+}
+
+/**
+ * Get locations from extractions for a reel.
+ */
+export async function getLocationsFromExtractions(
+  reelId: string
+): Promise<ExtractedLocation[]> {
+  const { data, error } = await getSupabase()
+    .from('location_extractions')
+    .select(`
+      raw_text,
+      locations:resolved_location_id (
+        name,
+        lat,
+        lng,
+        google_place_id,
+        category,
+        city,
+        country
+      )
+    `)
+    .eq('reel_id', reelId);
+
+  if (error) throw new Error(`Failed to get locations from extractions: ${error.message}`);
+  if (!data) return [];
+
+  // Type assertion because Supabase typing doesn't infer joins well
+  type ExtractionRow = {
+    raw_text: string;
+    locations: {
+      name: string;
+      lat: number;
+      lng: number;
+      google_place_id: string;
+      category: string;
+      city: string | null;
+      country: string | null;
+    } | null;
+  };
+
+  return (data as unknown as ExtractionRow[]).map((row) => ({
+    rawText: row.raw_text,
+    resolvedLocation: row.locations
+      ? {
+          name: row.locations.name,
+          lat: row.locations.lat,
+          lng: row.locations.lng,
+          placeId: row.locations.google_place_id,
+          category: row.locations.category,
+          city: row.locations.city || undefined,
+          country: row.locations.country || undefined,
+        }
+      : undefined,
+  }));
 }
 
 /** Reset client (for testing) */

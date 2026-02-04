@@ -12,7 +12,7 @@ import {
 import { Link, router } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { Button, Input } from '../../components/common';
-import { colors, spacing, typography } from '../../constants/theme';
+import { colors, spacing, typography, textStyles } from '@/constants';
 
 export default function SignupScreen() {
   const { signUp, signInWithGoogle, loading } = useAuth();
@@ -141,6 +141,7 @@ export default function SignupScreen() {
 
           <Button
             title="Create Account"
+            variant="sunset"
             onPress={handleSignup}
             loading={loading}
             fullWidth
@@ -178,63 +179,61 @@ export default function SignupScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.light.background,
   },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xxl * 2,
-    paddingBottom: spacing.xl,
+    paddingHorizontal: spacing[6],
+    paddingTop: spacing[12] * 2,
+    paddingBottom: spacing[8],
   },
   header: {
     alignItems: 'center',
-    marginBottom: spacing.xxl,
+    marginBottom: spacing[12],
   },
   title: {
-    fontSize: typography.fontSize.xxxl,
-    fontWeight: typography.fontWeight.bold,
-    color: colors.primary,
-    marginBottom: spacing.xs,
+    ...textStyles.h1,
+    color: colors.light.primary,
+    marginBottom: spacing[1],
   },
   subtitle: {
-    fontSize: typography.fontSize.md,
-    color: colors.textSecondary,
+    ...textStyles.body,
+    color: colors.light.mutedForeground,
     textAlign: 'center',
   },
   form: {
     flex: 1,
   },
   submitButton: {
-    marginTop: spacing.sm,
+    marginTop: spacing[2],
   },
   divider: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: spacing.lg,
+    marginVertical: spacing[6],
   },
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: colors.border,
+    backgroundColor: colors.light.border,
   },
   dividerText: {
-    marginHorizontal: spacing.md,
-    color: colors.textMuted,
+    marginHorizontal: spacing[4],
+    color: colors.light.mutedForeground,
     fontSize: typography.fontSize.sm,
   },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: spacing.lg,
+    marginTop: spacing[6],
   },
   footerText: {
-    color: colors.textSecondary,
-    fontSize: typography.fontSize.md,
+    ...textStyles.body,
+    color: colors.light.mutedForeground,
   },
   linkText: {
-    color: colors.primary,
-    fontSize: typography.fontSize.md,
-    fontWeight: typography.fontWeight.semibold,
+    ...textStyles.body,
+    color: colors.light.primary,
   },
 });
