@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { Link, router } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
-import { Button, Input } from '../../components/common';
+import { Button, Input, GoogleIconButton } from '../../components/common';
 import { colors, spacing, typography, textStyles } from '@/constants';
 
 export default function SignupScreen() {
@@ -154,12 +154,9 @@ export default function SignupScreen() {
             <View style={styles.dividerLine} />
           </View>
 
-          <Button
-            title="Continue with Google"
-            variant="outline"
+          <GoogleIconButton
             onPress={handleGoogleSignup}
-            loading={actionLoading}
-            fullWidth
+            disabled={actionLoading}
           />
         </View>
 

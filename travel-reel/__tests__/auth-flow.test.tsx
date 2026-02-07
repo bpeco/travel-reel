@@ -72,13 +72,13 @@ describe('Auth Flow', () => {
 
   describe('LoginScreen', () => {
     it('should render login form', () => {
-      const { getByText, getByPlaceholderText } = render(<LoginScreen />);
+      const { getByText, getByPlaceholderText, getByTestId } = render(<LoginScreen />);
 
       expect(getByText('Travel Reel')).toBeTruthy();
       expect(getByPlaceholderText('your@email.com')).toBeTruthy();
       expect(getByPlaceholderText('Enter your password')).toBeTruthy();
       expect(getByText('Sign In')).toBeTruthy();
-      expect(getByText('Continue with Google')).toBeTruthy();
+      expect(getByTestId('google-icon-button')).toBeTruthy();
     });
 
     it('should show validation errors for empty fields', async () => {
@@ -121,9 +121,9 @@ describe('Auth Flow', () => {
     });
 
     it('should call signInWithGoogle when Google button is pressed', async () => {
-      const { getByText } = render(<LoginScreen />);
+      const { getByTestId } = render(<LoginScreen />);
 
-      fireEvent.press(getByText('Continue with Google'));
+      fireEvent.press(getByTestId('google-icon-button'));
 
       await waitFor(() => {
         expect(mockUseAuth.signInWithGoogle).toHaveBeenCalled();
@@ -141,14 +141,14 @@ describe('Auth Flow', () => {
 
   describe('SignupScreen', () => {
     it('should render signup form', () => {
-      const { getAllByText, getByPlaceholderText, getByText } = render(<SignupScreen />);
+      const { getAllByText, getByPlaceholderText, getByTestId } = render(<SignupScreen />);
 
       // "Create Account" appears as both title and button
       expect(getAllByText('Create Account').length).toBe(2);
       expect(getByPlaceholderText('your@email.com')).toBeTruthy();
       expect(getByPlaceholderText('At least 8 characters')).toBeTruthy();
       expect(getByPlaceholderText('Re-enter your password')).toBeTruthy();
-      expect(getByText('Continue with Google')).toBeTruthy();
+      expect(getByTestId('google-icon-button')).toBeTruthy();
     });
 
     it('should show validation errors for empty fields', async () => {
