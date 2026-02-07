@@ -8,6 +8,9 @@ jest.mock('../../src/services/itinerary.service', () => ({
   getItinerary: jest.fn(),
   getItinerariesForTrip: jest.fn(),
   updateItineraryPlannedDate: jest.fn(),
+  addStop: jest.fn(),
+  removeStop: jest.fn(),
+  reorderStops: jest.fn(),
   resetItineraryClient: jest.fn(),
 }));
 
@@ -53,12 +56,18 @@ import {
   getItinerary,
   getItinerariesForTrip,
   updateItineraryPlannedDate,
+  addStop,
+  removeStop,
+  reorderStops,
 } from '../../src/services/itinerary.service';
 
 const mockCreateItinerary = createItinerary as jest.MockedFunction<typeof createItinerary>;
 const mockGetItinerary = getItinerary as jest.MockedFunction<typeof getItinerary>;
 const mockGetItinerariesForTrip = getItinerariesForTrip as jest.MockedFunction<typeof getItinerariesForTrip>;
 const mockUpdateItineraryPlannedDate = updateItineraryPlannedDate as jest.MockedFunction<typeof updateItineraryPlannedDate>;
+const mockAddStop = addStop as jest.MockedFunction<typeof addStop>;
+const mockRemoveStop = removeStop as jest.MockedFunction<typeof removeStop>;
+const mockReorderStops = reorderStops as jest.MockedFunction<typeof reorderStops>;
 
 const VALID_UUID = '00000000-0000-0000-0000-000000000001';
 const VALID_UUID_2 = '00000000-0000-0000-0000-000000000002';
@@ -494,6 +503,341 @@ describe('PATCH /itineraries/:id', () => {
       payload: {
         userId: VALID_UUID,
         plannedDate: '2026-06-15',
+      },
+    });
+
+    expect(response.statusCode).toBe(500);
+  });
+});
+
+describe('POST /itineraries/:id/stops', () => {
+  let app: FastifyInstance;
+
+  beforeAll(async () => {
+    app = await buildApp();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  const mockStopResponse = {
+    id: 'stop-3',
+    orderIndex: 2,
+    distanceToNextKm: null,
+    location: {
+      id: 'loc-3',
+      name: 'Notre Dame',
+      lat: 48.8530,
+      lng: 2.3499,
+      placeId: 'ChIJ3',
+      category: 'cultura',
+      city: 'Paris',
+      country: 'France',
+    },
+  };
+
+  it('should add a stop successfully', async () => {
+    mockAddStop.mockResolvedValue(mockStopResponse);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: `/itineraries/${VALID_UUID}/stops`,
+      payload: {
+        userId: VALID_UUID_2,
+        placeId: 'ChIJ3',
+        name: 'Notre Dame',
+        lat: 48.8530,
+        lng: 2.3499,
+        category: 'cultura',
+        city: 'Paris',
+        country: 'France',
+      },
+    });
+
+    expect(response.statusCode).toBe(201);
+    const body = JSON.parse(response.body);
+    expect(body.stop).toBeDefined();
+    expect(body.stop.id).toBe('stop-3');
+    expect(body.stop.location.name).toBe('Notre Dame');
+    expect(mockAddStop).toHaveBeenCalledWith({
+      itineraryId: VALID_UUID,
+      userId: VALID_UUID_2,
+      placeId: 'ChIJ3',
+      name: 'Notre Dame',
+      lat: 48.8530,
+      lng: 2.3499,
+      category: 'cultura',
+      city: 'Paris',
+      country: 'France',
+    });
+  });
+
+  it('should return 400 for invalid itinerary UUID', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/itineraries/not-a-uuid/stops',
+      payload: {
+        userId: VALID_UUID_2,
+        placeId: 'ChIJ3',
+        name: 'Notre Dame',
+        lat: 48.8530,
+        lng: 2.3499,
+        category: 'cultura',
+      },
+    });
+
+    expect(response.statusCode).toBe(400);
+    const body = JSON.parse(response.body);
+    expect(body.error).toBe('id must be a valid UUID');
+  });
+
+  it('should return 400 for missing required fields', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: `/itineraries/${VALID_UUID}/stops`,
+      payload: {
+        placeId: 'ChIJ3',
+        name: 'Notre Dame',
+        lat: 48.8530,
+        lng: 2.3499,
+        category: 'cultura',
+      },
+    });
+
+    expect(response.statusCode).toBe(400);
+    const body = JSON.parse(response.body);
+    expect(body.error).toBe('Validation failed');
+  });
+
+  it('should return 404 when itinerary not found', async () => {
+    mockAddStop.mockRejectedValue(new Error('Itinerary not found'));
+
+    const response = await app.inject({
+      method: 'POST',
+      url: `/itineraries/${VALID_UUID}/stops`,
+      payload: {
+        userId: VALID_UUID_2,
+        placeId: 'ChIJ3',
+        name: 'Notre Dame',
+        lat: 48.8530,
+        lng: 2.3499,
+        category: 'cultura',
+      },
+    });
+
+    expect(response.statusCode).toBe(404);
+    const body = JSON.parse(response.body);
+    expect(body.error).toContain('not found');
+  });
+
+  it('should return 500 for unexpected errors', async () => {
+    mockAddStop.mockRejectedValue(new Error('Database connection failed'));
+
+    const response = await app.inject({
+      method: 'POST',
+      url: `/itineraries/${VALID_UUID}/stops`,
+      payload: {
+        userId: VALID_UUID_2,
+        placeId: 'ChIJ3',
+        name: 'Notre Dame',
+        lat: 48.8530,
+        lng: 2.3499,
+        category: 'cultura',
+      },
+    });
+
+    expect(response.statusCode).toBe(500);
+  });
+});
+
+describe('DELETE /itineraries/:id/stops/:stopId', () => {
+  let app: FastifyInstance;
+
+  beforeAll(async () => {
+    app = await buildApp();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('should remove a stop successfully', async () => {
+    mockRemoveStop.mockResolvedValue(undefined);
+
+    const response = await app.inject({
+      method: 'DELETE',
+      url: `/itineraries/${VALID_UUID}/stops/${VALID_UUID_2}?userId=${VALID_UUID_3}`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body = JSON.parse(response.body);
+    expect(body.success).toBe(true);
+    expect(mockRemoveStop).toHaveBeenCalledWith({
+      itineraryId: VALID_UUID,
+      stopId: VALID_UUID_2,
+      userId: VALID_UUID_3,
+    });
+  });
+
+  it('should return 400 for invalid itinerary UUID', async () => {
+    const response = await app.inject({
+      method: 'DELETE',
+      url: `/itineraries/not-a-uuid/stops/${VALID_UUID_2}?userId=${VALID_UUID_3}`,
+    });
+
+    expect(response.statusCode).toBe(400);
+    const body = JSON.parse(response.body);
+    expect(body.error).toBe('id must be a valid UUID');
+  });
+
+  it('should return 400 for invalid stop UUID', async () => {
+    const response = await app.inject({
+      method: 'DELETE',
+      url: `/itineraries/${VALID_UUID}/stops/not-a-uuid?userId=${VALID_UUID_3}`,
+    });
+
+    expect(response.statusCode).toBe(400);
+    const body = JSON.parse(response.body);
+    expect(body.error).toBe('stopId must be a valid UUID');
+  });
+
+  it('should return 400 for missing userId query param', async () => {
+    const response = await app.inject({
+      method: 'DELETE',
+      url: `/itineraries/${VALID_UUID}/stops/${VALID_UUID_2}`,
+    });
+
+    expect(response.statusCode).toBe(400);
+    const body = JSON.parse(response.body);
+    expect(body.error).toBe('userId query parameter is required and must be a valid UUID');
+  });
+
+  it('should return 404 when stop not found', async () => {
+    mockRemoveStop.mockRejectedValue(new Error('Stop not found'));
+
+    const response = await app.inject({
+      method: 'DELETE',
+      url: `/itineraries/${VALID_UUID}/stops/${VALID_UUID_2}?userId=${VALID_UUID_3}`,
+    });
+
+    expect(response.statusCode).toBe(404);
+    const body = JSON.parse(response.body);
+    expect(body.error).toContain('not found');
+  });
+
+  it('should return 500 for unexpected errors', async () => {
+    mockRemoveStop.mockRejectedValue(new Error('Database connection failed'));
+
+    const response = await app.inject({
+      method: 'DELETE',
+      url: `/itineraries/${VALID_UUID}/stops/${VALID_UUID_2}?userId=${VALID_UUID_3}`,
+    });
+
+    expect(response.statusCode).toBe(500);
+  });
+});
+
+describe('PATCH /itineraries/:id/stops/reorder', () => {
+  let app: FastifyInstance;
+
+  beforeAll(async () => {
+    app = await buildApp();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('should reorder stops successfully', async () => {
+    mockReorderStops.mockResolvedValue(undefined);
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/itineraries/${VALID_UUID}/stops/reorder`,
+      payload: {
+        userId: VALID_UUID_2,
+        stopIds: [VALID_UUID_3, VALID_UUID_2, VALID_UUID],
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body = JSON.parse(response.body);
+    expect(body.success).toBe(true);
+    expect(mockReorderStops).toHaveBeenCalledWith({
+      itineraryId: VALID_UUID,
+      userId: VALID_UUID_2,
+      stopIds: [VALID_UUID_3, VALID_UUID_2, VALID_UUID],
+    });
+  });
+
+  it('should return 400 for invalid itinerary UUID', async () => {
+    const response = await app.inject({
+      method: 'PATCH',
+      url: '/itineraries/not-a-uuid/stops/reorder',
+      payload: {
+        userId: VALID_UUID_2,
+        stopIds: [VALID_UUID_3, VALID_UUID_2, VALID_UUID],
+      },
+    });
+
+    expect(response.statusCode).toBe(400);
+    const body = JSON.parse(response.body);
+    expect(body.error).toBe('id must be a valid UUID');
+  });
+
+  it('should return 400 for missing userId', async () => {
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/itineraries/${VALID_UUID}/stops/reorder`,
+      payload: {
+        stopIds: [VALID_UUID_3, VALID_UUID_2, VALID_UUID],
+      },
+    });
+
+    expect(response.statusCode).toBe(400);
+    const body = JSON.parse(response.body);
+    expect(body.error).toBe('Validation failed');
+  });
+
+  it('should return 404 when itinerary not found', async () => {
+    mockReorderStops.mockRejectedValue(new Error('Itinerary not found'));
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/itineraries/${VALID_UUID}/stops/reorder`,
+      payload: {
+        userId: VALID_UUID_2,
+        stopIds: [VALID_UUID_3, VALID_UUID_2, VALID_UUID],
+      },
+    });
+
+    expect(response.statusCode).toBe(404);
+    const body = JSON.parse(response.body);
+    expect(body.error).toContain('not found');
+  });
+
+  it('should return 500 for unexpected errors', async () => {
+    mockReorderStops.mockRejectedValue(new Error('Database connection failed'));
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/itineraries/${VALID_UUID}/stops/reorder`,
+      payload: {
+        userId: VALID_UUID_2,
+        stopIds: [VALID_UUID_3, VALID_UUID_2, VALID_UUID],
       },
     });
 

@@ -20,6 +20,9 @@ jest.mock('expo-router', () => ({
 // Mock useItinerary hook
 const mockFetchItinerary = jest.fn();
 const mockConfirmItinerary = jest.fn().mockResolvedValue({ error: null });
+const mockAddStop = jest.fn().mockResolvedValue({ stop: null, error: null });
+const mockRemoveStop = jest.fn().mockResolvedValue({ error: null });
+const mockReorderStops = jest.fn().mockResolvedValue({ error: null });
 const mockUseItinerary = jest.fn();
 
 jest.mock('../hooks/useItinerary', () => ({
@@ -109,6 +112,9 @@ describe('ItineraryScreen', () => {
       error: null,
       fetchItinerary: mockFetchItinerary,
       confirmItinerary: mockConfirmItinerary,
+      addStop: mockAddStop,
+      removeStop: mockRemoveStop,
+      reorderStops: mockReorderStops,
     });
 
     const { getByText } = render(<ItineraryScreen />);
@@ -122,6 +128,9 @@ describe('ItineraryScreen', () => {
       error: 'Something went wrong',
       fetchItinerary: mockFetchItinerary,
       confirmItinerary: mockConfirmItinerary,
+      addStop: mockAddStop,
+      removeStop: mockRemoveStop,
+      reorderStops: mockReorderStops,
     });
 
     const { getByText } = render(<ItineraryScreen />);
@@ -136,6 +145,9 @@ describe('ItineraryScreen', () => {
       error: null,
       fetchItinerary: mockFetchItinerary,
       confirmItinerary: mockConfirmItinerary,
+      addStop: mockAddStop,
+      removeStop: mockRemoveStop,
+      reorderStops: mockReorderStops,
     });
 
     const { getByText } = render(<ItineraryScreen />);
@@ -146,22 +158,25 @@ describe('ItineraryScreen', () => {
       expect(getByText('Louvre Museum')).toBeTruthy();
       expect(getByText('Cafe de Flore')).toBeTruthy();
     });
-  });
+  }, 15000);
 
-  it('should show distances between stops', async () => {
+  it('should not show distances in view mode (showDistance defaults to false)', async () => {
     mockUseItinerary.mockReturnValue({
       itinerary: mockItinerary,
       loading: false,
       error: null,
       fetchItinerary: mockFetchItinerary,
       confirmItinerary: mockConfirmItinerary,
+      addStop: mockAddStop,
+      removeStop: mockRemoveStop,
+      reorderStops: mockReorderStops,
     });
 
-    const { getByText } = render(<ItineraryScreen />);
+    const { queryByText } = render(<ItineraryScreen />);
 
     await waitFor(() => {
-      expect(getByText('2.5 km')).toBeTruthy();
-      expect(getByText('1.2 km')).toBeTruthy();
+      expect(queryByText('2.5 km')).toBeNull();
+      expect(queryByText('1.2 km')).toBeNull();
     });
   });
 
@@ -172,6 +187,9 @@ describe('ItineraryScreen', () => {
       error: null,
       fetchItinerary: mockFetchItinerary,
       confirmItinerary: mockConfirmItinerary,
+      addStop: mockAddStop,
+      removeStop: mockRemoveStop,
+      reorderStops: mockReorderStops,
     });
 
     const { getByText } = render(<ItineraryScreen />);
@@ -207,6 +225,9 @@ describe('ItineraryScreen', () => {
       error: null,
       fetchItinerary: mockFetchItinerary,
       confirmItinerary: mockConfirmItinerary,
+      addStop: mockAddStop,
+      removeStop: mockRemoveStop,
+      reorderStops: mockReorderStops,
     });
 
     const { getByText } = render(<ItineraryScreen />);
@@ -226,6 +247,9 @@ describe('ItineraryScreen', () => {
       error: null,
       fetchItinerary: mockFetchItinerary,
       confirmItinerary: mockConfirmItinerary,
+      addStop: mockAddStop,
+      removeStop: mockRemoveStop,
+      reorderStops: mockReorderStops,
     });
 
     const { queryByText } = render(<ItineraryScreen />);

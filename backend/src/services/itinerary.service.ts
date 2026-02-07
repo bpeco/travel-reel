@@ -1,6 +1,7 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { getEnv } from '../config/env';
 import { optimizeRoute, haversineDistance, RoutableLocation } from '../utils/routing';
+import { upsertLocation } from './supabase.service';
 
 let _supabase: SupabaseClient | null = null;
 
@@ -487,6 +488,184 @@ export async function updateItineraryPlannedDate(
     id: updated.id,
     plannedDate: updated.planned_date,
   };
+}
+
+/**
+ * Add a stop to an itinerary with geocoded location data.
+ */
+export async function addStop(params: {
+  itineraryId: string;
+  userId: string;
+  placeId: string;
+  name: string;
+  lat: number;
+  lng: number;
+  category: string;
+  city?: string;
+  country?: string;
+}): Promise<ItineraryStop> {
+  const supabase = getSupabase();
+
+  // 1. Validate itinerary ownership
+  const validation = await validateItineraryOwnership(params.itineraryId, params.userId);
+  if (!validation.valid) {
+    throw new Error(validation.error);
+  }
+
+  // 2. Upsert location to cache
+  const locationId = await upsertLocation({
+    name: params.name,
+    category: params.category,
+    lat: params.lat,
+    lng: params.lng,
+    city: params.city,
+    country: params.country,
+    google_place_id: params.placeId,
+  });
+
+  // 3. Get current max order_index for this itinerary
+  const { data: maxStopData, error: maxError } = await supabase
+    .from('stops')
+    .select('order_index')
+    .eq('itinerary_id', params.itineraryId)
+    .is('deleted_at', null)
+    .order('order_index', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (maxError) {
+    throw new Error(`Failed to fetch max order_index: ${maxError.message}`);
+  }
+
+  const newOrderIndex = maxStopData ? maxStopData.order_index + 1 : 0;
+
+  // 4. Insert stop
+  const { data: newStop, error: insertError } = await supabase
+    .from('stops')
+    .insert({
+      itinerary_id: params.itineraryId,
+      location_id: locationId,
+      order_index: newOrderIndex,
+    })
+    .select('id, order_index')
+    .single();
+
+  if (insertError || !newStop) {
+    throw new Error(`Failed to insert stop: ${insertError?.message}`);
+  }
+
+  // 5. Return ItineraryStop
+  return {
+    id: newStop.id,
+    orderIndex: newStop.order_index,
+    distanceToNextKm: null,
+    location: {
+      id: locationId,
+      name: params.name,
+      lat: params.lat,
+      lng: params.lng,
+      placeId: params.placeId,
+      category: params.category,
+      city: params.city || null,
+      country: params.country || null,
+    },
+  };
+}
+
+/**
+ * Soft delete a stop and reindex remaining stops.
+ */
+export async function removeStop(params: {
+  itineraryId: string;
+  stopId: string;
+  userId: string;
+}): Promise<void> {
+  const supabase = getSupabase();
+
+  // 1. Validate itinerary ownership
+  const validation = await validateItineraryOwnership(params.itineraryId, params.userId);
+  if (!validation.valid) {
+    throw new Error(validation.error);
+  }
+
+  // 2. Validate stop exists in itinerary
+  const stopValidation = await validateStopInItinerary(params.stopId, params.itineraryId);
+  if (!stopValidation.valid) {
+    throw new Error(stopValidation.error);
+  }
+
+  // 3. Soft delete the stop
+  const { error: deleteError } = await supabase
+    .from('stops')
+    .update({ deleted_at: new Date().toISOString() })
+    .eq('id', params.stopId);
+
+  if (deleteError) {
+    throw new Error(`Failed to delete stop: ${deleteError.message}`);
+  }
+
+  // 4. Reindex remaining stops
+  const { data: remainingStops, error: fetchError } = await supabase
+    .from('stops')
+    .select('id, order_index')
+    .eq('itinerary_id', params.itineraryId)
+    .is('deleted_at', null)
+    .order('order_index', { ascending: true });
+
+  if (fetchError) {
+    throw new Error(`Failed to fetch remaining stops: ${fetchError.message}`);
+  }
+
+  // Update each stop with new sequential index
+  if (remainingStops && remainingStops.length > 0) {
+    for (let i = 0; i < remainingStops.length; i++) {
+      const { error: updateError } = await supabase
+        .from('stops')
+        .update({ order_index: i })
+        .eq('id', remainingStops[i].id);
+
+      if (updateError) {
+        throw new Error(`Failed to reindex stop ${remainingStops[i].id}: ${updateError.message}`);
+      }
+    }
+  }
+}
+
+/**
+ * Reorder stops by array of stopIds.
+ */
+export async function reorderStops(params: {
+  itineraryId: string;
+  userId: string;
+  stopIds: string[];
+}): Promise<void> {
+  const supabase = getSupabase();
+
+  // 1. Validate itinerary ownership
+  const validation = await validateItineraryOwnership(params.itineraryId, params.userId);
+  if (!validation.valid) {
+    throw new Error(validation.error);
+  }
+
+  // 2. Update each stop with its array index
+  for (let i = 0; i < params.stopIds.length; i++) {
+    const stopId = params.stopIds[i];
+
+    // Validate each stop belongs to this itinerary
+    const stopValidation = await validateStopInItinerary(stopId, params.itineraryId);
+    if (!stopValidation.valid) {
+      throw new Error(stopValidation.error);
+    }
+
+    const { error: updateError } = await supabase
+      .from('stops')
+      .update({ order_index: i })
+      .eq('id', stopId);
+
+    if (updateError) {
+      throw new Error(`Failed to update order for stop ${stopId}: ${updateError.message}`);
+    }
+  }
 }
 
 /** Reset client (for testing) */

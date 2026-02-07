@@ -5,6 +5,7 @@ import {
   JobStatusResponse,
   ExtractedLocation,
   ItineraryResponse,
+  ItineraryStop,
   ItinerarySummary,
 } from '../types/api.types';
 import { TripContext, PendingAction, ChatResponse } from '../types/chat.types';
@@ -128,6 +129,48 @@ export const api = {
       'PATCH',
       `/itineraries/${itineraryId}`,
       { userId, plannedDate }
+    );
+  },
+
+  addStop(
+    itineraryId: string,
+    params: {
+      userId: string;
+      placeId: string;
+      name: string;
+      lat: number;
+      lng: number;
+      category: string;
+      city?: string;
+      country?: string;
+    }
+  ): Promise<ApiResponse<{ stop: ItineraryStop }>> {
+    return request<{ stop: ItineraryStop }>(
+      'POST',
+      `/itineraries/${itineraryId}/stops`,
+      params
+    );
+  },
+
+  removeStop(
+    itineraryId: string,
+    stopId: string,
+    userId: string
+  ): Promise<ApiResponse<{ success: boolean }>> {
+    return request<{ success: boolean }>(
+      'DELETE',
+      `/itineraries/${itineraryId}/stops/${stopId}?userId=${userId}`
+    );
+  },
+
+  reorderStops(
+    itineraryId: string,
+    params: { userId: string; stopIds: string[] }
+  ): Promise<ApiResponse<{ success: boolean }>> {
+    return request<{ success: boolean }>(
+      'PATCH',
+      `/itineraries/${itineraryId}/stops/reorder`,
+      params
     );
   },
 

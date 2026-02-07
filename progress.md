@@ -129,16 +129,18 @@
   - [x] Distance hidden in view mode
 
 ### 5.3: Edit Mode
-- **Status:** Pending
+- **Status:** Partial (Backend + API/Hook complete, UI pending)
 - **Subagent:** backend-developer + frontend-dev
 - **NPM:** react-native-draggable-flatlist
+- **Files:** itinerary.service.ts, itineraries.ts (route), itineraries.test.ts, api.ts, useItinerary.ts, useItinerary.test.ts, itinerary-flow.test.tsx (fixed)
+- **Tests:** 38 backend (16 new) + 22 frontend hook tests + 7 itinerary-flow tests fixed
 
 #### Backend
 - **Completion Criteria:**
-  - [ ] POST /itineraries/:id/stops endpoint
-  - [ ] DELETE /itineraries/:id/stops/:stopId endpoint
-  - [ ] PATCH /itineraries/:id/stops/reorder endpoint
-  - [ ] addStop, removeStop, reorderStops service functions
+  - [x] POST /itineraries/:id/stops endpoint
+  - [x] DELETE /itineraries/:id/stops/:stopId endpoint
+  - [x] PATCH /itineraries/:id/stops/reorder endpoint
+  - [x] addStop, removeStop, reorderStops service functions
 
 #### Frontend
 - **Completion Criteria:**
@@ -147,8 +149,8 @@
   - [ ] Delete button per stop in edit mode
   - [ ] Add Stop via SearchLocationModal
   - [ ] Save/Cancel buttons
-  - [ ] useItinerary hook extended with edit operations
-  - [ ] api.ts methods for new endpoints
+  - [x] useItinerary hook extended with edit operations
+  - [x] api.ts methods for new endpoints
 
 ### 5.4: Floating Action Bar
 - **Status:** Pending
