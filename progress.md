@@ -106,12 +106,14 @@
   - [x] Correct counts from itinerary data
 
 ### 5.2: StopCard View Mode Refactor
-- **Status:** Pending
+- **Status:** Complete
 - **Subagent:** frontend-dev
+- **Files:** StopCard.tsx, StopCard.test.tsx (new)
+- **Tests:** 22 passed
 - **Completion Criteria:**
-  - [ ] showDistance prop added (default false)
-  - [ ] Gradient number badge (sunset gradient)
-  - [ ] Distance hidden in view mode
+  - [x] showDistance prop added (default false)
+  - [x] Gradient number badge (sunset gradient)
+  - [x] Distance hidden in view mode
 
 ### 5.3: Edit Mode
 - **Status:** Pending

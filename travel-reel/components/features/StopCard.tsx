@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, useColorScheme, TouchableOpacity } from 'react-native';
 import { Navigation, CheckCircle2, Circle } from 'lucide-react-native';
-import { colors, spacing, borderRadius, typography, shadows } from '@/constants';
+import { LinearGradient } from 'expo-linear-gradient';
+import { colors, spacing, borderRadius, typography, shadows, gradients } from '@/constants';
 import { CategoryBadge, Category } from './CategoryBadge';
 import { ItineraryStop } from '../../types/api.types';
 
@@ -10,13 +11,20 @@ interface StopCardProps {
   isLast: boolean;
   checked?: boolean;
   onToggle?: (stopId: string) => void;
+  showDistance?: boolean;
 }
 
 const isValidCategory = (category: string): category is Category => {
   return ['cultura', 'gastronomia', 'naturaleza', 'iconico', 'compras'].includes(category);
 };
 
-export const StopCard: React.FC<StopCardProps> = ({ stop, isLast, checked, onToggle }) => {
+export const StopCard: React.FC<StopCardProps> = ({
+  stop,
+  isLast,
+  checked,
+  onToggle,
+  showDistance = false
+}) => {
   const systemColorScheme = useColorScheme() ?? 'light';
   const c = colors[systemColorScheme];
   const isUnchecked = onToggle !== undefined && checked === false;
@@ -50,9 +58,15 @@ export const StopCard: React.FC<StopCardProps> = ({ stop, isLast, checked, onTog
 
       <View style={styles.timelineColumn}>
         {/* Number badge */}
-        <View style={[styles.numberBadge, { backgroundColor: c.primary }]}>
+        <LinearGradient
+          colors={gradients.sunset.colors as [string, string, ...string[]]}
+          start={gradients.sunset.start}
+          end={gradients.sunset.end}
+          locations={gradients.sunset.locations as [number, number, ...number[]]}
+          style={styles.numberBadge}
+        >
           <Text style={styles.numberText}>{stop.orderIndex + 1}</Text>
-        </View>
+        </LinearGradient>
         {/* Connector line */}
         {!isLast && <View style={[styles.connectorLine, { backgroundColor: c.border }]} />}
       </View>
@@ -81,7 +95,7 @@ export const StopCard: React.FC<StopCardProps> = ({ stop, isLast, checked, onTog
       </View>
 
       {/* Distance indicator */}
-      {!isLast && stop.distanceToNextKm !== null && (
+      {showDistance && !isLast && stop.distanceToNextKm !== null && (
         <View style={styles.distanceContainer}>
           <Navigation size={12} color={c.mutedForeground} strokeWidth={2} />
           <Text style={[styles.distanceText, { color: c.mutedForeground }]}>
