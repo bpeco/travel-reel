@@ -17,8 +17,11 @@ import {
   SearchLocationModal,
   FloatingActionButton,
   EmptyState,
+  DatePickerModal,
 } from '../components/features';
 import { useLocations } from '../hooks/useLocations';
+import { useAuth } from '../hooks/useAuth';
+import { api } from '../services/api';
 
 export default function LocationsScreen() {
   const { reelId, tripId, tripName } = useLocalSearchParams<{
@@ -42,8 +45,12 @@ export default function LocationsScreen() {
     confirmAll,
   } = useLocations();
 
+  const { user } = useAuth();
+
   const [searchModalVisible, setSearchModalVisible] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
+  const [datePickerVisible, setDatePickerVisible] = useState(false);
+  const [pendingItineraryId, setPendingItineraryId] = useState<string | null>(null);
 
   useEffect(() => {
     if (reelId) {
@@ -76,6 +83,13 @@ export default function LocationsScreen() {
     }
   };
 
+  const navigateToItinerary = (itineraryId: string) => {
+    router.replace({
+      pathname: '/itinerary/[id]',
+      params: { id: itineraryId },
+    });
+  };
+
   const handleConfirmAll = async () => {
     if (!reelId || !tripId) return;
     setIsConfirming(true);
@@ -88,17 +102,44 @@ export default function LocationsScreen() {
     }
 
     if (itineraryId) {
-      // Navigate to itinerary screen
-      router.replace({
-        pathname: '/itinerary/[id]',
-        params: { id: itineraryId },
-      });
+      // Show date picker modal instead of navigating immediately
+      setPendingItineraryId(itineraryId);
+      setDatePickerVisible(true);
     } else {
       // Fallback to trip detail
       router.replace({
         pathname: '/trip/[id]',
         params: { id: tripId },
       });
+    }
+  };
+
+  const handleDateConfirm = async (date: Date) => {
+    if (!pendingItineraryId || !user) {
+      setDatePickerVisible(false);
+      return;
+    }
+
+    const dateString = date.toISOString().split('T')[0];
+    const { error } = await api.updateItineraryDate(
+      pendingItineraryId,
+      user.id,
+      dateString
+    );
+
+    setDatePickerVisible(false);
+
+    if (error) {
+      Alert.alert('Error', 'Failed to set date. Continuing anyway.');
+    }
+
+    navigateToItinerary(pendingItineraryId);
+  };
+
+  const handleDateSkip = () => {
+    setDatePickerVisible(false);
+    if (pendingItineraryId) {
+      navigateToItinerary(pendingItineraryId);
     }
   };
 
@@ -227,6 +268,15 @@ export default function LocationsScreen() {
           visible={searchModalVisible}
           onClose={() => setSearchModalVisible(false)}
           onAdd={handleAddLocation}
+        />
+
+        {/* Date Picker Modal */}
+        <DatePickerModal
+          visible={datePickerVisible}
+          currentDate={null}
+          onConfirm={handleDateConfirm}
+          onSkip={handleDateSkip}
+          title="When are you planning this?"
         />
       </View>
     </>

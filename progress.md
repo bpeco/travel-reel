@@ -96,13 +96,15 @@
   - [x] Map tab shows "Feature coming soon" placeholder
 
 ### 4.4: Date Picker at Confirmation
-- **Status:** Pending
+- **Status:** Complete
 - **Subagent:** frontend-dev
 - **Dependencies:** 4.3
+- **Files:** locations.tsx (modified), DatePickerModal.tsx (modified - added title/subtitle props), locations-date-picker.test.tsx (new)
+- **Tests:** 7 passed
 - **Completion Criteria:**
-  - [ ] After confirmAll in locations.tsx, DatePickerModal appears
-  - [ ] User can set date or skip
-  - [ ] Date saved to itinerary if set
+  - [x] After confirmAll in locations.tsx, DatePickerModal appears
+  - [x] User can set date or skip
+  - [x] Date saved to itinerary if set
 
 ## Feature 5: Itinerary Detail Screen Refactor
 - **Status:** Pending

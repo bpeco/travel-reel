@@ -22,6 +22,8 @@ interface DatePickerModalProps {
   currentDate: Date | null;
   onConfirm: (date: Date) => void;
   onSkip: () => void;
+  title?: string;
+  subtitle?: string;
 }
 
 export function DatePickerModal({
@@ -29,6 +31,8 @@ export function DatePickerModal({
   currentDate,
   onConfirm,
   onSkip,
+  title = 'Set Date',
+  subtitle = 'When do you want to explore?',
 }: DatePickerModalProps) {
   const systemColorScheme = useColorScheme() ?? 'light';
   const isDark = systemColorScheme === 'dark';
@@ -74,7 +78,7 @@ export function DatePickerModal({
                 },
               ]}
             >
-              Set Date
+              {title}
             </Text>
             <Text
               style={[
@@ -85,7 +89,7 @@ export function DatePickerModal({
                 },
               ]}
             >
-              When do you want to explore?
+              {subtitle}
             </Text>
           </View>
 
