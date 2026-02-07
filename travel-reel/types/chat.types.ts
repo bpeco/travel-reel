@@ -1,0 +1,35 @@
+export type ActionType = 'add_stop' | 'remove_stop';
+
+export interface PendingAction {
+  type: ActionType;
+  description: string;
+  params: {
+    itineraryId: string;
+    placeName?: string;
+    placeId?: string;
+    position?: number;  // 0-based insertion index for add_stop
+    stopId?: string;
+    stopName?: string;
+  };
+}
+
+export interface TripContext {
+  tripId: string;
+  tripName: string;
+  itineraryId?: string;
+  itineraryName?: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  pendingAction?: PendingAction;
+  timestamp: Date;
+}
+
+export interface ChatResponse {
+  response: string;
+  sessionId: string;
+  pendingAction?: PendingAction;
+}

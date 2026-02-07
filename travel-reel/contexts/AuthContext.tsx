@@ -105,36 +105,58 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (email: string, password: string): Promise<{ error: AuthError | null }> => {
       setState((prev) => ({ ...prev, loading: true }));
 
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
       });
 
-      // Only set loading: false on error - onAuthStateChange handles success
       if (error) {
+        setState((prev) => ({ ...prev, loading: false }));
+      } else if (data.session) {
+        setState((prev) => ({
+          ...prev,
+          user: data.session!.user,
+          session: data.session,
+          loading: false,
+        }));
+        fetchProfile(data.session.user.id).then((profile) => {
+          setState((prev) => ({ ...prev, profile }));
+        });
+      } else {
+        // Email confirmation required - no session yet
         setState((prev) => ({ ...prev, loading: false }));
       }
       return { error };
     },
-    []
+    [fetchProfile]
   );
 
   const signIn = useCallback(
     async (email: string, password: string): Promise<{ error: AuthError | null }> => {
       setState((prev) => ({ ...prev, loading: true }));
 
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
 
-      // Only set loading: false on error - onAuthStateChange handles success
       if (error) {
         setState((prev) => ({ ...prev, loading: false }));
+      } else if (data.session) {
+        // Set state directly - don't rely solely on onAuthStateChange
+        setState((prev) => ({
+          ...prev,
+          user: data.session.user,
+          session: data.session,
+          loading: false,
+        }));
+        fetchProfile(data.session.user.id).then((profile) => {
+          setState((prev) => ({ ...prev, profile }));
+        });
       }
       return { error };
     },
-    []
+    [fetchProfile]
   );
 
   const signOut = useCallback(async (): Promise<{ error: AuthError | null }> => {

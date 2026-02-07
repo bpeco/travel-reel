@@ -67,7 +67,7 @@ export default function LoginScreen() {
         <View style={styles.header}>
           <Text style={styles.title}>Travel Reel</Text>
           <Text style={styles.subtitle}>
-            Turn travel reels into day itineraries
+            Turn reels into day itineraries
           </Text>
         </View>
 

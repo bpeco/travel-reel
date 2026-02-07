@@ -7,6 +7,7 @@ import {
   ItineraryResponse,
   ItinerarySummary,
 } from '../types/api.types';
+import { TripContext, PendingAction, ChatResponse } from '../types/chat.types';
 
 const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000';
@@ -116,5 +117,14 @@ export const api = {
       'GET',
       `/itineraries?tripId=${tripId}&userId=${userId}`
     );
+  },
+
+  sendChatMessage(params: {
+    message: string;
+    sessionId?: string;
+    tripContext?: TripContext;
+    confirmAction?: { confirmed: boolean; action: PendingAction };
+  }): Promise<ApiResponse<ChatResponse>> {
+    return request<ChatResponse>('POST', '/chat', params);
   },
 };

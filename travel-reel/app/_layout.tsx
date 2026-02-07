@@ -18,6 +18,14 @@ import * as SplashScreen from 'expo-splash-screen';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
 import { colors } from '../constants/colors';
 
+if (__DEV__) {
+  const originalDebug = console.debug;
+  console.debug = (...args: any[]) => {
+    if (args[0] instanceof SyntaxError) return;
+    originalDebug(...args);
+  };
+}
+
 SplashScreen.preventAutoHideAsync();
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
@@ -97,6 +105,7 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
         onSelect={handleTripSelect}
         onClose={handleTripPickerClose}
         onCreateNew={handleCreateNewTrip}
+        reelUrl={pendingShareUrl ?? undefined}
       />
     </>
   );

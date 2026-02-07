@@ -92,3 +92,72 @@ export async function geocodeLocation(
     { maxAttempts: 3, baseDelayMs: 1000 }
   );
 }
+
+export async function searchPlaces(
+  query: string,
+  maxResults = 5
+): Promise<ResolvedLocation[]> {
+  return withRetry(
+    async () => {
+      try {
+        const apiKey = getEnv().GOOGLE_PLACES_API_KEY;
+
+        const response = await fetch(
+          'https://places.googleapis.com/v1/places:searchText',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Goog-Api-Key': apiKey,
+              'X-Goog-FieldMask':
+                'places.id,places.displayName,places.location,places.primaryType,places.addressComponents',
+            },
+            body: JSON.stringify({
+              textQuery: query,
+              maxResultCount: maxResults,
+            }),
+          }
+        );
+
+        if (!response.ok) {
+          return [];
+        }
+
+        const data = (await response.json()) as PlacesApiResponse;
+
+        if (!data.places || data.places.length === 0) {
+          return [];
+        }
+
+        return data.places.map((place) => {
+          let city: string | undefined;
+          let country: string | undefined;
+
+          if (place.addressComponents) {
+            for (const component of place.addressComponents) {
+              if (component.types.includes('locality')) {
+                city = component.longText;
+              }
+              if (component.types.includes('country')) {
+                country = component.longText;
+              }
+            }
+          }
+
+          return {
+            name: place.displayName.text,
+            lat: place.location.latitude,
+            lng: place.location.longitude,
+            placeId: place.id,
+            category: mapGoogleTypeToCategory(place.primaryType),
+            city,
+            country,
+          };
+        });
+      } catch {
+        return [];
+      }
+    },
+    { maxAttempts: 3, baseDelayMs: 1000 }
+  );
+}

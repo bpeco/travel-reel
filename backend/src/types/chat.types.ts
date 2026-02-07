@@ -1,0 +1,58 @@
+import { z } from 'zod';
+
+// Action types the agent can propose (requiring user confirmation)
+export type ActionType = 'add_stop' | 'remove_stop';
+
+export interface PendingAction {
+  type: ActionType;
+  description: string;
+  params: {
+    itineraryId: string;
+    // For add_stop
+    placeName?: string;
+    placeId?: string;
+    position?: number;  // 0-based insertion index for add_stop
+    // For remove_stop
+    stopId?: string;
+    stopName?: string;
+  };
+}
+
+// Zod schema for incoming chat request validation
+export const ChatRequestSchema = z.object({
+  message: z.string().min(1, 'Message is required').max(2000, 'Message too long'),
+  sessionId: z.string().uuid().optional(),
+  tripContext: z
+    .object({
+      tripId: z.string().uuid(),
+      tripName: z.string(),
+      itineraryId: z.string().uuid().optional(),
+      itineraryName: z.string().optional(),
+    })
+    .optional(),
+  confirmAction: z
+    .object({
+      confirmed: z.boolean(),
+      action: z.object({
+        type: z.enum(['add_stop', 'remove_stop']),
+        description: z.string(),
+        params: z.object({
+          itineraryId: z.string().uuid(),
+          placeName: z.string().optional(),
+          placeId: z.string().optional(),
+          position: z.number().int().min(0).optional(),
+          stopId: z.string().uuid().optional(),
+          stopName: z.string().optional(),
+        }),
+      }),
+    })
+    .optional(),
+});
+
+export type ChatRequest = z.infer<typeof ChatRequestSchema>;
+
+export interface ChatResponse {
+  response: string;
+  sessionId: string;
+  pendingAction?: PendingAction;
+}

@@ -340,6 +340,65 @@ export async function getItinerariesForTrip(
   }));
 }
 
+/**
+ * Validate that an itinerary exists and belongs to a given user.
+ * Returns { valid: true, tripId } on success, or { valid: false, error } on failure.
+ */
+export async function validateItineraryOwnership(
+  itineraryId: string,
+  userId: string
+): Promise<{ valid: true; tripId: string } | { valid: false; error: string }> {
+  const supabase = getSupabase();
+
+  const { data: itinerary, error: itinError } = await supabase
+    .from('itineraries')
+    .select('id, trip_id, trips!inner(user_id)')
+    .eq('id', itineraryId)
+    .is('deleted_at', null)
+    .single();
+
+  if (itinError || !itinerary) {
+    return {
+      valid: false,
+      error: `Itinerary not found for ID "${itineraryId}". Use get_trip_details to find valid itinerary IDs.`,
+    };
+  }
+
+  const tripData = itinerary.trips as unknown as { user_id: string };
+  if (tripData.user_id !== userId) {
+    return { valid: false, error: "You don't have access to this itinerary." };
+  }
+
+  return { valid: true, tripId: itinerary.trip_id };
+}
+
+/**
+ * Validate that a stop exists within a given itinerary (not soft-deleted).
+ */
+export async function validateStopInItinerary(
+  stopId: string,
+  itineraryId: string
+): Promise<{ valid: true } | { valid: false; error: string }> {
+  const supabase = getSupabase();
+
+  const { data: stop, error } = await supabase
+    .from('stops')
+    .select('id')
+    .eq('id', stopId)
+    .eq('itinerary_id', itineraryId)
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  if (error || !stop) {
+    return {
+      valid: false,
+      error: `Stop not found for ID "${stopId}" in this itinerary. Use get_itinerary_details to find valid stop IDs.`,
+    };
+  }
+
+  return { valid: true };
+}
+
 /** Reset client (for testing) */
 export function resetItineraryClient(): void {
   _supabase = null;

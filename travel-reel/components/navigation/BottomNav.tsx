@@ -70,7 +70,8 @@ const navItems: NavItem[] = [
     id: 'chat',
     icon: MessageCircle,
     label: 'Chat',
-    disabled: true, // Future feature
+    route: '/(tabs)/chat',
+    disabled: false,
   },
   {
     id: 'profile',
