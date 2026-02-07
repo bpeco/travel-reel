@@ -8,14 +8,19 @@ import {
   useColorScheme,
   Linking,
   Alert,
+  TouchableOpacity,
 } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MapPin, AlertTriangle } from 'lucide-react-native';
+import { MapPin, AlertTriangle, Pencil, X as XIcon, GripVertical, Plus } from 'lucide-react-native';
+import DraggableFlatList, { ScaleDecorator, RenderItemParams } from 'react-native-draggable-flatlist';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { colors, spacing, borderRadius, typography } from '@/constants';
 import { Button } from '../../components/common/Button';
 import { StopCard } from '../../components/features/StopCard';
+import { SearchLocationModal } from '../../components/features/SearchLocationModal';
 import { useItinerary } from '../../hooks/useItinerary';
+import { ItineraryStop } from '../../types/api.types';
 
 const MANY_STOPS_THRESHOLD = 15;
 const GOOGLE_MAPS_MAX_STOPS = 7;
@@ -27,10 +32,15 @@ export default function ItineraryScreen() {
   const systemColorScheme = useColorScheme() ?? 'light';
   const c = colors[systemColorScheme];
 
-  const { itinerary, loading, error, fetchItinerary, confirmItinerary } = useItinerary();
+  const { itinerary, loading, error, fetchItinerary, confirmItinerary, addStop, removeStop, reorderStops } = useItinerary();
   const [checkedStops, setCheckedStops] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
   const [openingMaps, setOpeningMaps] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const [editStops, setEditStops] = useState<ItineraryStop[]>([]);
+  const [deletedStopIds, setDeletedStopIds] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [showSearchModal, setShowSearchModal] = useState(false);
 
   const isConfirmed = itinerary?.status === 'confirmed';
 
@@ -129,6 +139,149 @@ export default function ItineraryScreen() {
     }
   };
 
+  // Edit mode functions
+  const enterEditMode = () => {
+    if (!itinerary) return;
+    setEditStops([...itinerary.stops]);
+    setDeletedStopIds([]);
+    setEditMode(true);
+  };
+
+  const cancelEditMode = () => {
+    setEditStops([]);
+    setDeletedStopIds([]);
+    setEditMode(false);
+  };
+
+  const handleEditDelete = (stopId: string) => {
+    setDeletedStopIds((prev) => [...prev, stopId]);
+    setEditStops((prev) => {
+      const filtered = prev.filter((s) => s.id !== stopId);
+      return filtered.map((s, i) => ({ ...s, orderIndex: i }));
+    });
+  };
+
+  const handleEditReorder = ({ data }: { data: ItineraryStop[] }) => {
+    setEditStops(data.map((s, i) => ({ ...s, orderIndex: i })));
+  };
+
+  const handleAddPlace = async (place: { description: string; placeId: string }) => {
+    if (!itinerary) return;
+
+    try {
+      // Fetch place details from Google Places API
+      const apiKey = process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY;
+      if (!apiKey) {
+        throw new Error('Google Places API key not configured');
+      }
+
+      const detailsResponse = await fetch(
+        `https://places.googleapis.com/v1/places/${place.placeId}?fields=displayName,location,types,addressComponents`,
+        {
+          headers: {
+            'X-Goog-Api-Key': apiKey,
+            'X-Goog-FieldMask': 'displayName,location,types,addressComponents',
+          },
+        }
+      );
+
+      if (!detailsResponse.ok) {
+        throw new Error('Failed to fetch place details');
+      }
+
+      const details = await detailsResponse.json();
+
+      // Helper to infer category from place types
+      const inferCategory = (types: string[] = []): string => {
+        if (types.some((t) => ['museum', 'art_gallery', 'church', 'temple', 'synagogue', 'mosque'].includes(t))) {
+          return 'cultura';
+        }
+        if (types.some((t) => ['restaurant', 'cafe', 'bar', 'bakery', 'meal_takeaway', 'food'].includes(t))) {
+          return 'gastronomia';
+        }
+        if (types.some((t) => ['park', 'natural_feature', 'beach', 'campground'].includes(t))) {
+          return 'naturaleza';
+        }
+        if (types.some((t) => ['shopping_mall', 'store', 'clothing_store', 'jewelry_store'].includes(t))) {
+          return 'compras';
+        }
+        return 'iconico';
+      };
+
+      // Helper to extract city from address components
+      const extractCity = (components: any[] = []): string | undefined => {
+        const cityComponent = components.find((c: any) =>
+          c.types.includes('locality') || c.types.includes('administrative_area_level_2')
+        );
+        return cityComponent?.longText;
+      };
+
+      // Helper to extract country from address components
+      const extractCountry = (components: any[] = []): string | undefined => {
+        const countryComponent = components.find((c: any) => c.types.includes('country'));
+        return countryComponent?.longText;
+      };
+
+      const result = await addStop(itinerary.id, {
+        placeId: place.placeId,
+        name: place.description,
+        lat: details.location?.latitude ?? 0,
+        lng: details.location?.longitude ?? 0,
+        category: inferCategory(details.types),
+        city: extractCity(details.addressComponents),
+        country: extractCountry(details.addressComponents),
+      });
+
+      if (result.error) {
+        throw new Error(result.error);
+      }
+
+      if (result.stop) {
+        setEditStops((prev) => [...prev, result.stop!]);
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to add location';
+      throw new Error(message);
+    }
+  };
+
+  const handleSave = async () => {
+    if (!itinerary) return;
+
+    setSaving(true);
+
+    try {
+      // Remove deleted stops
+      for (const stopId of deletedStopIds) {
+        const result = await removeStop(itinerary.id, stopId);
+        if (result.error) {
+          Alert.alert('Error', result.error);
+          setSaving(false);
+          return;
+        }
+      }
+
+      // Reorder remaining stops
+      const currentStopIds = editStops.map((s) => s.id);
+      const reorderResult = await reorderStops(itinerary.id, currentStopIds);
+      if (reorderResult.error) {
+        Alert.alert('Error', reorderResult.error);
+        setSaving(false);
+        return;
+      }
+
+      // Re-fetch to get fresh data
+      await fetchItinerary(itinerary.id);
+      setEditMode(false);
+      setEditStops([]);
+      setDeletedStopIds([]);
+    } catch (err) {
+      Alert.alert('Error', 'Failed to save changes');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   if (loading) {
     return (
       <>
@@ -195,9 +348,15 @@ export default function ItineraryScreen() {
           headerStyle: { backgroundColor: c.background },
           headerTintColor: c.primary,
           headerShadowVisible: false,
+          headerRight: () =>
+            isConfirmed && !editMode ? (
+              <TouchableOpacity onPress={enterEditMode} style={{ paddingRight: spacing[4] }}>
+                <Pencil size={20} color={c.primary} />
+              </TouchableOpacity>
+            ) : undefined,
         }}
       />
-      <View style={[styles.container, { backgroundColor: c.background }]}>
+      <GestureHandlerRootView style={[styles.container, { backgroundColor: c.background }]}>
         {/* Header info */}
         <View style={styles.headerInfo}>
           <View style={styles.headerRow}>
@@ -220,23 +379,60 @@ export default function ItineraryScreen() {
           </View>
         )}
 
-        {/* Stop list */}
-        <FlatList
-          data={itinerary.stops}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item, index }) => (
-            <StopCard
-              stop={item}
-              isLast={index === itinerary.stops.length - 1}
-              {...(!isConfirmed && {
-                checked: checkedStops.has(item.id),
-                onToggle: handleToggleStop,
-              })}
-            />
-          )}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-        />
+        {/* Stop list - Edit mode or View mode */}
+        {editMode ? (
+          <DraggableFlatList
+            data={editStops}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item, drag, isActive, getIndex }) => {
+              const index = getIndex() ?? 0;
+              return (
+                <ScaleDecorator>
+                  <View style={styles.editRow}>
+                    <TouchableOpacity
+                      onPress={() => handleEditDelete(item.id)}
+                      style={styles.deleteButton}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <XIcon size={18} color={colors.light.destructive} />
+                    </TouchableOpacity>
+                    <View style={{ flex: 1 }}>
+                      <StopCard stop={item} isLast={index === editStops.length - 1} />
+                    </View>
+                    <TouchableOpacity
+                      onLongPress={drag}
+                      disabled={isActive}
+                      style={styles.dragHandle}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <GripVertical size={20} color={c.mutedForeground} />
+                    </TouchableOpacity>
+                  </View>
+                </ScaleDecorator>
+              );
+            }}
+            onDragEnd={handleEditReorder}
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+          />
+        ) : (
+          <FlatList
+            data={itinerary.stops}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item, index }) => (
+              <StopCard
+                stop={item}
+                isLast={index === itinerary.stops.length - 1}
+                {...(!isConfirmed && {
+                  checked: checkedStops.has(item.id),
+                  onToggle: handleToggleStop,
+                })}
+              />
+            )}
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+          />
+        )}
 
         {/* Footer */}
         <View
@@ -249,32 +445,72 @@ export default function ItineraryScreen() {
             },
           ]}
         >
-          <Button
-            title="View on Google Maps"
-            variant="sunset"
-            size="lg"
-            fullWidth
-            disabled={googleMapsDisabled}
-            loading={openingMaps}
-            onPress={handleOpenInGoogleMaps}
-          />
-          {googleMapsDisabled && checkedCount > GOOGLE_MAPS_MAX_STOPS && (
-            <Text style={[styles.helperText, { color: c.mutedForeground }]}>
-              Google Maps supports up to {GOOGLE_MAPS_MAX_STOPS} stops
-            </Text>
-          )}
-          {!isConfirmed && (
-            <Button
-              title="Confirm"
-              variant="outline"
-              size="lg"
-              fullWidth
-              loading={confirming}
-              onPress={handleConfirm}
-            />
+          {editMode ? (
+            <>
+              <Button
+                title="Add Stop"
+                variant="outline"
+                size="lg"
+                fullWidth
+                onPress={() => setShowSearchModal(true)}
+                leftIcon={<Plus size={18} color={c.primary} />}
+              />
+              <View style={styles.editFooterButtons}>
+                <Button
+                  title="Cancel"
+                  variant="ghost"
+                  size="lg"
+                  onPress={cancelEditMode}
+                  style={{ flex: 1 }}
+                />
+                <Button
+                  title="Save"
+                  variant="sunset"
+                  size="lg"
+                  loading={saving}
+                  onPress={handleSave}
+                  style={{ flex: 1 }}
+                />
+              </View>
+            </>
+          ) : (
+            <>
+              <Button
+                title="View on Google Maps"
+                variant="sunset"
+                size="lg"
+                fullWidth
+                disabled={googleMapsDisabled}
+                loading={openingMaps}
+                onPress={handleOpenInGoogleMaps}
+              />
+              {googleMapsDisabled && checkedCount > GOOGLE_MAPS_MAX_STOPS && (
+                <Text style={[styles.helperText, { color: c.mutedForeground }]}>
+                  Google Maps supports up to {GOOGLE_MAPS_MAX_STOPS} stops
+                </Text>
+              )}
+              {!isConfirmed && (
+                <Button
+                  title="Confirm"
+                  variant="outline"
+                  size="lg"
+                  fullWidth
+                  loading={confirming}
+                  onPress={handleConfirm}
+                />
+              )}
+            </>
           )}
         </View>
-      </View>
+
+        {/* Search Location Modal */}
+        <SearchLocationModal
+          visible={showSearchModal}
+          onClose={() => setShowSearchModal(false)}
+          onAdd={async () => {}} // No-op since we use onAddPlace
+          onAddPlace={handleAddPlace}
+        />
+      </GestureHandlerRootView>
     </>
   );
 }
@@ -340,5 +576,26 @@ const styles = StyleSheet.create({
     fontSize: 12,
     textAlign: 'center',
     fontFamily: typography.fontFamily.medium,
+  },
+  editRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing[1],
+  },
+  deleteButton: {
+    paddingHorizontal: spacing[2],
+    paddingVertical: spacing[2],
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  dragHandle: {
+    paddingHorizontal: spacing[2],
+    paddingVertical: spacing[2],
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  editFooterButtons: {
+    flexDirection: 'row',
+    gap: spacing[3],
   },
 });

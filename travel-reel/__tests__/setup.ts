@@ -205,4 +205,34 @@ jest.mock('@react-native-community/datetimepicker', () => {
   };
 });
 
+// Mock react-native-draggable-flatlist
+jest.mock('react-native-draggable-flatlist', () => {
+  const React = require('react');
+  const { FlatList, View } = require('react-native');
+
+  const DraggableFlatList = (props: any) => {
+    // Render as a regular FlatList for testing
+    return React.createElement(FlatList, {
+      ...props,
+      renderItem: (itemInfo: any) => {
+        // Simulate the additional props provided by DraggableFlatList
+        return props.renderItem({
+          ...itemInfo,
+          drag: jest.fn(),
+          isActive: false,
+          getIndex: () => itemInfo.index,
+        });
+      },
+    });
+  };
+
+  const ScaleDecorator = ({ children }: any) => React.createElement(View, {}, children);
+
+  return {
+    __esModule: true,
+    default: DraggableFlatList,
+    ScaleDecorator,
+  };
+});
+
 export { mockSupabaseAuth, mockSupabaseFrom, mockSupabaseStorage };

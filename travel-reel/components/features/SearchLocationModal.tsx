@@ -19,6 +19,7 @@ interface SearchLocationModalProps {
   visible: boolean;
   onClose: () => void;
   onAdd: (name: string) => Promise<void>;
+  onAddPlace?: (place: { description: string; placeId: string }) => Promise<void>;
 }
 
 interface PlaceSuggestion {
@@ -30,6 +31,7 @@ export const SearchLocationModal: React.FC<SearchLocationModalProps> = ({
   visible,
   onClose,
   onAdd,
+  onAddPlace,
 }) => {
   const systemColorScheme = useColorScheme() ?? 'light';
   const c = colors[systemColorScheme];
@@ -107,7 +109,15 @@ export const SearchLocationModal: React.FC<SearchLocationModalProps> = ({
     Keyboard.dismiss();
 
     try {
-      await onAdd(suggestion.description);
+      // Prefer onAddPlace if provided, otherwise use onAdd
+      if (onAddPlace) {
+        await onAddPlace({
+          description: suggestion.description,
+          placeId: suggestion.placeId,
+        });
+      } else {
+        await onAdd(suggestion.description);
+      }
       // Reset state and close on success
       setQuery('');
       setSuggestions([]);

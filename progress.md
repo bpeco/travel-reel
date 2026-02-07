@@ -129,11 +129,11 @@
   - [x] Distance hidden in view mode
 
 ### 5.3: Edit Mode
-- **Status:** Partial (Backend + API/Hook complete, UI pending)
+- **Status:** Complete
 - **Subagent:** backend-developer + frontend-dev
-- **NPM:** react-native-draggable-flatlist
-- **Files:** itinerary.service.ts, itineraries.ts (route), itineraries.test.ts, api.ts, useItinerary.ts, useItinerary.test.ts, itinerary-flow.test.tsx (fixed)
-- **Tests:** 38 backend (16 new) + 22 frontend hook tests + 7 itinerary-flow tests fixed
+- **NPM:** react-native-draggable-flatlist (installed)
+- **Files:** itinerary.service.ts, itineraries.ts (route), itineraries.test.ts, api.ts, useItinerary.ts, useItinerary.test.ts, itinerary-flow.test.tsx (fixed), itinerary/[id].tsx (edit mode UI), SearchLocationModal.tsx (onAddPlace prop), setup.ts (draggable-flatlist mock), itinerary-edit-mode.test.tsx (new)
+- **Tests:** 38 backend (16 new) + 22 frontend hook tests + 7 itinerary-flow tests fixed + 16 edit mode UI tests
 
 #### Backend
 - **Completion Criteria:**
@@ -144,11 +144,11 @@
 
 #### Frontend
 - **Completion Criteria:**
-  - [ ] Edit mode toggle in header
-  - [ ] DraggableFlatList for reordering
-  - [ ] Delete button per stop in edit mode
-  - [ ] Add Stop via SearchLocationModal
-  - [ ] Save/Cancel buttons
+  - [x] Edit mode toggle in header
+  - [x] DraggableFlatList for reordering
+  - [x] Delete button per stop in edit mode
+  - [x] Add Stop via SearchLocationModal
+  - [x] Save/Cancel buttons
   - [x] useItinerary hook extended with edit operations
   - [x] api.ts methods for new endpoints
 
