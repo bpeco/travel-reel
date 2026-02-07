@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -19,6 +19,8 @@ import { api } from '../../services/api';
 import { Trip } from '../../types/database.types';
 import { ItinerarySummary } from '../../types/api.types';
 import { EmptyState } from '../../components/features';
+import { ItineraryCard } from '../../components/features/ItineraryCard';
+import { DatePickerModal } from '../../components/features/DatePickerModal';
 import { Button } from '../../components/common/Button';
 import { useAuth } from '../../hooks/useAuth';
 import { colors, gradients, shadows, spacing, borderRadius, typography } from '@/constants';
@@ -39,6 +41,8 @@ export default function TripDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>('itineraries');
+  const [datePickerVisible, setDatePickerVisible] = useState(false);
+  const [editingItinerary, setEditingItinerary] = useState<ItinerarySummary | null>(null);
 
   useEffect(() => {
     async function fetchData() {
@@ -101,6 +105,36 @@ export default function TripDetailScreen() {
       params: { id: itineraryId },
     });
   };
+
+  const handleEditDate = useCallback((itin: ItinerarySummary) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setEditingItinerary(itin);
+    setDatePickerVisible(true);
+  }, []);
+
+  const handleDateConfirm = useCallback(async (date: Date) => {
+    if (!editingItinerary || !user) return;
+    const dateString = date.toISOString().split('T')[0]; // YYYY-MM-DD
+    setDatePickerVisible(false);
+
+    // Optimistic update
+    setItineraries((prev) =>
+      prev.map((itin) =>
+        itin.id === editingItinerary.id
+          ? { ...itin, plannedDate: dateString }
+          : itin
+      )
+    );
+    setEditingItinerary(null);
+
+    // API call
+    await api.updateItineraryDate(editingItinerary.id, user.id, dateString);
+  }, [editingItinerary, user]);
+
+  const handleDateSkip = useCallback(() => {
+    setDatePickerVisible(false);
+    setEditingItinerary(null);
+  }, []);
 
   const formatDate = (dateString?: string | null) => {
     if (!dateString) return '';
@@ -274,30 +308,14 @@ export default function TripDetailScreen() {
             />
           ) : (
             <View style={styles.itineraryList}>
-              {itineraries.map((itin) => (
-                <TouchableOpacity
+              {itineraries.map((itin, index) => (
+                <ItineraryCard
                   key={itin.id}
-                  style={[
-                    styles.itineraryItem,
-                    { backgroundColor: c.card },
-                    systemColorScheme === 'light' ? shadows.sm : undefined,
-                  ]}
+                  itinerary={itin}
+                  index={index}
                   onPress={() => handleOpenItinerary(itin.id)}
-                  activeOpacity={0.7}
-                >
-                  <MapPin size={20} color={c.primary} strokeWidth={2} />
-                  <View style={styles.itineraryItemContent}>
-                    <Text style={[styles.itineraryItemName, { color: c.foreground }]} numberOfLines={1}>
-                      {itin.name}
-                    </Text>
-                    <Text style={[styles.itineraryItemDate, { color: c.mutedForeground }]}>
-                      {new Date(itin.createdAt).toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                      })}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
+                  onEditDate={() => handleEditDate(itin)}
+                />
               ))}
             </View>
           )
@@ -324,6 +342,18 @@ export default function TripDetailScreen() {
           </Button>
         </View>
       )}
+
+      {/* Date Picker Modal */}
+      <DatePickerModal
+        visible={datePickerVisible}
+        currentDate={
+          editingItinerary?.plannedDate
+            ? new Date(editingItinerary.plannedDate + 'T00:00:00')
+            : null
+        }
+        onConfirm={handleDateConfirm}
+        onSkip={handleDateSkip}
+      />
     </View>
   );
 }
@@ -458,27 +488,7 @@ const styles = StyleSheet.create({
   },
 
   // Itinerary list
-  itineraryList: {
-    gap: spacing[3],
-  },
-  itineraryItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: spacing[4],
-    borderRadius: borderRadius.lg,
-    gap: spacing[3],
-  },
-  itineraryItemContent: {
-    flex: 1,
-  },
-  itineraryItemName: {
-    fontSize: 16,
-    fontFamily: typography.fontFamily.semiBold,
-  },
-  itineraryItemDate: {
-    fontSize: 13,
-    marginTop: 2,
-  },
+  itineraryList: {},
 
   // Add from Reel bottom button
   addReelBottomContainer: {

@@ -82,16 +82,18 @@
   - [x] api.ts: updateItineraryDate method added
 
 ### 4.3: Trip Detail Screen UI
-- **Status:** Pending
+- **Status:** Complete
 - **Subagent:** frontend-dev
 - **Dependencies:** 4.1, 4.2
-- **NPM:** @react-native-community/datetimepicker
+- **NPM:** @react-native-community/datetimepicker (installed)
+- **Files:** ItineraryCard.tsx (new), DatePickerModal.tsx (new), trip/[id].tsx (refactored), features/index.ts (updated), setup.ts (updated)
+- **Tests:** 16 passed (9 ItineraryCard + 7 DatePickerModal)
 - **Completion Criteria:**
-  - [ ] ItineraryCard component created
-  - [ ] DatePickerModal component created
-  - [ ] Trip detail uses ItineraryCard with categories + date
-  - [ ] Date picker edits planned_date from card
-  - [ ] Map tab shows "Feature coming soon" placeholder
+  - [x] ItineraryCard component created
+  - [x] DatePickerModal component created
+  - [x] Trip detail uses ItineraryCard with categories + date
+  - [x] Date picker edits planned_date from card
+  - [x] Map tab shows "Feature coming soon" placeholder
 
 ### 4.4: Date Picker at Confirmation
 - **Status:** Pending

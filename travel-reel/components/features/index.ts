@@ -12,5 +12,7 @@ export { TripPickerModal } from './TripPickerModal';
 export { ChatBubble } from './ChatBubble';
 export { ActionCard } from './ActionCard';
 export { ChatInput } from './ChatInput';
+export { ItineraryCard } from './ItineraryCard';
+export { DatePickerModal } from './DatePickerModal';
 export type { ProcessingStage } from './ProcessingAnimation';
 export type { Category } from './CategoryBadge';

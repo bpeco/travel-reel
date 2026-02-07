@@ -195,4 +195,14 @@ jest.mock('expo-share-intent', () => ({
   ShareIntentProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
+// Mock @react-native-community/datetimepicker
+jest.mock('@react-native-community/datetimepicker', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  return {
+    __esModule: true,
+    default: (props: any) => React.createElement(View, { testID: 'date-picker', ...props }),
+  };
+});
+
 export { mockSupabaseAuth, mockSupabaseFrom, mockSupabaseStorage };
