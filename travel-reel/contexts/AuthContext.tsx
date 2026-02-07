@@ -20,7 +20,10 @@ interface AuthActions {
   signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>;
   signOut: () => Promise<{ error: AuthError | null }>;
   signInWithGoogle: () => Promise<{ error: AuthError | Error | null }>;
+  resetPasswordForEmail: (email: string) => Promise<{ error: AuthError | null }>;
+  updatePassword: (newPassword: string) => Promise<{ error: AuthError | null }>;
   refreshProfile: () => Promise<void>;
+  isPasswordRecovery: boolean;
 }
 
 export type UseAuthReturn = AuthState & AuthActions;
@@ -35,6 +38,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     initialized: false,
     actionLoading: false,
   });
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
 
   const fetchProfile = useCallback(async (userId: string): Promise<Profile | null> => {
     const { data, error } = await supabase
@@ -79,6 +83,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true);
+      }
+
       // Update auth state immediately (non-blocking) so UI can respond
       setState((prev) => ({
         ...prev,
@@ -142,6 +150,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, actionLoading: false }));
     return { error };
   }, []);
+
+  const resetPasswordForEmail = useCallback(
+    async (email: string): Promise<{ error: AuthError | null }> => {
+      setState((prev) => ({ ...prev, actionLoading: true }));
+
+      const { error } = await supabase.auth.resetPasswordForEmail(email);
+
+      setState((prev) => ({ ...prev, actionLoading: false }));
+      return { error };
+    },
+    []
+  );
+
+  const updatePassword = useCallback(
+    async (newPassword: string): Promise<{ error: AuthError | null }> => {
+      setState((prev) => ({ ...prev, actionLoading: true }));
+
+      const { data, error } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+
+      setState((prev) => ({ ...prev, actionLoading: false }));
+
+      if (!error) {
+        setIsPasswordRecovery(false);
+      }
+
+      return { error };
+    },
+    []
+  );
 
   const signInWithGoogle = useCallback(async (): Promise<{
     error: AuthError | Error | null;
@@ -219,7 +258,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     signIn,
     signOut,
     signInWithGoogle,
+    resetPasswordForEmail,
+    updatePassword,
     refreshProfile,
+    isPasswordRecovery,
   };
 
   return (

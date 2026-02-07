@@ -29,7 +29,7 @@ if (__DEV__) {
 SplashScreen.preventAutoHideAsync();
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { user, initialized } = useAuth();
+  const { user, initialized, isPasswordRecovery } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
@@ -38,12 +38,17 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
 
     const inAuthGroup = segments[0] === '(auth)';
 
+    if (isPasswordRecovery) {
+      router.replace('/(auth)/reset-password');
+      return;
+    }
+
     if (!user && !inAuthGroup) {
       router.replace('/(auth)/login');
     } else if (user && inAuthGroup) {
       router.replace('/(tabs)');
     }
-  }, [user, initialized, segments]);
+  }, [user, initialized, segments, isPasswordRecovery]);
 
   // Share intent handling
   const { shareIntent, resetShareIntent } = useShareIntent();

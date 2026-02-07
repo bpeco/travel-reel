@@ -157,6 +157,8 @@ const mockSupabaseAuth = {
   signOut: jest.fn(),
   signInWithOAuth: jest.fn(),
   setSession: jest.fn(),
+  resetPasswordForEmail: jest.fn(),
+  updateUser: jest.fn(),
   onAuthStateChange: jest.fn().mockReturnValue({
     data: { subscription: { unsubscribe: jest.fn() } },
   }),

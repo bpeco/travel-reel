@@ -214,6 +214,156 @@ describe('useAuth hook', () => {
     });
   });
 
+  describe('resetPasswordForEmail', () => {
+    it('should call supabase resetPasswordForEmail', async () => {
+      mockSupabaseAuth.resetPasswordForEmail.mockResolvedValueOnce({ error: null });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.initialized).toBe(true);
+      });
+
+      await act(async () => {
+        const { error } = await result.current.resetPasswordForEmail('test@example.com');
+        expect(error).toBeNull();
+      });
+
+      expect(mockSupabaseAuth.resetPasswordForEmail).toHaveBeenCalledWith('test@example.com');
+    });
+
+    it('should return error when resetPasswordForEmail fails', async () => {
+      const mockError = { message: 'Rate limit exceeded' };
+      mockSupabaseAuth.resetPasswordForEmail.mockResolvedValueOnce({ error: mockError });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.initialized).toBe(true);
+      });
+
+      await act(async () => {
+        const { error } = await result.current.resetPasswordForEmail('test@example.com');
+        expect(error).toEqual(mockError);
+      });
+    });
+
+    it('should manage actionLoading during resetPasswordForEmail', async () => {
+      mockSupabaseAuth.resetPasswordForEmail.mockResolvedValueOnce({ error: null });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.initialized).toBe(true);
+      });
+
+      await act(async () => {
+        await result.current.resetPasswordForEmail('test@example.com');
+      });
+
+      expect(result.current.actionLoading).toBe(false);
+    });
+  });
+
+  describe('updatePassword', () => {
+    it('should call supabase updateUser with new password', async () => {
+      mockSupabaseAuth.updateUser.mockResolvedValueOnce({ data: {}, error: null });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.initialized).toBe(true);
+      });
+
+      await act(async () => {
+        const { error } = await result.current.updatePassword('newpassword123');
+        expect(error).toBeNull();
+      });
+
+      expect(mockSupabaseAuth.updateUser).toHaveBeenCalledWith({
+        password: 'newpassword123',
+      });
+    });
+
+    it('should return error when updatePassword fails', async () => {
+      const mockError = { message: 'Password too weak' };
+      mockSupabaseAuth.updateUser.mockResolvedValueOnce({ data: null, error: mockError });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.initialized).toBe(true);
+      });
+
+      await act(async () => {
+        const { error } = await result.current.updatePassword('weak');
+        expect(error).toEqual(mockError);
+      });
+    });
+
+    it('should clear isPasswordRecovery after successful update', async () => {
+      let authChangeCallback: ((event: string, session: unknown) => void) | null = null;
+
+      mockSupabaseAuth.onAuthStateChange.mockImplementation((callback: (event: string, session: unknown) => void) => {
+        authChangeCallback = callback;
+        return { data: { subscription: { unsubscribe: jest.fn() } } };
+      });
+
+      mockSupabaseAuth.updateUser.mockResolvedValueOnce({ data: {}, error: null });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.initialized).toBe(true);
+      });
+
+      // Trigger PASSWORD_RECOVERY
+      await act(async () => {
+        authChangeCallback?.('PASSWORD_RECOVERY', {
+          user: { id: 'user-1', email: 'test@example.com' },
+          access_token: 'recovery-token',
+        });
+      });
+
+      expect(result.current.isPasswordRecovery).toBe(true);
+
+      // Now update password
+      await act(async () => {
+        await result.current.updatePassword('newpassword123');
+      });
+
+      expect(result.current.isPasswordRecovery).toBe(false);
+    });
+  });
+
+  describe('PASSWORD_RECOVERY event', () => {
+    it('should set isPasswordRecovery when PASSWORD_RECOVERY event fires', async () => {
+      let authChangeCallback: ((event: string, session: unknown) => void) | null = null;
+
+      mockSupabaseAuth.onAuthStateChange.mockImplementation((callback: (event: string, session: unknown) => void) => {
+        authChangeCallback = callback;
+        return { data: { subscription: { unsubscribe: jest.fn() } } };
+      });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.initialized).toBe(true);
+      });
+
+      expect(result.current.isPasswordRecovery).toBe(false);
+
+      await act(async () => {
+        authChangeCallback?.('PASSWORD_RECOVERY', {
+          user: { id: 'user-1', email: 'test@example.com' },
+          access_token: 'recovery-token',
+        });
+      });
+
+      expect(result.current.isPasswordRecovery).toBe(true);
+    });
+  });
+
   describe('login loop regression', () => {
     it('should not get stuck in loading state after signIn (race condition fix)', async () => {
       // Simulate: signIn succeeds but onAuthStateChange fires asynchronously

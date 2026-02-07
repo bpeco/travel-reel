@@ -2,7 +2,7 @@
 
 ## Status: IN PROGRESS
 **Total Features:** 5 (with sub-features)
-**Completed:** 1/5
+**Completed:** 2/5
 **Last Updated:** 2026-02-07
 
 ---
@@ -29,19 +29,19 @@
   - [ ] OAuth flow still works
 
 ## Feature 3: Forgot Password Flow
-- **Status:** Pending
-- **Subagent:** frontend-dev, integration-validator
-- **Files:** forgot-password.tsx (new), reset-password.tsx (new), login.tsx, AuthContext.tsx, _layout.tsx
-- **Tests:** Pending
+- **Status:** Complete
+- **Subagent:** frontend-dev
+- **Files:** forgot-password.tsx (new), reset-password.tsx (new), login.tsx, AuthContext.tsx, _layout.tsx, (auth)/_layout.tsx, setup.ts
+- **Tests:** 24 new tests passed (17 in forgot-password.test.tsx, 7 new in useAuth.test.ts)
 - **Manual Steps Required:**
   - [ ] User configures Supabase redirect URLs
 - **Completion Criteria:**
-  - [ ] "Forgot Password?" link on login screen
-  - [ ] Email input screen sends reset email via Supabase
-  - [ ] Deep link opens app to reset-password screen
-  - [ ] New password screen updates password
-  - [ ] PASSWORD_RECOVERY event handled in AuthContext
-  - [ ] Tests written
+  - [x] "Forgot Password?" link on login screen
+  - [x] Email input screen sends reset email via Supabase
+  - [x] Deep link opens app to reset-password screen
+  - [x] New password screen updates password
+  - [x] PASSWORD_RECOVERY event handled in AuthContext
+  - [x] Tests written
 
 ## Feature 4: Trip Detail Screen Refactor
 - **Status:** Pending

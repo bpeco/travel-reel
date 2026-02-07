@@ -9,13 +9,14 @@ import {
   TouchableOpacity,
   Alert,
 } from 'react-native';
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { Button, Input, GoogleIconButton } from '../../components/common';
 import { colors, spacing, typography, textStyles } from '@/constants';
 
 export default function LoginScreen() {
   const { signIn, signInWithGoogle, actionLoading } = useAuth();
+  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
@@ -94,6 +95,13 @@ export default function LoginScreen() {
             autoComplete="password"
           />
 
+          <TouchableOpacity
+            style={styles.forgotPassword}
+            onPress={() => router.push('/(auth)/forgot-password')}
+          >
+            <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
+          </TouchableOpacity>
+
           <Button
             title="Sign In"
             variant="sunset"
@@ -155,6 +163,15 @@ const styles = StyleSheet.create({
   },
   form: {
     flex: 1,
+  },
+  forgotPassword: {
+    alignSelf: 'flex-end',
+    marginTop: spacing[1],
+    marginBottom: spacing[2],
+  },
+  forgotPasswordText: {
+    ...textStyles.bodySmall,
+    color: colors.light.primary,
   },
   submitButton: {
     marginTop: spacing[2],
