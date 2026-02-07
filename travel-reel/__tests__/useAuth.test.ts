@@ -24,11 +24,11 @@ describe('useAuth hook', () => {
   });
 
   describe('initialization', () => {
-    it('should initialize with loading state', () => {
+    it('should initialize with uninitialized state', () => {
       const { result } = renderHook(() => useAuth(), { wrapper });
 
-      expect(result.current.loading).toBe(true);
       expect(result.current.initialized).toBe(false);
+      expect(result.current.actionLoading).toBe(false);
       expect(result.current.user).toBeNull();
       expect(result.current.session).toBeNull();
     });
@@ -40,7 +40,6 @@ describe('useAuth hook', () => {
         expect(result.current.initialized).toBe(true);
       });
 
-      expect(result.current.loading).toBe(false);
       expect(result.current.user).toBeNull();
     });
 
@@ -142,7 +141,7 @@ describe('useAuth hook', () => {
   });
 
   describe('signOut', () => {
-    it('should call supabase signOut and clear user state', async () => {
+    it('should call supabase signOut', async () => {
       const mockSession = {
         user: { id: 'test-user-id', email: 'test@example.com' },
         access_token: 'test-token',
@@ -165,9 +164,8 @@ describe('useAuth hook', () => {
       });
 
       expect(mockSupabaseAuth.signOut).toHaveBeenCalled();
-      expect(result.current.user).toBeNull();
-      expect(result.current.session).toBeNull();
-      expect(result.current.profile).toBeNull();
+      // actionLoading should be cleared after signOut completes
+      expect(result.current.actionLoading).toBe(false);
     });
   });
 
@@ -213,6 +211,91 @@ describe('useAuth hook', () => {
         const { error } = await result.current.signInWithGoogle();
         expect(error).toEqual(mockError);
       });
+    });
+  });
+
+  describe('login loop regression', () => {
+    it('should not get stuck in loading state after signIn (race condition fix)', async () => {
+      // Simulate: signIn succeeds but onAuthStateChange fires asynchronously
+      let authChangeCallback: ((event: string, session: unknown) => void) | null = null;
+
+      mockSupabaseAuth.onAuthStateChange.mockReturnValue({
+        data: {
+          subscription: { unsubscribe: jest.fn() },
+        },
+      });
+      mockSupabaseAuth.onAuthStateChange.mockImplementation((callback: (event: string, session: unknown) => void) => {
+        authChangeCallback = callback;
+        return { data: { subscription: { unsubscribe: jest.fn() } } };
+      });
+
+      mockSupabaseAuth.signInWithPassword.mockResolvedValueOnce({
+        data: {
+          session: {
+            user: { id: 'user-1', email: 'test@example.com' },
+            access_token: 'token',
+          },
+        },
+        error: null,
+      });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.initialized).toBe(true);
+      });
+
+      // signIn should set actionLoading=true then back to false
+      await act(async () => {
+        await result.current.signIn('test@example.com', 'password123');
+      });
+
+      // actionLoading must be false after signIn returns - no infinite spinner
+      expect(result.current.actionLoading).toBe(false);
+
+      // Simulate onAuthStateChange firing (which sets user/session)
+      await act(async () => {
+        authChangeCallback?.('SIGNED_IN', {
+          user: { id: 'user-1', email: 'test@example.com' },
+          access_token: 'token',
+        });
+      });
+
+      // actionLoading should still be false after onAuthStateChange
+      expect(result.current.actionLoading).toBe(false);
+      expect(result.current.user).toEqual({ id: 'user-1', email: 'test@example.com' });
+    });
+
+    it('should not get stuck after signIn -> signOut -> signIn cycle', async () => {
+      mockSupabaseAuth.signInWithPassword.mockResolvedValue({
+        data: { session: null },
+        error: null,
+      });
+      mockSupabaseAuth.signOut.mockResolvedValue({ error: null });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.initialized).toBe(true);
+      });
+
+      // First signIn
+      await act(async () => {
+        await result.current.signIn('test@example.com', 'password123');
+      });
+      expect(result.current.actionLoading).toBe(false);
+
+      // signOut
+      await act(async () => {
+        await result.current.signOut();
+      });
+      expect(result.current.actionLoading).toBe(false);
+
+      // Second signIn - should not be stuck
+      await act(async () => {
+        await result.current.signIn('test@example.com', 'password123');
+      });
+      expect(result.current.actionLoading).toBe(false);
     });
   });
 });

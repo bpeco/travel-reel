@@ -2,21 +2,21 @@
 
 ## Status: IN PROGRESS
 **Total Features:** 5 (with sub-features)
-**Completed:** 0/5
+**Completed:** 1/5
 **Last Updated:** 2026-02-07
 
 ---
 
 ## Feature 1: Fix Auth Login Loop Bug
-- **Status:** Pending
+- **Status:** Complete
 - **Subagent:** frontend-dev
-- **Files:** AuthContext.tsx, _layout.tsx, login.tsx, signup.tsx
-- **Tests:** Pending
+- **Files:** AuthContext.tsx, _layout.tsx, login.tsx, signup.tsx, profile.tsx, auth-flow.test.tsx
+- **Tests:** 12 passed (including 2 new regression tests)
 - **Completion Criteria:**
-  - [ ] Race condition fixed in AuthContext
-  - [ ] Separate actionLoading from auth guard loading
-  - [ ] Login -> Logout -> Login works without spinner loop
-  - [ ] Regression test written
+  - [x] Race condition fixed in AuthContext
+  - [x] Separate actionLoading from auth guard loading
+  - [x] Login -> Logout -> Login works without spinner loop
+  - [x] Regression test written
 
 ## Feature 2: Google OAuth Icon Refactor
 - **Status:** Pending

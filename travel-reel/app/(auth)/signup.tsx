@@ -15,7 +15,7 @@ import { Button, Input } from '../../components/common';
 import { colors, spacing, typography, textStyles } from '@/constants';
 
 export default function SignupScreen() {
-  const { signUp, signInWithGoogle, loading } = useAuth();
+  const { signUp, signInWithGoogle, actionLoading } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -143,7 +143,7 @@ export default function SignupScreen() {
             title="Create Account"
             variant="sunset"
             onPress={handleSignup}
-            loading={loading}
+            loading={actionLoading}
             fullWidth
             style={styles.submitButton}
           />
@@ -158,7 +158,7 @@ export default function SignupScreen() {
             title="Continue with Google"
             variant="outline"
             onPress={handleGoogleSignup}
-            loading={loading}
+            loading={actionLoading}
             fullWidth
           />
         </View>

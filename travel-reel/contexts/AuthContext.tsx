@@ -11,8 +11,8 @@ interface AuthState {
   user: User | null;
   session: Session | null;
   profile: Profile | null;
-  loading: boolean;
   initialized: boolean;
+  actionLoading: boolean;
 }
 
 interface AuthActions {
@@ -32,8 +32,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     user: null,
     session: null,
     profile: null,
-    loading: true,
     initialized: false,
+    actionLoading: false,
   });
 
   const fetchProfile = useCallback(async (userId: string): Promise<Profile | null> => {
@@ -66,13 +66,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         profile = await fetchProfile(session.user.id);
       }
 
-      setState({
+      setState((prev) => ({
+        ...prev,
         user: session?.user ?? null,
         session,
         profile,
-        loading: false,
         initialized: true,
-      });
+      }));
     });
 
     // Listen for auth changes
@@ -84,7 +84,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         user: session?.user ?? null,
         session,
-        loading: false,
+        actionLoading: false,
       }));
 
       // Fetch profile separately (non-blocking) - UI updates again when ready
@@ -103,75 +103,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signUp = useCallback(
     async (email: string, password: string): Promise<{ error: AuthError | null }> => {
-      setState((prev) => ({ ...prev, loading: true }));
+      setState((prev) => ({ ...prev, actionLoading: true }));
 
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
       });
 
-      if (error) {
-        setState((prev) => ({ ...prev, loading: false }));
-      } else if (data.session) {
-        setState((prev) => ({
-          ...prev,
-          user: data.session!.user,
-          session: data.session,
-          loading: false,
-        }));
-        fetchProfile(data.session.user.id).then((profile) => {
-          setState((prev) => ({ ...prev, profile }));
-        });
-      } else {
-        // Email confirmation required - no session yet
-        setState((prev) => ({ ...prev, loading: false }));
-      }
+      // Always clear actionLoading. Auth state updates come from onAuthStateChange.
+      setState((prev) => ({ ...prev, actionLoading: false }));
       return { error };
     },
-    [fetchProfile]
+    []
   );
 
   const signIn = useCallback(
     async (email: string, password: string): Promise<{ error: AuthError | null }> => {
-      setState((prev) => ({ ...prev, loading: true }));
+      setState((prev) => ({ ...prev, actionLoading: true }));
 
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const { error } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
 
-      if (error) {
-        setState((prev) => ({ ...prev, loading: false }));
-      } else if (data.session) {
-        // Set state directly - don't rely solely on onAuthStateChange
-        setState((prev) => ({
-          ...prev,
-          user: data.session.user,
-          session: data.session,
-          loading: false,
-        }));
-        fetchProfile(data.session.user.id).then((profile) => {
-          setState((prev) => ({ ...prev, profile }));
-        });
-      }
+      // Always clear actionLoading. Auth state updates come from onAuthStateChange.
+      setState((prev) => ({ ...prev, actionLoading: false }));
       return { error };
     },
-    [fetchProfile]
+    []
   );
 
   const signOut = useCallback(async (): Promise<{ error: AuthError | null }> => {
-    setState((prev) => ({ ...prev, loading: true }));
+    setState((prev) => ({ ...prev, actionLoading: true }));
 
     const { error } = await supabase.auth.signOut();
 
-    setState((prev) => ({
-      ...prev,
-      user: null,
-      session: null,
-      profile: null,
-      loading: false,
-    }));
-
+    // Always clear actionLoading. Auth state updates come from onAuthStateChange.
+    setState((prev) => ({ ...prev, actionLoading: false }));
     return { error };
   }, []);
 
@@ -179,7 +147,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     error: AuthError | Error | null;
   }> => {
     try {
-      setState((prev) => ({ ...prev, loading: true }));
+      setState((prev) => ({ ...prev, actionLoading: true }));
 
       const redirectUrl = makeRedirectUri();
 
@@ -192,7 +160,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (error) {
-        setState((prev) => ({ ...prev, loading: false }));
+        setState((prev) => ({ ...prev, actionLoading: false }));
         return { error };
       }
 
@@ -205,7 +173,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (result.type === 'success') {
           const url = result.url;
 
-          // Try to get tokens from hash fragment first (Supabase default)
           let accessToken: string | null = null;
           let refreshToken: string | null = null;
 
@@ -216,7 +183,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             refreshToken = hashParams.get('refresh_token');
           }
 
-          // If not in hash, try query params
           if (!accessToken || !refreshToken) {
             const queryIndex = url.indexOf('?');
             if (queryIndex !== -1) {
@@ -231,24 +197,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               access_token: accessToken,
               refresh_token: refreshToken,
             });
-            // onAuthStateChange will handle setting loading: false on success
+            // onAuthStateChange will clear actionLoading
           } else {
-            // No tokens found - user cancelled or error - reset loading
-            setState((prev) => ({ ...prev, loading: false }));
+            setState((prev) => ({ ...prev, actionLoading: false }));
           }
         } else {
-          // Browser dismissed without success - reset loading
-          setState((prev) => ({ ...prev, loading: false }));
+          setState((prev) => ({ ...prev, actionLoading: false }));
         }
-        // User cancelled or dismissed the browser - just reset loading state
-        // No error to report, this is expected user behavior
       }
 
-      // Only set loading: false if we didn't successfully set session
-      // (onAuthStateChange handles success path)
       return { error: null };
     } catch (e) {
-      setState((prev) => ({ ...prev, loading: false }));
+      setState((prev) => ({ ...prev, actionLoading: false }));
       return { error: e instanceof Error ? e : new Error('Unknown error') };
     }
   }, []);

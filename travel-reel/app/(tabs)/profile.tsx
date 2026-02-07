@@ -9,7 +9,7 @@ import { Button, Card } from '../../components/common';
 import { BottomNav } from '../../components/navigation/BottomNav';
 
 export default function ProfileScreen() {
-  const { user, profile, signOut, loading } = useAuth();
+  const { user, profile, signOut, actionLoading } = useAuth();
 
   const handleLogout = async () => {
     Alert.alert(
@@ -88,7 +88,7 @@ export default function ProfileScreen() {
             title="Sign Out"
             variant="outline"
             onPress={handleLogout}
-            loading={loading}
+            loading={actionLoading}
             fullWidth
           />
         </View>

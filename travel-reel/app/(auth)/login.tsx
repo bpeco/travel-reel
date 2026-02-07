@@ -15,7 +15,7 @@ import { Button, Input } from '../../components/common';
 import { colors, spacing, typography, textStyles } from '@/constants';
 
 export default function LoginScreen() {
-  const { signIn, signInWithGoogle, loading } = useAuth();
+  const { signIn, signInWithGoogle, actionLoading } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
@@ -98,7 +98,7 @@ export default function LoginScreen() {
             title="Sign In"
             variant="sunset"
             onPress={handleLogin}
-            loading={loading}
+            loading={actionLoading}
             fullWidth
             style={styles.submitButton}
           />
@@ -113,7 +113,7 @@ export default function LoginScreen() {
             title="Continue with Google"
             variant="outline"
             onPress={handleGoogleLogin}
-            loading={loading}
+            loading={actionLoading}
             fullWidth
           />
         </View>

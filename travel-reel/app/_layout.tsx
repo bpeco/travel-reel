@@ -29,7 +29,7 @@ if (__DEV__) {
 SplashScreen.preventAutoHideAsync();
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { user, loading, initialized } = useAuth();
+  const { user, initialized } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
@@ -89,7 +89,7 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     resetShareIntent();
   }, [router, resetShareIntent]);
 
-  if (!initialized || loading) {
+  if (!initialized) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.light.primary} />

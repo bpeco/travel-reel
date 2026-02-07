@@ -37,7 +37,7 @@ const mockUseAuth = {
   user: null,
   session: null,
   profile: null,
-  loading: false,
+  actionLoading: false,
   initialized: true,
   signIn: jest.fn(),
   signUp: jest.fn(),
@@ -64,7 +64,7 @@ import SignupScreen from '../app/(auth)/signup';
 describe('Auth Flow', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockUseAuth.loading = false;
+    mockUseAuth.actionLoading = false;
     mockUseAuth.signIn.mockResolvedValue({ error: null });
     mockUseAuth.signUp.mockResolvedValue({ error: null });
     mockUseAuth.signInWithGoogle.mockResolvedValue({ error: null });
