@@ -35,7 +35,18 @@ export interface ItineraryResponse {
   reelId: string | null;
   tripId: string;
   createdAt: string;
+  plannedDate: string | null;
   stops: ItineraryStop[];
+}
+
+export interface ItinerarySummaryResponse {
+  id: string;
+  name: string;
+  status: string;
+  createdAt: string;
+  reelId: string | null;
+  plannedDate: string | null;
+  categories: string[];
 }
 
 /**
@@ -137,7 +148,7 @@ export async function createItinerary(params: {
       name: itineraryName,
       status: 'draft',
     })
-    .select('id, name, status, reel_id, trip_id, created_at')
+    .select('id, name, status, reel_id, trip_id, created_at, planned_date')
     .single();
 
   if (itinError || !itinerary) {
@@ -187,6 +198,7 @@ export async function createItinerary(params: {
     reelId: itinerary.reel_id,
     tripId: itinerary.trip_id,
     createdAt: itinerary.created_at,
+    plannedDate: itinerary.planned_date,
     stops,
   };
 }
@@ -204,7 +216,7 @@ export async function getItinerary(
   const { data: itinerary, error: itinError } = await supabase
     .from('itineraries')
     .select(`
-      id, name, status, reel_id, trip_id, created_at,
+      id, name, status, reel_id, trip_id, created_at, planned_date,
       trips!inner(user_id)
     `)
     .eq('id', itineraryId)
@@ -294,6 +306,7 @@ export async function getItinerary(
     reelId: itinerary.reel_id,
     tripId: itinerary.trip_id,
     createdAt: itinerary.created_at,
+    plannedDate: itinerary.planned_date,
     stops: mappedStops,
   };
 }
@@ -304,7 +317,7 @@ export async function getItinerary(
 export async function getItinerariesForTrip(
   tripId: string,
   userId: string
-): Promise<Array<{ id: string; name: string; status: string; createdAt: string; reelId: string | null }>> {
+): Promise<ItinerarySummaryResponse[]> {
   const supabase = getSupabase();
 
   // Validate ownership
@@ -322,7 +335,7 @@ export async function getItinerariesForTrip(
 
   const { data, error } = await supabase
     .from('itineraries')
-    .select('id, name, status, created_at, reel_id')
+    .select('id, name, status, created_at, reel_id, planned_date')
     .eq('trip_id', tripId)
     .is('deleted_at', null)
     .order('created_at', { ascending: false });
@@ -331,12 +344,45 @@ export async function getItinerariesForTrip(
     throw new Error(`Failed to fetch itineraries: ${error.message}`);
   }
 
+  const itineraryIds = (data || []).map((row) => row.id);
+
+  // Fetch unique categories per itinerary from stops JOIN locations
+  const categoriesMap: Record<string, string[]> = {};
+
+  if (itineraryIds.length > 0) {
+    const { data: stopsData, error: stopsError } = await supabase
+      .from('stops')
+      .select('itinerary_id, locations:location_id (category)')
+      .in('itinerary_id', itineraryIds)
+      .is('deleted_at', null);
+
+    if (!stopsError && stopsData) {
+      type StopCategoryRow = {
+        itinerary_id: string;
+        locations: { category: string } | null;
+      };
+      const rows = stopsData as unknown as StopCategoryRow[];
+      for (const row of rows) {
+        if (row.locations?.category) {
+          if (!categoriesMap[row.itinerary_id]) {
+            categoriesMap[row.itinerary_id] = [];
+          }
+          if (!categoriesMap[row.itinerary_id].includes(row.locations.category)) {
+            categoriesMap[row.itinerary_id].push(row.locations.category);
+          }
+        }
+      }
+    }
+  }
+
   return (data || []).map((row) => ({
     id: row.id,
     name: row.name,
     status: row.status,
     createdAt: row.created_at,
     reelId: row.reel_id,
+    plannedDate: row.planned_date,
+    categories: categoriesMap[row.id] || [],
   }));
 }
 
@@ -397,6 +443,50 @@ export async function validateStopInItinerary(
   }
 
   return { valid: true };
+}
+
+/**
+ * Update the planned_date for an itinerary with ownership validation.
+ */
+export async function updateItineraryPlannedDate(
+  itineraryId: string,
+  userId: string,
+  plannedDate: string | null
+): Promise<{ id: string; plannedDate: string | null }> {
+  const supabase = getSupabase();
+
+  // Validate ownership via trip join
+  const { data: itinerary, error: itinError } = await supabase
+    .from('itineraries')
+    .select('id, trip_id, trips!inner(user_id)')
+    .eq('id', itineraryId)
+    .is('deleted_at', null)
+    .single();
+
+  if (itinError || !itinerary) {
+    throw new Error('Itinerary not found');
+  }
+
+  const tripData = itinerary.trips as unknown as { user_id: string };
+  if (tripData.user_id !== userId) {
+    throw new Error('Access denied');
+  }
+
+  const { data: updated, error: updateError } = await supabase
+    .from('itineraries')
+    .update({ planned_date: plannedDate })
+    .eq('id', itineraryId)
+    .select('id, planned_date')
+    .single();
+
+  if (updateError || !updated) {
+    throw new Error(`Failed to update planned date: ${updateError?.message}`);
+  }
+
+  return {
+    id: updated.id,
+    plannedDate: updated.planned_date,
+  };
 }
 
 /** Reset client (for testing) */

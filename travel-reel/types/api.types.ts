@@ -64,6 +64,7 @@ export interface ItineraryResponse {
   reelId: string | null;
   tripId: string;
   createdAt: string;
+  plannedDate: string | null;
   stops: ItineraryStop[];
 }
 
@@ -73,6 +74,8 @@ export interface ItinerarySummary {
   status: string;
   createdAt: string;
   reelId: string | null;
+  plannedDate: string | null;
+  categories: string[];
 }
 
 export interface ApiErrorResponse {

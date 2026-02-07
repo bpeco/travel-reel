@@ -59,24 +59,27 @@
   - [x] Type tests written and passing
 
 ### 4.1: Backend API Extensions
-- **Status:** Pending
+- **Status:** Complete
 - **Subagent:** backend-developer
 - **Dependencies:** 4.0
+- **Files:** itinerary.service.ts, itineraries.ts (route), itineraries.test.ts
+- **Tests:** 22 passed (15 existing + 8 new: plannedDate/categories in GET, 7 PATCH tests)
 - **Completion Criteria:**
-  - [ ] `getItinerariesForTrip` returns `plannedDate` + `categories[]`
-  - [ ] `getItinerary` returns `plannedDate`
-  - [ ] `PATCH /itineraries/:id` endpoint for updating planned_date
-  - [ ] `updateItineraryPlannedDate` function created
+  - [x] `getItinerariesForTrip` returns `plannedDate` + `categories[]`
+  - [x] `getItinerary` returns `plannedDate`
+  - [x] `PATCH /itineraries/:id` endpoint for updating planned_date
+  - [x] `updateItineraryPlannedDate` function created
 
 ### 4.2: Type Sync
-- **Status:** Pending
+- **Status:** Complete
 - **Subagent:** data-consistency-guardian
 - **Dependencies:** 4.0, 4.1
+- **Files:** api.types.ts, api.ts
 - **Completion Criteria:**
-  - [ ] database.types.ts updated with planned_date
-  - [ ] api.types.ts: ItinerarySummary has plannedDate + categories
-  - [ ] api.types.ts: ItineraryResponse has plannedDate
-  - [ ] api.ts: updateItineraryDate method added
+  - [x] database.types.ts updated with planned_date (done in 4.0)
+  - [x] api.types.ts: ItinerarySummary has plannedDate + categories
+  - [x] api.types.ts: ItineraryResponse has plannedDate
+  - [x] api.ts: updateItineraryDate method added
 
 ### 4.3: Trip Detail Screen UI
 - **Status:** Pending

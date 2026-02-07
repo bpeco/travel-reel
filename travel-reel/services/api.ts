@@ -119,6 +119,18 @@ export const api = {
     );
   },
 
+  updateItineraryDate(
+    itineraryId: string,
+    userId: string,
+    plannedDate: string | null
+  ): Promise<ApiResponse<{ itinerary: { id: string; plannedDate: string | null } }>> {
+    return request<{ itinerary: { id: string; plannedDate: string | null } }>(
+      'PATCH',
+      `/itineraries/${itineraryId}`,
+      { userId, plannedDate }
+    );
+  },
+
   sendChatMessage(params: {
     message: string;
     sessionId?: string;

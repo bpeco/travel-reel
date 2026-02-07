@@ -4,6 +4,7 @@ import {
   createItinerary,
   getItinerary,
   getItinerariesForTrip,
+  updateItineraryPlannedDate,
 } from '../services/itinerary.service';
 
 const CreateItinerarySchema = z.object({
@@ -92,6 +93,47 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
       }
 
       app.log.error({ error, tripId }, 'Failed to list itineraries');
+      return reply.status(500).send({ error: message });
+    }
+  });
+
+  // PATCH /itineraries/:id — Update itinerary (planned_date)
+  app.patch('/itineraries/:id', async (request, reply) => {
+    const { id } = request.params as { id: string };
+
+    if (!z.string().uuid().safeParse(id).success) {
+      return reply.status(400).send({ error: 'id must be a valid UUID' });
+    }
+
+    const bodySchema = z.object({
+      userId: z.string().uuid('userId must be a valid UUID'),
+      plannedDate: z.string().nullable(),
+    });
+
+    const parseResult = bodySchema.safeParse(request.body);
+    if (!parseResult.success) {
+      return reply.status(400).send({
+        error: 'Validation failed',
+        details: parseResult.error.flatten().fieldErrors,
+      });
+    }
+
+    const { userId, plannedDate } = parseResult.data;
+
+    try {
+      const result = await updateItineraryPlannedDate(id, userId, plannedDate);
+      return reply.send({ itinerary: result });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+
+      if (message.includes('not found')) {
+        return reply.status(404).send({ error: message });
+      }
+      if (message.includes('Access denied')) {
+        return reply.status(403).send({ error: message });
+      }
+
+      app.log.error({ error, id }, 'Failed to update itinerary');
       return reply.status(500).send({ error: message });
     }
   });
