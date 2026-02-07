@@ -16,6 +16,7 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 import * as SplashScreen from 'expo-splash-screen';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
+import { PendingItineraryProvider } from '../contexts/PendingItineraryContext';
 import { colors } from '../constants/colors';
 
 if (__DEV__) {
@@ -140,6 +141,7 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <ShareIntentProvider>
         <AuthProvider>
+          <PendingItineraryProvider>
           <AuthGuard>
             <Stack
               screenOptions={{
@@ -202,6 +204,7 @@ export default function RootLayout() {
               />
             </Stack>
           </AuthGuard>
+          </PendingItineraryProvider>
         </AuthProvider>
       </ShareIntentProvider>
     </GestureHandlerRootView>

@@ -17,6 +17,7 @@ export interface ItineraryStop {
   id: string;
   orderIndex: number;
   distanceToNextKm: number | null;
+  userNotes: string | null;
   location: {
     id: string;
     name: string;
@@ -48,6 +49,7 @@ export interface ItinerarySummaryResponse {
   reelId: string | null;
   plannedDate: string | null;
   categories: string[];
+  stopCount: number;
 }
 
 /**
@@ -79,6 +81,7 @@ export async function createItinerary(params: {
     .select(`
       id,
       resolved_location_id,
+      context,
       locations:resolved_location_id (
         id,
         name,
@@ -103,6 +106,7 @@ export async function createItinerary(params: {
   type ExtractionRow = {
     id: string;
     resolved_location_id: string;
+    context: string | null;
     locations: {
       id: string;
       name: string;
@@ -123,12 +127,13 @@ export async function createItinerary(params: {
   }
 
   // 3. Build routable locations and optimize
-  const routable: (RoutableLocation & { locationData: ExtractionRow['locations'] })[] =
+  const routable: (RoutableLocation & { locationData: ExtractionRow['locations']; context: string | null })[] =
     locationsWithData.map((r) => ({
       id: r.locations!.id,
       lat: r.locations!.lat,
       lng: r.locations!.lng,
       locationData: r.locations!,
+      context: r.context,
     }));
 
   const optimized = optimizeRoute(routable);
@@ -161,6 +166,7 @@ export async function createItinerary(params: {
     itinerary_id: itinerary.id,
     location_id: loc.id,
     order_index: index,
+    user_notes: loc.context || null,
   }));
 
   const { data: insertedStops, error: stopsError } = await supabase
@@ -179,6 +185,7 @@ export async function createItinerary(params: {
       id: insertedStop?.id || '',
       orderIndex: index,
       distanceToNextKm: distances[index],
+      userNotes: loc.context || null,
       location: {
         id: loc.locationData!.id,
         name: loc.locationData!.name,
@@ -245,6 +252,7 @@ export async function getItinerary(
     `)
     .eq('itinerary_id', itineraryId)
     .is('deleted_at', null)
+    .is('removed_at', null)
     .order('order_index', { ascending: true });
 
   if (stopsError) {
@@ -287,6 +295,7 @@ export async function getItinerary(
         id: s.id,
         orderIndex: s.order_index,
         distanceToNextKm: distanceToNext,
+        userNotes: s.user_notes || null,
         location: {
           id: s.locations!.id,
           name: s.locations!.name,
@@ -347,15 +356,17 @@ export async function getItinerariesForTrip(
 
   const itineraryIds = (data || []).map((row) => row.id);
 
-  // Fetch unique categories per itinerary from stops JOIN locations
+  // Fetch unique categories and stop counts per itinerary from stops JOIN locations
   const categoriesMap: Record<string, string[]> = {};
+  const stopCountMap: Record<string, number> = {};
 
   if (itineraryIds.length > 0) {
     const { data: stopsData, error: stopsError } = await supabase
       .from('stops')
       .select('itinerary_id, locations:location_id (category)')
       .in('itinerary_id', itineraryIds)
-      .is('deleted_at', null);
+      .is('deleted_at', null)
+      .is('removed_at', null);
 
     if (!stopsError && stopsData) {
       type StopCategoryRow = {
@@ -364,6 +375,9 @@ export async function getItinerariesForTrip(
       };
       const rows = stopsData as unknown as StopCategoryRow[];
       for (const row of rows) {
+        // Count stops
+        stopCountMap[row.itinerary_id] = (stopCountMap[row.itinerary_id] || 0) + 1;
+
         if (row.locations?.category) {
           if (!categoriesMap[row.itinerary_id]) {
             categoriesMap[row.itinerary_id] = [];
@@ -384,6 +398,7 @@ export async function getItinerariesForTrip(
     reelId: row.reel_id,
     plannedDate: row.planned_date,
     categories: categoriesMap[row.id] || [],
+    stopCount: stopCountMap[row.id] || 0,
   }));
 }
 
@@ -434,6 +449,7 @@ export async function validateStopInItinerary(
     .eq('id', stopId)
     .eq('itinerary_id', itineraryId)
     .is('deleted_at', null)
+    .is('removed_at', null)
     .maybeSingle();
 
   if (error || !stop) {
@@ -447,13 +463,13 @@ export async function validateStopInItinerary(
 }
 
 /**
- * Update the planned_date for an itinerary with ownership validation.
+ * Update an itinerary's name and/or planned_date with ownership validation.
  */
-export async function updateItineraryPlannedDate(
+export async function updateItinerary(
   itineraryId: string,
   userId: string,
-  plannedDate: string | null
-): Promise<{ id: string; plannedDate: string | null }> {
+  updates: { plannedDate?: string | null; name?: string }
+): Promise<{ id: string; plannedDate: string | null; name: string }> {
   const supabase = getSupabase();
 
   // Validate ownership via trip join
@@ -473,20 +489,30 @@ export async function updateItineraryPlannedDate(
     throw new Error('Access denied');
   }
 
+  // Build update payload dynamically
+  const payload: Record<string, unknown> = {};
+  if (updates.plannedDate !== undefined) {
+    payload.planned_date = updates.plannedDate;
+  }
+  if (updates.name !== undefined) {
+    payload.name = updates.name;
+  }
+
   const { data: updated, error: updateError } = await supabase
     .from('itineraries')
-    .update({ planned_date: plannedDate })
+    .update(payload)
     .eq('id', itineraryId)
-    .select('id, planned_date')
+    .select('id, planned_date, name')
     .single();
 
   if (updateError || !updated) {
-    throw new Error(`Failed to update planned date: ${updateError?.message}`);
+    throw new Error(`Failed to update itinerary: ${updateError?.message}`);
   }
 
   return {
     id: updated.id,
     plannedDate: updated.planned_date,
+    name: updated.name,
   };
 }
 
@@ -529,6 +555,7 @@ export async function addStop(params: {
     .select('order_index')
     .eq('itinerary_id', params.itineraryId)
     .is('deleted_at', null)
+    .is('removed_at', null)
     .order('order_index', { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -559,6 +586,7 @@ export async function addStop(params: {
     id: newStop.id,
     orderIndex: newStop.order_index,
     distanceToNextKm: null,
+    userNotes: null,
     location: {
       id: locationId,
       name: params.name,
@@ -594,14 +622,14 @@ export async function removeStop(params: {
     throw new Error(stopValidation.error);
   }
 
-  // 3. Soft delete the stop
+  // 3. Soft-remove the stop (set removed_at for traceability)
   const { error: deleteError } = await supabase
     .from('stops')
-    .update({ deleted_at: new Date().toISOString() })
+    .update({ removed_at: new Date().toISOString() })
     .eq('id', params.stopId);
 
   if (deleteError) {
-    throw new Error(`Failed to delete stop: ${deleteError.message}`);
+    throw new Error(`Failed to remove stop: ${deleteError.message}`);
   }
 
   // 4. Reindex remaining stops
@@ -610,6 +638,7 @@ export async function removeStop(params: {
     .select('id, order_index')
     .eq('itinerary_id', params.itineraryId)
     .is('deleted_at', null)
+    .is('removed_at', null)
     .order('order_index', { ascending: true });
 
   if (fetchError) {
@@ -666,6 +695,124 @@ export async function reorderStops(params: {
       throw new Error(`Failed to update order for stop ${stopId}: ${updateError.message}`);
     }
   }
+}
+
+/**
+ * Create a confirmed itinerary with explicit stops (no DB extraction lookup).
+ * Used when the frontend builds the stop list locally and sends it on confirm.
+ */
+export async function createConfirmedItinerary(params: {
+  tripId: string;
+  reelId: string;
+  userId: string;
+  itineraryName: string;
+  plannedDate?: string | null;
+  stops: Array<{ locationId: string; orderIndex: number; userNotes?: string | null }>;
+}): Promise<ItineraryResponse> {
+  const supabase = getSupabase();
+
+  // 1. Validate trip ownership
+  const { data: trip, error: tripError } = await supabase
+    .from('trips')
+    .select('id, name')
+    .eq('id', params.tripId)
+    .eq('user_id', params.userId)
+    .is('deleted_at', null)
+    .single();
+
+  if (tripError || !trip) {
+    throw new Error('Trip not found or access denied');
+  }
+
+  // 2. Create itinerary record with status 'confirmed'
+  const { data: itinerary, error: itinError } = await supabase
+    .from('itineraries')
+    .insert({
+      trip_id: params.tripId,
+      reel_id: params.reelId,
+      name: params.itineraryName,
+      status: 'confirmed',
+      planned_date: params.plannedDate,
+    })
+    .select('id, name, status, reel_id, trip_id, created_at, planned_date')
+    .single();
+
+  if (itinError || !itinerary) {
+    throw new Error(`Failed to create itinerary: ${itinError?.message}`);
+  }
+
+  // 3. Insert stops from provided array
+  const stopInserts = params.stops.map((s) => ({
+    itinerary_id: itinerary.id,
+    location_id: s.locationId,
+    order_index: s.orderIndex,
+    user_notes: s.userNotes,
+  }));
+
+  const { data: insertedStops, error: stopsError } = await supabase
+    .from('stops')
+    .insert(stopInserts)
+    .select('id, order_index, user_notes, location_id');
+
+  if (stopsError) {
+    throw new Error(`Failed to create stops: ${stopsError.message}`);
+  }
+
+  // 4. Fetch location data for all stops
+  const locationIds = params.stops.map((s) => s.locationId);
+  const { data: locationsData, error: locError } = await supabase
+    .from('locations')
+    .select('id, name, lat, lng, google_place_id, category, city, country')
+    .in('id', locationIds);
+
+  if (locError) {
+    throw new Error(`Failed to fetch locations: ${locError.message}`);
+  }
+
+  const locationMap = new Map(
+    (locationsData || []).map((loc) => [loc.id, loc])
+  );
+
+  // 5. Build response with distances
+  const orderedStops = (insertedStops || []).sort((a, b) => a.order_index - b.order_index);
+  const stops: ItineraryStop[] = orderedStops.map((s, i) => {
+    const loc = locationMap.get(s.location_id);
+    const nextStop = i < orderedStops.length - 1 ? orderedStops[i + 1] : null;
+    const nextLoc = nextStop ? locationMap.get(nextStop.location_id) : null;
+
+    const distanceToNext =
+      loc && nextLoc
+        ? Math.round(haversineDistance({ lat: loc.lat, lng: loc.lng }, { lat: nextLoc.lat, lng: nextLoc.lng }) * 100) / 100
+        : null;
+
+    return {
+      id: s.id,
+      orderIndex: s.order_index,
+      distanceToNextKm: distanceToNext,
+      userNotes: s.user_notes || null,
+      location: {
+        id: loc?.id || '',
+        name: loc?.name || '',
+        lat: loc?.lat || 0,
+        lng: loc?.lng || 0,
+        placeId: loc?.google_place_id || '',
+        category: loc?.category || '',
+        city: loc?.city || null,
+        country: loc?.country || null,
+      },
+    };
+  });
+
+  return {
+    id: itinerary.id,
+    name: itinerary.name,
+    status: itinerary.status,
+    reelId: itinerary.reel_id,
+    tripId: itinerary.trip_id,
+    createdAt: itinerary.created_at,
+    plannedDate: itinerary.planned_date,
+    stops,
+  };
 }
 
 /** Reset client (for testing) */

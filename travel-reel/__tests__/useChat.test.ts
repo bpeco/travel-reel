@@ -155,8 +155,8 @@ describe('useChat', () => {
       await result.current.confirmAction(true);
     });
 
-    // Should have 4 messages: user, assistant w/ action, user confirm, assistant result
-    expect(result.current.messages).toHaveLength(4);
+    // Should have 3 messages: user, assistant w/ action, assistant result (no user confirm message)
+    expect(result.current.messages).toHaveLength(3);
     expect(result.current.pendingAction).toBeNull();
   });
 

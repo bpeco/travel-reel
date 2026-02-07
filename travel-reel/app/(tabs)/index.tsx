@@ -296,7 +296,7 @@ export default function HomeScreen() {
       {/* Welcome Header */}
       <View style={styles.welcomeHeader}>
         <Text style={[styles.welcomeCaption, { color: c.mutedForeground }]}>Welcome back,</Text>
-        <Text style={[styles.welcomeName, { color: c.foreground }]}>{getFirstName()}</Text>
+        <Text style={[styles.welcomeName, { color: c.foreground }]}>{getFirstName()} 👋</Text>
       </View>
 
       {/* Search Bar */}

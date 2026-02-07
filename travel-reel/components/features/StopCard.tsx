@@ -18,6 +18,14 @@ const isValidCategory = (category: string): category is Category => {
   return ['cultura', 'gastronomia', 'naturaleza', 'iconico', 'compras'].includes(category);
 };
 
+const CATEGORY_LABELS: Record<Category, string> = {
+  cultura: 'Culture',
+  gastronomia: 'Food',
+  naturaleza: 'Nature',
+  iconico: 'Iconic',
+  compras: 'Shopping',
+};
+
 export const StopCard: React.FC<StopCardProps> = ({
   stop,
   isLast,
@@ -33,11 +41,6 @@ export const StopCard: React.FC<StopCardProps> = ({
     stop.location.category && isValidCategory(stop.location.category)
       ? stop.location.category
       : 'iconico';
-
-  const subtitle =
-    stop.location.city && stop.location.country
-      ? `${stop.location.city}, ${stop.location.country}`
-      : stop.location.city || stop.location.country || undefined;
 
   return (
     <View style={[styles.wrapper, isUnchecked && styles.unchecked]}>
@@ -85,12 +88,16 @@ export const StopCard: React.FC<StopCardProps> = ({
 
           <View style={styles.metaRow}>
             <CategoryBadge category={categoryType} size="sm" />
-            {subtitle && (
-              <Text style={[styles.subtitle, { color: c.mutedForeground }]} numberOfLines={1}>
-                {subtitle}
-              </Text>
-            )}
+            <Text style={[styles.categoryText, { color: c.mutedForeground }]}>
+              {CATEGORY_LABELS[categoryType]}
+            </Text>
           </View>
+
+          {stop.userNotes && (
+            <Text style={[styles.tipText, { color: c.mutedForeground }]} numberOfLines={2}>
+              {`"${stop.userNotes}"`}
+            </Text>
+          )}
         </View>
       </View>
 
@@ -170,9 +177,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing[2],
   },
-  subtitle: {
+  categoryText: {
     fontSize: 13,
-    flex: 1,
+    fontFamily: typography.fontFamily.medium,
+  },
+  tipText: {
+    fontSize: 13,
+    fontFamily: typography.fontFamily.regular,
+    fontStyle: 'italic',
+    marginTop: spacing[1],
   },
   distanceContainer: {
     position: 'absolute',

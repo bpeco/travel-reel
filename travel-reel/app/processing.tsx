@@ -7,7 +7,9 @@ import { colors, spacing, typography, borderRadius, textStyles } from '@/constan
 import { Button } from '../components/common/Button';
 import { ProcessingAnimation, ProcessingStage } from '../components/features';
 import { useProcessReel } from '../hooks/useProcessReel';
-import { useLocations } from '../hooks/useLocations';
+import { useLocations, LocationExtractionWithLocation } from '../hooks/useLocations';
+import { usePendingItinerary, PendingStop } from '../contexts/PendingItineraryContext';
+import { optimizeRoute, haversineDistance, RoutableLocation } from '../utils/routing';
 
 export default function ProcessingScreen() {
   const { jobId, tripId, tripName } = useLocalSearchParams<{
@@ -19,6 +21,7 @@ export default function ProcessingScreen() {
   const insets = useSafeAreaInsets();
   const { jobStatus, startPolling, stopPolling } = useProcessReel();
   const { fetchLocations, confirmAll } = useLocations();
+  const { setPending } = usePendingItinerary();
   const [isCreatingItinerary, setIsCreatingItinerary] = useState(false);
   const autoNavigateRef = useRef(false);
   const systemColorScheme = useColorScheme() ?? 'light';
@@ -55,16 +58,61 @@ export default function ProcessingScreen() {
         await fetchLocations(reelId);
         const result = await confirmAll(reelId, tripId);
 
-        if (result.error || !result.itineraryId) {
-          Alert.alert('Error', result.error || 'Failed to create itinerary');
+        if (result.error || !result.confirmedLocations || result.confirmedLocations.length === 0) {
+          Alert.alert('Error', result.error || 'No confirmed locations found');
           autoNavigateRef.current = false;
           setIsCreatingItinerary(false);
           return;
         }
 
+        // Build optimized pending stops locally
+        const routable: (RoutableLocation & { loc: LocationExtractionWithLocation })[] = result.confirmedLocations
+          .filter((l) => l.resolvedLocation)
+          .map((l) => ({
+            id: l.resolvedLocation!.locationId,
+            lat: l.resolvedLocation!.lat,
+            lng: l.resolvedLocation!.lng,
+            loc: l,
+          }));
+
+        const optimized = optimizeRoute(routable);
+
+        const pendingStops: PendingStop[] = optimized.map((r, i) => {
+          const distanceToNext =
+            i < optimized.length - 1
+              ? Math.round(haversineDistance(r, optimized[i + 1]) * 100) / 100
+              : null;
+
+          return {
+            tempId: `pending-${r.loc.id}-${i}`,
+            orderIndex: i,
+            distanceToNextKm: distanceToNext,
+            userNotes: null,
+            locationId: r.loc.resolvedLocation!.locationId,
+            location: {
+              id: r.loc.resolvedLocation!.locationId,
+              name: r.loc.resolvedLocation!.name,
+              lat: r.loc.resolvedLocation!.lat,
+              lng: r.loc.resolvedLocation!.lng,
+              placeId: r.loc.resolvedLocation!.placeId,
+              category: r.loc.resolvedLocation!.category,
+              city: r.loc.resolvedLocation!.city ?? null,
+              country: r.loc.resolvedLocation!.country ?? null,
+            },
+          };
+        });
+
+        setPending({
+          tripId,
+          reelId,
+          itineraryName: `${tripName || 'Trip'} Itinerary`,
+          plannedDate: null,
+          stops: pendingStops,
+        });
+
         router.replace({
           pathname: '/itinerary/[id]',
-          params: { id: result.itineraryId, tripId },
+          params: { id: 'new', tripId },
         });
       } catch {
         Alert.alert('Error', 'Something went wrong creating the itinerary');
@@ -72,7 +120,7 @@ export default function ProcessingScreen() {
         setIsCreatingItinerary(false);
       }
     })();
-  }, [status, jobStatus?.result, tripId, fetchLocations, confirmAll, router]);
+  }, [status, jobStatus?.result, tripId, tripName, fetchLocations, confirmAll, setPending, router]);
 
   const handleTryAgain = () => {
     router.back();

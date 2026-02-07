@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { Session, User, AuthError } from '@supabase/supabase-js';
 import * as WebBrowser from 'expo-web-browser';
 import { makeRedirectUri } from 'expo-auth-session';
@@ -39,6 +39,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     actionLoading: false,
   });
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
+
+  // Counter to invalidate stale profile fetches during rapid auth events
+  const authEventCounter = useRef(0);
 
   const fetchProfile = useCallback(async (userId: string): Promise<Profile | null> => {
     const { data, error } = await supabase
@@ -87,20 +90,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setIsPasswordRecovery(true);
       }
 
+      // Increment counter to invalidate any in-flight profile fetches
+      const eventId = ++authEventCounter.current;
+
       // Update auth state immediately (non-blocking) so UI can respond
       setState((prev) => ({
         ...prev,
         user: session?.user ?? null,
         session,
+        // Clear profile immediately when user signs out to prevent stale data
+        profile: session?.user ? prev.profile : null,
         actionLoading: false,
       }));
 
       // Fetch profile separately (non-blocking) - UI updates again when ready
       if (session?.user) {
         const profile = await fetchProfile(session.user.id);
-        setState((prev) => ({ ...prev, profile }));
-      } else {
-        setState((prev) => ({ ...prev, profile: null }));
+        // Only apply if this is still the latest auth event
+        if (authEventCounter.current === eventId) {
+          setState((prev) => ({ ...prev, profile }));
+        }
       }
     });
 

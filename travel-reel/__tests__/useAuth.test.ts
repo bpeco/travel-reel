@@ -447,5 +447,109 @@ describe('useAuth hook', () => {
       });
       expect(result.current.actionLoading).toBe(false);
     });
+
+    it('should handle full login -> logout -> login flow with onAuthStateChange events', async () => {
+      let authChangeCallback: ((event: string, session: unknown) => void) | null = null;
+
+      mockSupabaseAuth.onAuthStateChange.mockImplementation((callback: (event: string, session: unknown) => void) => {
+        authChangeCallback = callback;
+        return { data: { subscription: { unsubscribe: jest.fn() } } };
+      });
+
+      mockSupabaseAuth.signInWithPassword.mockResolvedValue({ error: null });
+      mockSupabaseAuth.signOut.mockResolvedValue({ error: null });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.initialized).toBe(true);
+      });
+
+      // Step 1: First login
+      await act(async () => {
+        await result.current.signIn('test@example.com', 'password123');
+      });
+      expect(result.current.actionLoading).toBe(false);
+
+      // Simulate SIGNED_IN event
+      await act(async () => {
+        authChangeCallback?.('SIGNED_IN', {
+          user: { id: 'user-1', email: 'test@example.com' },
+          access_token: 'token-1',
+        });
+      });
+      expect(result.current.user).toEqual({ id: 'user-1', email: 'test@example.com' });
+      expect(result.current.actionLoading).toBe(false);
+
+      // Step 2: Logout
+      await act(async () => {
+        await result.current.signOut();
+      });
+      expect(result.current.actionLoading).toBe(false);
+
+      // Simulate SIGNED_OUT event
+      await act(async () => {
+        authChangeCallback?.('SIGNED_OUT', null);
+      });
+      expect(result.current.user).toBeNull();
+      expect(result.current.session).toBeNull();
+      expect(result.current.profile).toBeNull();
+      expect(result.current.actionLoading).toBe(false);
+
+      // Step 3: Second login - this is where the spinner bug would appear
+      await act(async () => {
+        await result.current.signIn('test@example.com', 'password123');
+      });
+      expect(result.current.actionLoading).toBe(false);
+
+      // Simulate SIGNED_IN event for second login
+      await act(async () => {
+        authChangeCallback?.('SIGNED_IN', {
+          user: { id: 'user-1', email: 'test@example.com' },
+          access_token: 'token-2',
+        });
+      });
+
+      // User should be set, no spinner, initialized should still be true
+      expect(result.current.user).toEqual({ id: 'user-1', email: 'test@example.com' });
+      expect(result.current.actionLoading).toBe(false);
+      expect(result.current.initialized).toBe(true);
+    });
+
+    it('should not let stale SIGNED_OUT profile clear overwrite fresh SIGNED_IN state', async () => {
+      let authChangeCallback: ((event: string, session: unknown) => void) | null = null;
+
+      mockSupabaseAuth.onAuthStateChange.mockImplementation((callback: (event: string, session: unknown) => void) => {
+        authChangeCallback = callback;
+        return { data: { subscription: { unsubscribe: jest.fn() } } };
+      });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.initialized).toBe(true);
+      });
+
+      // Rapid SIGNED_OUT followed by SIGNED_IN (e.g., during logout then immediate re-login)
+      // Fire SIGNED_OUT
+      await act(async () => {
+        authChangeCallback?.('SIGNED_OUT', null);
+      });
+      expect(result.current.user).toBeNull();
+      expect(result.current.profile).toBeNull();
+
+      // Fire SIGNED_IN immediately after
+      await act(async () => {
+        authChangeCallback?.('SIGNED_IN', {
+          user: { id: 'user-1', email: 'test@example.com' },
+          access_token: 'token',
+        });
+      });
+
+      // User should be set from SIGNED_IN, not cleared by stale SIGNED_OUT
+      expect(result.current.user).toEqual({ id: 'user-1', email: 'test@example.com' });
+      expect(result.current.actionLoading).toBe(false);
+      expect(result.current.initialized).toBe(true);
+    });
   });
 });

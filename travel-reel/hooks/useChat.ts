@@ -10,6 +10,8 @@ interface UseChatReturn {
   tripContext: TripContext | null;
   sendMessage: (text: string) => Promise<void>;
   confirmAction: (confirmed: boolean) => Promise<void>;
+  dismissPendingAction: () => void;
+  addAssistantMessage: (text: string) => void;
   setTripContext: (ctx: TripContext | null) => void;
   clearChat: () => void;
 }
@@ -102,15 +104,6 @@ export function useChat(): UseChatReturn {
       setPendingAction(null);
       pendingActionRef.current = null;
 
-      // Add user's confirmation/rejection as a message
-      const userMessage: ChatMessage = {
-        id: generateId(),
-        role: 'user',
-        content: confirmed ? 'Yes, go ahead!' : 'No, cancel that.',
-        timestamp: new Date(),
-      };
-      setMessages((prev) => [...prev, userMessage]);
-
       try {
         const result = await api.sendChatMessage({
           message: confirmed ? 'confirmed' : 'cancelled',
@@ -142,6 +135,21 @@ export function useChat(): UseChatReturn {
     [sessionId]
   );
 
+  const dismissPendingAction = useCallback(() => {
+    setPendingAction(null);
+    pendingActionRef.current = null;
+  }, []);
+
+  const addAssistantMessage = useCallback((text: string) => {
+    const msg: ChatMessage = {
+      id: generateId(),
+      role: 'assistant',
+      content: text,
+      timestamp: new Date(),
+    };
+    setMessages((prev) => [...prev, msg]);
+  }, []);
+
   const clearChat = useCallback(() => {
     setMessages([]);
     setSessionId(null);
@@ -157,6 +165,8 @@ export function useChat(): UseChatReturn {
     tripContext,
     sendMessage,
     confirmAction,
+    dismissPendingAction,
+    addAssistantMessage,
     setTripContext,
     clearChat,
   };

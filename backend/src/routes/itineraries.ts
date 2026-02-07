@@ -2,9 +2,10 @@ import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
   createItinerary,
+  createConfirmedItinerary,
   getItinerary,
   getItinerariesForTrip,
-  updateItineraryPlannedDate,
+  updateItinerary,
   addStop,
   removeStop,
   reorderStops,
@@ -43,6 +44,53 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
       }
 
       app.log.error({ error, reelId, tripId }, 'Failed to create itinerary');
+      return reply.status(500).send({ error: message });
+    }
+  });
+
+  // POST /itineraries/confirm — Create a confirmed itinerary with explicit stops
+  const ConfirmItinerarySchema = z.object({
+    tripId: z.string().uuid('tripId must be a valid UUID'),
+    reelId: z.string().uuid('reelId must be a valid UUID'),
+    userId: z.string().uuid('userId must be a valid UUID'),
+    itineraryName: z.string().min(1).max(200),
+    plannedDate: z.string().nullish(),
+    stops: z.array(z.object({
+      locationId: z.string().uuid('locationId must be a valid UUID'),
+      orderIndex: z.number().int().min(0),
+      userNotes: z.string().nullish(),
+    })).min(1, 'At least one stop is required'),
+  });
+
+  app.post('/itineraries/confirm', async (request, reply) => {
+    const parseResult = ConfirmItinerarySchema.safeParse(request.body);
+    if (!parseResult.success) {
+      const fieldErrors = parseResult.error.flatten().fieldErrors;
+      const fieldSummary = Object.entries(fieldErrors)
+        .map(([field, msgs]) => `${field}: ${(msgs || []).join(', ')}`)
+        .join('; ');
+      app.log.warn({ body: request.body, fieldErrors }, 'Itinerary confirm validation failed');
+      return reply.status(400).send({
+        error: `Validation failed: ${fieldSummary}`,
+        details: fieldErrors,
+      });
+    }
+
+    try {
+      const itinerary = await createConfirmedItinerary(parseResult.data);
+      return reply.status(201).send({ itinerary });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+
+      if (message.includes('not found') || message.includes('access denied')) {
+        return reply.status(404).send({ error: message });
+      }
+
+      if (message.includes('No confirmed')) {
+        return reply.status(422).send({ error: message });
+      }
+
+      app.log.error({ error }, 'Failed to create confirmed itinerary');
       return reply.status(500).send({ error: message });
     }
   });
@@ -100,7 +148,7 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
     }
   });
 
-  // PATCH /itineraries/:id — Update itinerary (planned_date)
+  // PATCH /itineraries/:id — Update itinerary (name and/or planned_date)
   app.patch('/itineraries/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
 
@@ -110,8 +158,12 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
 
     const bodySchema = z.object({
       userId: z.string().uuid('userId must be a valid UUID'),
-      plannedDate: z.string().nullable(),
-    });
+      plannedDate: z.string().nullable().optional(),
+      name: z.string().min(1).max(100).optional(),
+    }).refine(
+      (data) => data.plannedDate !== undefined || data.name !== undefined,
+      { message: 'At least one of plannedDate or name must be provided' }
+    );
 
     const parseResult = bodySchema.safeParse(request.body);
     if (!parseResult.success) {
@@ -121,10 +173,14 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
       });
     }
 
-    const { userId, plannedDate } = parseResult.data;
+    const { userId, plannedDate, name } = parseResult.data;
 
     try {
-      const result = await updateItineraryPlannedDate(id, userId, plannedDate);
+      const updates: { plannedDate?: string | null; name?: string } = {};
+      if (plannedDate !== undefined) updates.plannedDate = plannedDate;
+      if (name !== undefined) updates.name = name;
+
+      const result = await updateItinerary(id, userId, updates);
       return reply.send({ itinerary: result });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';

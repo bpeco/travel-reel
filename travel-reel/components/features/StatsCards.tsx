@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, useColorScheme } from 'react-native';
 import {
   colors,
   borderRadius,
@@ -14,21 +14,24 @@ interface StatsCardsProps {
 }
 
 export function StatsCards({ totalStops, foodStops }: StatsCardsProps) {
+  const scheme = useColorScheme() ?? 'light';
+  const c = colors[scheme];
+
   return (
     <View style={styles.container}>
-      <View style={styles.card}>
-        <Text style={styles.value}>{totalStops}</Text>
-        <Text style={styles.label}>Stops</Text>
+      <View style={[styles.card, { backgroundColor: c.card }]}>
+        <Text style={[styles.value, { color: c.foreground }]}>{totalStops}</Text>
+        <Text style={[styles.label, { color: c.mutedForeground }]}>Stops</Text>
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.value}>{foodStops}</Text>
-        <Text style={styles.label}>Food</Text>
+      <View style={[styles.card, { backgroundColor: c.card }]}>
+        <Text style={[styles.value, { color: c.foreground }]}>{foodStops}</Text>
+        <Text style={[styles.label, { color: c.mutedForeground }]}>Food</Text>
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.value}>?</Text>
-        <Text style={styles.label}>Coming Soon</Text>
+      <View style={[styles.card, { backgroundColor: c.card }]}>
+        <Text style={[styles.value, { color: c.foreground }]}>?</Text>
+        <Text style={[styles.label, { color: c.mutedForeground }]}>Coming Soon</Text>
       </View>
     </View>
   );
@@ -42,7 +45,6 @@ const styles = StyleSheet.create({
   },
   card: {
     flex: 1,
-    backgroundColor: colors.light.card,
     borderRadius: borderRadius.xl,
     padding: spacing[4],
     alignItems: 'center',
@@ -51,11 +53,9 @@ const styles = StyleSheet.create({
   },
   value: {
     ...textStyles.h3,
-    color: colors.light.foreground,
     marginBottom: spacing[1],
   },
   label: {
     ...textStyles.caption,
-    color: colors.light.mutedForeground,
   },
 });

@@ -293,6 +293,7 @@ export async function saveLocationExtraction(extraction: {
   reel_id: string;
   raw_text: string;
   resolved_location_id?: string;
+  context?: string;
 }): Promise<void> {
   const { error } = await getSupabase()
     .from('location_extractions')
@@ -300,6 +301,7 @@ export async function saveLocationExtraction(extraction: {
       reel_id: extraction.reel_id,
       raw_text: extraction.raw_text,
       resolved_location_id: extraction.resolved_location_id,
+      context: extraction.context || null,
       user_confirmed: false,
       user_removed: false,
     });
@@ -354,7 +356,7 @@ export async function copyLocationExtractions(
   // Fetch source extractions
   const { data: sourceExtractions, error: fetchError } = await getSupabase()
     .from('location_extractions')
-    .select('raw_text, resolved_location_id')
+    .select('raw_text, resolved_location_id, context')
     .eq('reel_id', sourceReelId);
 
   if (fetchError) throw new Error(`Failed to fetch source extractions: ${fetchError.message}`);
@@ -365,6 +367,7 @@ export async function copyLocationExtractions(
     reel_id: targetReelId,
     raw_text: extraction.raw_text,
     resolved_location_id: extraction.resolved_location_id,
+    context: extraction.context,
     user_confirmed: false,
     user_removed: false,
   }));

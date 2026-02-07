@@ -1,7 +1,6 @@
 import { useState, useCallback } from 'react';
 import { useAuth } from './useAuth';
 import { api } from '../services/api';
-import { supabase } from '../services/supabase';
 import { ItineraryResponse, ItineraryStop } from '../types/api.types';
 
 interface AddStopParams {
@@ -19,7 +18,6 @@ interface UseItineraryReturn {
   loading: boolean;
   error: string | null;
   fetchItinerary: (itineraryId: string) => Promise<void>;
-  confirmItinerary: (itineraryId: string, uncheckedStopIds: string[]) => Promise<{ error: string | null }>;
   addStop: (itineraryId: string, params: AddStopParams) => Promise<{ stop: ItineraryStop | null; error: string | null }>;
   removeStop: (itineraryId: string, stopId: string) => Promise<{ error: string | null }>;
   reorderStops: (itineraryId: string, stopIds: string[]) => Promise<{ error: string | null }>;
@@ -57,36 +55,6 @@ export function useItinerary(): UseItineraryReturn {
       }
     },
     [user]
-  );
-
-  const confirmItinerary = useCallback(
-    async (itineraryId: string, uncheckedStopIds: string[]): Promise<{ error: string | null }> => {
-      try {
-        // Delete unchecked stops
-        if (uncheckedStopIds.length > 0) {
-          const { error: deleteError } = await supabase
-            .from('stops')
-            .delete()
-            .in('id', uncheckedStopIds);
-
-          if (deleteError) throw deleteError;
-        }
-
-        // Update itinerary status to confirmed
-        const { error: updateError } = await supabase
-          .from('itineraries')
-          .update({ status: 'confirmed' })
-          .eq('id', itineraryId);
-
-        if (updateError) throw updateError;
-
-        return { error: null };
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Failed to confirm itinerary';
-        return { error: message };
-      }
-    },
-    []
   );
 
   const addStop = useCallback(
@@ -203,7 +171,6 @@ export function useItinerary(): UseItineraryReturn {
     loading,
     error,
     fetchItinerary,
-    confirmItinerary,
     addStop,
     removeStop,
     reorderStops,

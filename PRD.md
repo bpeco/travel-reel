@@ -420,11 +420,11 @@ npx expo install @react-native-community/datetimepicker react-native-draggable-f
 
 ---
 
-## Verification Checklist
+## Verification Checklist (Manual - NOT tasks for Ralphy)
 
-- [ ] **Feature 1:** Login -> Logout -> Login again. No infinite spinner.
-- [ ] **Feature 2:** Visual: Google icon button centered on login + signup. OAuth flow works.
-- [ ] **Feature 3:** Full flow: Forgot password -> email -> deep link -> new password -> login.
-- [ ] **Feature 4:** Trip detail shows itinerary cards with categories + dates. Date picker works at confirmation and from trip detail.
-- [ ] **Feature 5:** Itinerary detail: stats cards correct, timeline view (no checkboxes/distances), edit mode (add/remove/reorder), floating bar (Maps + Scout AI with context).
-- [ ] **Tests:** `npm test` passes in both `travel-reel/` and `backend/`
+1. **Feature 1:** Login -> Logout -> Login again. No infinite spinner.
+2. **Feature 2:** Visual: Google icon button centered on login + signup. OAuth flow works.
+3. **Feature 3:** Full flow: Forgot password -> email -> deep link -> new password -> login.
+4. **Feature 4:** Trip detail shows itinerary cards with categories + dates. Date picker works at confirmation and from trip detail.
+5. **Feature 5:** Itinerary detail: stats cards correct, timeline view (no checkboxes/distances), edit mode (add/remove/reorder), floating bar (Maps + Scout AI with context).
+6. **Tests:** `npm test` passes in both `travel-reel/` and `backend/`

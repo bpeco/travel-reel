@@ -2,8 +2,10 @@ import { tool } from "@langchain/core/tools";
 import { z } from "zod";
 import { validateItineraryOwnership } from "../../services/itinerary.service";
 
+const DRAFT_ITINERARY_ID = "00000000-0000-0000-0000-000000000000";
+
 const schema = z.object({
-  itineraryId: z.string().uuid().describe("The itinerary ID to add the stop to"),
+  itineraryId: z.string().uuid().describe("The itinerary ID to add the stop to. Use 00000000-0000-0000-0000-000000000000 for draft/unsaved itineraries."),
   placeName: z.string().describe("The name of the place to add"),
   placeId: z.string().describe("The Google Place ID from search results"),
   position: z.number().int().min(0).optional()
@@ -15,10 +17,12 @@ export const addStopTool = (tool as any)(
     const userId = config?.configurable?.userId;
     if (!userId) return JSON.stringify({ error: "User not authenticated" });
 
-    // Validate itinerary exists and belongs to user before proposing action
-    const validation = await validateItineraryOwnership(itineraryId, userId);
-    if (!validation.valid) {
-      return JSON.stringify({ error: validation.error });
+    // Skip DB validation for draft itineraries (creation mode)
+    if (itineraryId !== DRAFT_ITINERARY_ID) {
+      const validation = await validateItineraryOwnership(itineraryId, userId);
+      if (!validation.valid) {
+        return JSON.stringify({ error: validation.error });
+      }
     }
 
     const description = position !== undefined

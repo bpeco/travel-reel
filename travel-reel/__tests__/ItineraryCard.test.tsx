@@ -11,11 +11,12 @@ const mockItinerary: ItinerarySummary = {
   reelId: 'reel-1',
   plannedDate: '2026-03-15',
   categories: ['cultura', 'gastronomia', 'naturaleza'],
+  stopCount: 5,
 };
 
 describe('ItineraryCard', () => {
   const mockOnPress = jest.fn();
-  const mockOnEditDate = jest.fn();
+  const mockOnEdit = jest.fn();
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -27,7 +28,7 @@ describe('ItineraryCard', () => {
         itinerary={mockItinerary}
         index={0}
         onPress={mockOnPress}
-        onEditDate={mockOnEditDate}
+        onEdit={mockOnEdit}
       />
     );
 
@@ -40,7 +41,7 @@ describe('ItineraryCard', () => {
         itinerary={mockItinerary}
         index={0}
         onPress={mockOnPress}
-        onEditDate={mockOnEditDate}
+        onEdit={mockOnEdit}
       />
     );
 
@@ -60,26 +61,27 @@ describe('ItineraryCard', () => {
         itinerary={noPlanDate}
         index={0}
         onPress={mockOnPress}
-        onEditDate={mockOnEditDate}
+        onEdit={mockOnEdit}
       />
     );
 
     expect(getByText('Not scheduled yet')).toBeTruthy();
   });
 
-  it('renders category badges for valid categories', () => {
-    const { getByText } = render(
+  it('renders category badge icons for valid categories', () => {
+    const { UNSAFE_getAllByType } = render(
       <ItineraryCard
         itinerary={mockItinerary}
         index={0}
         onPress={mockOnPress}
-        onEditDate={mockOnEditDate}
+        onEdit={mockOnEdit}
       />
     );
 
-    expect(getByText('Cultura')).toBeTruthy();
-    expect(getByText('Gastronomía')).toBeTruthy();
-    expect(getByText('Naturaleza')).toBeTruthy();
+    // CategoryBadge now renders icons, not text - verify badges are present via component count
+    const { CategoryBadge } = require('../components/features/CategoryBadge');
+    const badges = UNSAFE_getAllByType(CategoryBadge);
+    expect(badges).toHaveLength(3);
   });
 
   it('filters out invalid categories', () => {
@@ -88,18 +90,18 @@ describe('ItineraryCard', () => {
       categories: ['cultura', 'invalid-category', 'gastronomia'],
     };
 
-    const { getByText, queryByText } = render(
+    const { UNSAFE_getAllByType } = render(
       <ItineraryCard
         itinerary={withInvalid}
         index={0}
         onPress={mockOnPress}
-        onEditDate={mockOnEditDate}
+        onEdit={mockOnEdit}
       />
     );
 
-    expect(getByText('Cultura')).toBeTruthy();
-    expect(getByText('Gastronomía')).toBeTruthy();
-    expect(queryByText('invalid-category')).toBeNull();
+    const { CategoryBadge } = require('../components/features/CategoryBadge');
+    const badges = UNSAFE_getAllByType(CategoryBadge);
+    expect(badges).toHaveLength(2);
   });
 
   it('deduplicates categories', () => {
@@ -108,17 +110,18 @@ describe('ItineraryCard', () => {
       categories: ['cultura', 'cultura', 'gastronomia'],
     };
 
-    const { getAllByText, getByText } = render(
+    const { UNSAFE_getAllByType } = render(
       <ItineraryCard
         itinerary={withDupes}
         index={0}
         onPress={mockOnPress}
-        onEditDate={mockOnEditDate}
+        onEdit={mockOnEdit}
       />
     );
 
-    expect(getAllByText('Cultura')).toHaveLength(1);
-    expect(getByText('Gastronomía')).toBeTruthy();
+    const { CategoryBadge } = require('../components/features/CategoryBadge');
+    const badges = UNSAFE_getAllByType(CategoryBadge);
+    expect(badges).toHaveLength(2);
   });
 
   it('does not render category section when no valid categories', () => {
@@ -127,17 +130,18 @@ describe('ItineraryCard', () => {
       categories: [],
     };
 
-    const { queryByText } = render(
+    const { UNSAFE_queryAllByType } = render(
       <ItineraryCard
         itinerary={noCategories}
         index={0}
         onPress={mockOnPress}
-        onEditDate={mockOnEditDate}
+        onEdit={mockOnEdit}
       />
     );
 
-    expect(queryByText('Cultura')).toBeNull();
-    expect(queryByText('Gastronomía')).toBeNull();
+    const { CategoryBadge } = require('../components/features/CategoryBadge');
+    const badges = UNSAFE_queryAllByType(CategoryBadge);
+    expect(badges).toHaveLength(0);
   });
 
   it('calls onPress when card is tapped', () => {
@@ -146,7 +150,7 @@ describe('ItineraryCard', () => {
         itinerary={mockItinerary}
         index={0}
         onPress={mockOnPress}
-        onEditDate={mockOnEditDate}
+        onEdit={mockOnEdit}
       />
     );
 
@@ -160,19 +164,66 @@ describe('ItineraryCard', () => {
       categories: ['cultura', 'gastronomia', 'naturaleza', 'iconico', 'compras'],
     };
 
-    const { getByText } = render(
+    const { UNSAFE_getAllByType } = render(
       <ItineraryCard
         itinerary={allCategories}
         index={0}
         onPress={mockOnPress}
-        onEditDate={mockOnEditDate}
+        onEdit={mockOnEdit}
       />
     );
 
-    expect(getByText('Cultura')).toBeTruthy();
-    expect(getByText('Gastronomía')).toBeTruthy();
-    expect(getByText('Naturaleza')).toBeTruthy();
-    expect(getByText('Icónico')).toBeTruthy();
-    expect(getByText('Compras')).toBeTruthy();
+    const { CategoryBadge } = require('../components/features/CategoryBadge');
+    const badges = UNSAFE_getAllByType(CategoryBadge);
+    expect(badges).toHaveLength(5);
+  });
+
+  it('renders stop count badge', () => {
+    const { getByText } = render(
+      <ItineraryCard
+        itinerary={mockItinerary}
+        index={0}
+        onPress={mockOnPress}
+        onEdit={mockOnEdit}
+      />
+    );
+
+    expect(getByText('5 stops')).toBeTruthy();
+  });
+
+  it('renders singular "stop" for single stop', () => {
+    const singleStop: ItinerarySummary = {
+      ...mockItinerary,
+      stopCount: 1,
+    };
+
+    const { getByText } = render(
+      <ItineraryCard
+        itinerary={singleStop}
+        index={0}
+        onPress={mockOnPress}
+        onEdit={mockOnEdit}
+      />
+    );
+
+    expect(getByText('1 stop')).toBeTruthy();
+  });
+
+  it('does not render stop count badge when stopCount is 0', () => {
+    const noStops: ItinerarySummary = {
+      ...mockItinerary,
+      stopCount: 0,
+    };
+
+    const { queryByText } = render(
+      <ItineraryCard
+        itinerary={noStops}
+        index={0}
+        onPress={mockOnPress}
+        onEdit={mockOnEdit}
+      />
+    );
+
+    expect(queryByText(/stop/)).toBeNull();
   });
 });

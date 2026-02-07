@@ -17,7 +17,7 @@ jest.mock('../services/api', () => ({
   },
 }));
 
-// Mock supabase (needed by some transitive imports and confirmItinerary)
+// Mock supabase (needed by some transitive imports)
 jest.mock('../services/supabase', () => ({
   supabase: {
     from: jest.fn(),
@@ -29,7 +29,6 @@ jest.mock('../services/supabase', () => ({
 
 // Import after mocks are set up
 import { useItinerary } from '../hooks/useItinerary';
-import { supabase } from '../services/supabase';
 
 const mockItinerary = {
   id: 'itin-1',
@@ -726,133 +725,5 @@ describe('useItinerary', () => {
     });
   });
 
-  describe('confirmItinerary', () => {
-    it('should delete unchecked stops and update status to confirmed', async () => {
-      const mockDelete = jest.fn().mockReturnValue({
-        in: jest.fn().mockResolvedValue({ error: null }),
-      });
-
-      const mockUpdate = jest.fn().mockReturnValue({
-        eq: jest.fn().mockResolvedValue({ error: null }),
-      });
-
-      (supabase.from as jest.Mock).mockImplementation((table: string) => {
-        if (table === 'stops') {
-          return { delete: mockDelete };
-        }
-        if (table === 'itineraries') {
-          return { update: mockUpdate };
-        }
-        return {};
-      });
-
-      const { result } = renderHook(() => useItinerary());
-
-      let confirmResult;
-      await act(async () => {
-        confirmResult = await result.current.confirmItinerary('itin-1', ['stop-2']);
-      });
-
-      expect(confirmResult).toEqual({
-        error: null,
-      });
-
-      expect(supabase.from).toHaveBeenCalledWith('stops');
-      expect(mockDelete).toHaveBeenCalled();
-
-      expect(supabase.from).toHaveBeenCalledWith('itineraries');
-      expect(mockUpdate).toHaveBeenCalledWith({ status: 'confirmed' });
-    });
-
-    it('should handle delete error', async () => {
-      const deleteError = new Error('Delete failed');
-      const mockDelete = jest.fn().mockReturnValue({
-        in: jest.fn().mockResolvedValue({ error: deleteError }),
-      });
-
-      (supabase.from as jest.Mock).mockImplementation((table: string) => {
-        if (table === 'stops') {
-          return { delete: mockDelete };
-        }
-        return {};
-      });
-
-      const { result } = renderHook(() => useItinerary());
-
-      let confirmResult;
-      await act(async () => {
-        confirmResult = await result.current.confirmItinerary('itin-1', ['stop-2']);
-      });
-
-      expect(confirmResult).toEqual({
-        error: 'Delete failed',
-      });
-    });
-
-    it('should handle update error', async () => {
-      const mockDelete = jest.fn().mockReturnValue({
-        in: jest.fn().mockResolvedValue({ error: null }),
-      });
-
-      const updateError = new Error('Update failed');
-      const mockUpdate = jest.fn().mockReturnValue({
-        eq: jest.fn().mockResolvedValue({ error: updateError }),
-      });
-
-      (supabase.from as jest.Mock).mockImplementation((table: string) => {
-        if (table === 'stops') {
-          return { delete: mockDelete };
-        }
-        if (table === 'itineraries') {
-          return { update: mockUpdate };
-        }
-        return {};
-      });
-
-      const { result } = renderHook(() => useItinerary());
-
-      let confirmResult;
-      await act(async () => {
-        confirmResult = await result.current.confirmItinerary('itin-1', ['stop-2']);
-      });
-
-      expect(confirmResult).toEqual({
-        error: 'Update failed',
-      });
-    });
-
-    it('should skip delete when no unchecked stops', async () => {
-      const mockDelete = jest.fn();
-      const mockUpdate = jest.fn().mockReturnValue({
-        eq: jest.fn().mockResolvedValue({ error: null }),
-      });
-
-      (supabase.from as jest.Mock).mockImplementation((table: string) => {
-        if (table === 'stops') {
-          return { delete: mockDelete };
-        }
-        if (table === 'itineraries') {
-          return { update: mockUpdate };
-        }
-        return {};
-      });
-
-      const { result } = renderHook(() => useItinerary());
-
-      let confirmResult;
-      await act(async () => {
-        confirmResult = await result.current.confirmItinerary('itin-1', []);
-      });
-
-      expect(confirmResult).toEqual({
-        error: null,
-      });
-
-      // Delete should not be called
-      expect(mockDelete).not.toHaveBeenCalled();
-
-      // Update should still be called
-      expect(mockUpdate).toHaveBeenCalledWith({ status: 'confirmed' });
-    });
-  });
+  // confirmItinerary was removed — creation now uses api.confirmNewItinerary directly
 });

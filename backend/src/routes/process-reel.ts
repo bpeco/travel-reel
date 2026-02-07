@@ -272,6 +272,7 @@ async function processReel(
           reel_id: reelId,
           raw_text: location.name,
           resolved_location_id: locationId,
+          context: location.context,
         });
 
         // Add to results

@@ -13,9 +13,10 @@ Hard rules:
 - Deduplicate repeated mentions of the same place.
 - If the transcript is not about travel, set is_travel_related=false and return locations=[].
 
-Context field:
-- Quote a short verbatim snippet surrounding the mention.
-- Do NOT summarize or paraphrase.
+Tip field:
+- If the creator shares a tip, recommendation, or personal comment about this place, write a concise one-sentence summary.
+- If nothing specific is said about the place beyond its name, return an empty string.
+- Keep it practical and actionable (e.g., "Try the truffle pasta - the creator says it's the best in Florence").
 
 Category:
 - Use ONLY: restaurant, hotel, landmark, beach, park, museum, cafe, bar, shop, or other.`;

@@ -54,6 +54,7 @@ export interface ItineraryStop {
   id: string;
   orderIndex: number;
   distanceToNextKm: number | null;
+  userNotes?: string | null;
   location: ItineraryStopLocation;
 }
 
@@ -76,6 +77,20 @@ export interface ItinerarySummary {
   reelId: string | null;
   plannedDate: string | null;
   categories: string[];
+  stopCount: number;
+}
+
+export interface ConfirmItineraryRequest {
+  tripId: string;
+  reelId: string;
+  userId: string;
+  itineraryName: string;
+  plannedDate: string | null;
+  stops: Array<{
+    locationId: string;
+    orderIndex: number;
+    userNotes: string | null;
+  }>;
 }
 
 export interface ApiErrorResponse {

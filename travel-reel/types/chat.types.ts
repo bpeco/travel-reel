@@ -15,9 +15,11 @@ export interface PendingAction {
 
 export interface TripContext {
   tripId: string;
-  tripName: string;
+  tripName?: string;
   itineraryId?: string;
   itineraryName?: string;
+  stopsContext?: string;
+  isCreationMode?: boolean;
 }
 
 export interface ChatMessage {

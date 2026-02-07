@@ -9,6 +9,7 @@ export interface LocationExtractionWithLocation {
   userConfirmed: boolean;
   userRemoved: boolean;
   resolvedLocation?: {
+    locationId: string;
     name: string;
     lat: number;
     lng: number;
@@ -28,7 +29,7 @@ interface UseLocationsReturn {
   removeLocation: (extractionId: string) => Promise<{ error: string | null }>;
   undoRemove: (extractionId: string) => Promise<{ error: string | null }>;
   addLocation: (name: string, reelId: string) => Promise<{ error: string | null }>;
-  confirmAll: (reelId: string, tripId: string) => Promise<{ error: string | null; itineraryId?: string }>;
+  confirmAll: (reelId: string, tripId: string) => Promise<{ error: string | null; confirmedLocations?: LocationExtractionWithLocation[] }>;
 }
 
 export function useLocations(): UseLocationsReturn {
@@ -50,6 +51,7 @@ export function useLocations(): UseLocationsReturn {
           user_confirmed,
           user_removed,
           locations:resolved_location_id (
+            id,
             name,
             lat,
             lng,
@@ -70,6 +72,7 @@ export function useLocations(): UseLocationsReturn {
         userRemoved: row.user_removed ?? false,
         resolvedLocation: row.locations
           ? {
+              locationId: row.locations.id,
               name: row.locations.name,
               lat: row.locations.lat,
               lng: row.locations.lng,
@@ -191,21 +194,30 @@ export function useLocations(): UseLocationsReturn {
   );
 
   const confirmAll = useCallback(
-    async (reelId: string, tripId: string): Promise<{ error: string | null; itineraryId?: string }> => {
+    async (reelId: string, _tripId: string): Promise<{ error: string | null; confirmedLocations?: LocationExtractionWithLocation[] }> => {
       if (!user) {
         return { error: 'User not authenticated' };
       }
 
       try {
-        // 1. Fetch fresh extractions from DB to avoid React state race condition
-        const { data: extractions, error: fetchError } = await supabase
+        // 1. Fetch full extractions with location joins from DB (avoids stale state)
+        const { data: fullExtractions, error: fetchError } = await supabase
           .from('location_extractions')
-          .select('id, user_confirmed, user_removed')
+          .select(`
+            id,
+            raw_text,
+            user_confirmed,
+            user_removed,
+            locations:resolved_location_id (
+              id, name, lat, lng, google_place_id, category, city, country
+            )
+          `)
           .eq('reel_id', reelId);
 
         if (fetchError) throw fetchError;
 
-        const idsToConfirm = (extractions || [])
+        // 2. Confirm unconfirmed, non-removed extractions
+        const idsToConfirm = (fullExtractions || [])
           .filter((ext) => !ext.user_removed && !ext.user_confirmed)
           .map((ext) => ext.id);
 
@@ -218,18 +230,27 @@ export function useLocations(): UseLocationsReturn {
           if (updateError) throw updateError;
         }
 
-        // 2. Create optimized itinerary via backend
-        const response = await api.createItinerary({
-          reelId,
-          tripId,
-          userId: user.id,
-        });
+        // 3. Map and return confirmed locations with resolved data
+        const confirmed: LocationExtractionWithLocation[] = (fullExtractions || [])
+          .filter((row: any) => !row.user_removed && row.locations)
+          .map((row: any) => ({
+            id: row.id,
+            rawText: row.raw_text,
+            userConfirmed: true,
+            userRemoved: false,
+            resolvedLocation: {
+              locationId: row.locations.id,
+              name: row.locations.name,
+              lat: row.locations.lat,
+              lng: row.locations.lng,
+              placeId: row.locations.google_place_id,
+              category: row.locations.category,
+              city: row.locations.city,
+              country: row.locations.country,
+            },
+          }));
 
-        if (response.error || !response.data) {
-          throw new Error(response.error || 'Failed to create itinerary');
-        }
-
-        return { error: null, itineraryId: response.data.itinerary.id };
+        return { error: null, confirmedLocations: confirmed };
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Failed to confirm all locations';
         return { error: message };

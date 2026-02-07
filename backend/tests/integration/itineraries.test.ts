@@ -5,9 +5,10 @@ import { FastifyInstance } from 'fastify';
 // Mock the itinerary service
 jest.mock('../../src/services/itinerary.service', () => ({
   createItinerary: jest.fn(),
+  createConfirmedItinerary: jest.fn(),
   getItinerary: jest.fn(),
   getItinerariesForTrip: jest.fn(),
-  updateItineraryPlannedDate: jest.fn(),
+  updateItinerary: jest.fn(),
   addStop: jest.fn(),
   removeStop: jest.fn(),
   reorderStops: jest.fn(),
@@ -53,18 +54,20 @@ jest.mock('../../src/services/places.service', () => ({
 
 import {
   createItinerary,
+  createConfirmedItinerary,
   getItinerary,
   getItinerariesForTrip,
-  updateItineraryPlannedDate,
+  updateItinerary,
   addStop,
   removeStop,
   reorderStops,
 } from '../../src/services/itinerary.service';
 
 const mockCreateItinerary = createItinerary as jest.MockedFunction<typeof createItinerary>;
+const mockCreateConfirmedItinerary = createConfirmedItinerary as jest.MockedFunction<typeof createConfirmedItinerary>;
 const mockGetItinerary = getItinerary as jest.MockedFunction<typeof getItinerary>;
 const mockGetItinerariesForTrip = getItinerariesForTrip as jest.MockedFunction<typeof getItinerariesForTrip>;
-const mockUpdateItineraryPlannedDate = updateItineraryPlannedDate as jest.MockedFunction<typeof updateItineraryPlannedDate>;
+const mockUpdateItinerary = updateItinerary as jest.MockedFunction<typeof updateItinerary>;
 const mockAddStop = addStop as jest.MockedFunction<typeof addStop>;
 const mockRemoveStop = removeStop as jest.MockedFunction<typeof removeStop>;
 const mockReorderStops = reorderStops as jest.MockedFunction<typeof reorderStops>;
@@ -86,6 +89,7 @@ const mockItineraryResponse = {
       id: 'stop-1',
       orderIndex: 0,
       distanceToNextKm: 2.5,
+      userNotes: null,
       location: {
         id: 'loc-1',
         name: 'Eiffel Tower',
@@ -101,6 +105,7 @@ const mockItineraryResponse = {
       id: 'stop-2',
       orderIndex: 1,
       distanceToNextKm: null,
+      userNotes: null,
       location: {
         id: 'loc-2',
         name: 'Louvre Museum',
@@ -311,6 +316,7 @@ describe('GET /itineraries', () => {
         reelId: VALID_UUID_2,
         plannedDate: '2026-03-15',
         categories: ['restaurant', 'iconico'],
+        stopCount: 3,
       },
     ]);
 
@@ -353,7 +359,7 @@ describe('GET /itineraries', () => {
     expect(response.statusCode).toBe(404);
   });
 
-  it('should return itineraries with plannedDate and categories', async () => {
+  it('should return itineraries with plannedDate, categories, and stopCount', async () => {
     mockGetItinerariesForTrip.mockResolvedValue([
       {
         id: VALID_UUID,
@@ -363,6 +369,7 @@ describe('GET /itineraries', () => {
         reelId: VALID_UUID_2,
         plannedDate: '2026-03-15',
         categories: ['restaurant', 'iconico'],
+        stopCount: 3,
       },
     ]);
 
@@ -394,9 +401,10 @@ describe('PATCH /itineraries/:id', () => {
   });
 
   it('should update planned date successfully', async () => {
-    mockUpdateItineraryPlannedDate.mockResolvedValue({
+    mockUpdateItinerary.mockResolvedValue({
       id: VALID_UUID,
       plannedDate: '2026-06-15',
+      name: 'Test Itinerary',
     });
 
     const response = await app.inject({
@@ -412,17 +420,72 @@ describe('PATCH /itineraries/:id', () => {
     const body = JSON.parse(response.body);
     expect(body.itinerary.id).toBe(VALID_UUID);
     expect(body.itinerary.plannedDate).toBe('2026-06-15');
-    expect(mockUpdateItineraryPlannedDate).toHaveBeenCalledWith(
+    expect(mockUpdateItinerary).toHaveBeenCalledWith(
       VALID_UUID,
       VALID_UUID,
-      '2026-06-15'
+      { plannedDate: '2026-06-15' }
+    );
+  });
+
+  it('should update name successfully', async () => {
+    mockUpdateItinerary.mockResolvedValue({
+      id: VALID_UUID,
+      plannedDate: null,
+      name: 'Updated Name',
+    });
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/itineraries/${VALID_UUID}`,
+      payload: {
+        userId: VALID_UUID,
+        name: 'Updated Name',
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body = JSON.parse(response.body);
+    expect(body.itinerary.name).toBe('Updated Name');
+    expect(mockUpdateItinerary).toHaveBeenCalledWith(
+      VALID_UUID,
+      VALID_UUID,
+      { name: 'Updated Name' }
+    );
+  });
+
+  it('should update both name and planned date', async () => {
+    mockUpdateItinerary.mockResolvedValue({
+      id: VALID_UUID,
+      plannedDate: '2026-06-15',
+      name: 'New Name',
+    });
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/itineraries/${VALID_UUID}`,
+      payload: {
+        userId: VALID_UUID,
+        plannedDate: '2026-06-15',
+        name: 'New Name',
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body = JSON.parse(response.body);
+    expect(body.itinerary.plannedDate).toBe('2026-06-15');
+    expect(body.itinerary.name).toBe('New Name');
+    expect(mockUpdateItinerary).toHaveBeenCalledWith(
+      VALID_UUID,
+      VALID_UUID,
+      { plannedDate: '2026-06-15', name: 'New Name' }
     );
   });
 
   it('should allow setting planned date to null', async () => {
-    mockUpdateItineraryPlannedDate.mockResolvedValue({
+    mockUpdateItinerary.mockResolvedValue({
       id: VALID_UUID,
       plannedDate: null,
+      name: 'Test Itinerary',
     });
 
     const response = await app.inject({
@@ -464,8 +527,20 @@ describe('PATCH /itineraries/:id', () => {
     expect(response.statusCode).toBe(400);
   });
 
+  it('should return 400 when neither name nor plannedDate provided', async () => {
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/itineraries/${VALID_UUID}`,
+      payload: {
+        userId: VALID_UUID,
+      },
+    });
+
+    expect(response.statusCode).toBe(400);
+  });
+
   it('should return 404 when itinerary not found', async () => {
-    mockUpdateItineraryPlannedDate.mockRejectedValue(new Error('Itinerary not found'));
+    mockUpdateItinerary.mockRejectedValue(new Error('Itinerary not found'));
 
     const response = await app.inject({
       method: 'PATCH',
@@ -480,7 +555,7 @@ describe('PATCH /itineraries/:id', () => {
   });
 
   it('should return 403 when access denied', async () => {
-    mockUpdateItineraryPlannedDate.mockRejectedValue(new Error('Access denied'));
+    mockUpdateItinerary.mockRejectedValue(new Error('Access denied'));
 
     const response = await app.inject({
       method: 'PATCH',
@@ -495,7 +570,7 @@ describe('PATCH /itineraries/:id', () => {
   });
 
   it('should return 500 for unexpected errors', async () => {
-    mockUpdateItineraryPlannedDate.mockRejectedValue(new Error('Database connection failed'));
+    mockUpdateItinerary.mockRejectedValue(new Error('Database connection failed'));
 
     const response = await app.inject({
       method: 'PATCH',
@@ -529,6 +604,7 @@ describe('POST /itineraries/:id/stops', () => {
     id: 'stop-3',
     orderIndex: 2,
     distanceToNextKm: null,
+    userNotes: null,
     location: {
       id: 'loc-3',
       name: 'Notre Dame',
@@ -839,6 +915,133 @@ describe('PATCH /itineraries/:id/stops/reorder', () => {
         userId: VALID_UUID_2,
         stopIds: [VALID_UUID_3, VALID_UUID_2, VALID_UUID],
       },
+    });
+
+    expect(response.statusCode).toBe(500);
+  });
+});
+
+describe('POST /itineraries/confirm', () => {
+  let app: FastifyInstance;
+
+  beforeAll(async () => {
+    app = await buildApp();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  const validPayload = {
+    tripId: VALID_UUID_3,
+    reelId: VALID_UUID_2,
+    userId: VALID_UUID,
+    itineraryName: 'Paris Day Trip',
+    plannedDate: '2026-06-15',
+    stops: [
+      { locationId: VALID_UUID, orderIndex: 0, userNotes: null },
+      { locationId: VALID_UUID_2, orderIndex: 1, userNotes: 'Must visit!' },
+    ],
+  };
+
+  it('should create a confirmed itinerary successfully', async () => {
+    const confirmedItinerary = {
+      ...mockItineraryResponse,
+      status: 'confirmed',
+      name: 'Paris Day Trip',
+      plannedDate: '2026-06-15',
+    };
+    mockCreateConfirmedItinerary.mockResolvedValue(confirmedItinerary);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/itineraries/confirm',
+      payload: validPayload,
+    });
+
+    expect(response.statusCode).toBe(201);
+    const body = JSON.parse(response.body);
+    expect(body.itinerary).toBeDefined();
+    expect(body.itinerary.status).toBe('confirmed');
+    expect(body.itinerary.name).toBe('Paris Day Trip');
+    expect(body.itinerary.plannedDate).toBe('2026-06-15');
+    expect(mockCreateConfirmedItinerary).toHaveBeenCalledWith({
+      tripId: VALID_UUID_3,
+      reelId: VALID_UUID_2,
+      userId: VALID_UUID,
+      itineraryName: 'Paris Day Trip',
+      plannedDate: '2026-06-15',
+      stops: [
+        { locationId: VALID_UUID, orderIndex: 0, userNotes: null },
+        { locationId: VALID_UUID_2, orderIndex: 1, userNotes: 'Must visit!' },
+      ],
+    });
+  });
+
+  it('should return 400 for invalid body', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/itineraries/confirm',
+      payload: { tripId: 'not-a-uuid' },
+    });
+
+    expect(response.statusCode).toBe(400);
+    const body = JSON.parse(response.body);
+    expect(body.error).toBe('Validation failed');
+  });
+
+  it('should return 400 for empty stops array', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/itineraries/confirm',
+      payload: {
+        ...validPayload,
+        stops: [],
+      },
+    });
+
+    expect(response.statusCode).toBe(400);
+    const body = JSON.parse(response.body);
+    expect(body.error).toBe('Validation failed');
+  });
+
+  it('should return 404 when trip not found', async () => {
+    mockCreateConfirmedItinerary.mockRejectedValue(new Error('Trip not found or access denied'));
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/itineraries/confirm',
+      payload: validPayload,
+    });
+
+    expect(response.statusCode).toBe(404);
+  });
+
+  it('should return 422 when no confirmed locations', async () => {
+    mockCreateConfirmedItinerary.mockRejectedValue(
+      new Error('No confirmed locations with geocoding data found')
+    );
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/itineraries/confirm',
+      payload: validPayload,
+    });
+
+    expect(response.statusCode).toBe(422);
+  });
+
+  it('should return 500 for unexpected errors', async () => {
+    mockCreateConfirmedItinerary.mockRejectedValue(new Error('Database connection failed'));
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/itineraries/confirm',
+      payload: validPayload,
     });
 
     expect(response.statusCode).toBe(500);

@@ -1,45 +1,138 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { AlertTriangle } from 'lucide-react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, Animated, useColorScheme } from 'react-native';
+import { AlertTriangle, Check, X } from 'lucide-react-native';
 import { colors, spacing, borderRadius, fontFamily, fontSize, shadows } from '@/constants';
 import { Button } from '../common';
 import { PendingAction } from '../../types/chat.types';
+
+export type ResolvedState = 'idle' | 'confirmed' | 'cancelled';
+
+const CONFIRM_COLOR = '#6B9E5B';
+const CANCEL_COLOR = '#EF4444';
+const ANIMATION_DURATION = 300;
 
 interface ActionCardProps {
   action: PendingAction;
   onConfirm: () => void;
   onCancel: () => void;
   loading?: boolean;
+  /** When set externally, renders in resolved state immediately (no animation). */
+  resolvedState?: ResolvedState;
 }
 
-export function ActionCard({ action, onConfirm, onCancel, loading }: ActionCardProps) {
+export function ActionCard({ action, onConfirm, onCancel, loading, resolvedState }: ActionCardProps) {
+  const scheme = useColorScheme() ?? 'light';
+  const c = colors[scheme];
+
+  const [resolved, setResolved] = useState<ResolvedState>(resolvedState ?? 'idle');
+  const expandAnim = useRef(new Animated.Value(resolvedState && resolvedState !== 'idle' ? 1 : 0)).current;
+  const fadeAnim = useRef(new Animated.Value(resolvedState && resolvedState !== 'idle' ? 0 : 1)).current;
+  const callbackFired = useRef(false);
+
+  useEffect(() => {
+    if (resolved === 'idle' || callbackFired.current) return;
+
+    Animated.parallel([
+      Animated.timing(expandAnim, {
+        toValue: 1,
+        duration: ANIMATION_DURATION,
+        useNativeDriver: false,
+      }),
+      Animated.timing(fadeAnim, {
+        toValue: 0,
+        duration: ANIMATION_DURATION * 0.6,
+        useNativeDriver: false,
+      }),
+    ]).start(() => {
+      if (!callbackFired.current) {
+        callbackFired.current = true;
+        if (resolved === 'confirmed') {
+          onConfirm();
+        } else {
+          onCancel();
+        }
+      }
+    });
+  }, [resolved]);
+
+  const handleConfirm = () => {
+    if (resolved !== 'idle' || loading) return;
+    setResolved('confirmed');
+  };
+
+  const handleCancel = () => {
+    if (resolved !== 'idle' || loading) return;
+    setResolved('cancelled');
+  };
+
+  const isResolved = resolved !== 'idle';
+  const isConfirmed = resolved === 'confirmed';
+  const badgeColor = isConfirmed ? CONFIRM_COLOR : CANCEL_COLOR;
+  const Icon = isConfirmed ? Check : X;
+  const label = isConfirmed ? 'Confirmed' : 'Cancelled';
+
+  const chosenWidth = expandAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['50%', '100%'],
+  });
+
   return (
     <View style={styles.container}>
-      <View style={styles.card}>
+      <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
         <View style={styles.header}>
-          <AlertTriangle size={18} color={colors.light.accent} strokeWidth={2} />
-          <Text style={styles.title}>Confirm Action</Text>
+          <AlertTriangle size={18} color={c.accent} strokeWidth={2} />
+          <Text style={[styles.title, { color: c.foreground }]}>Confirm Action</Text>
         </View>
-        <Text style={styles.description}>{action.description}</Text>
+        <Text style={[styles.description, { color: c.mutedForeground }]}>
+          {action.description}
+        </Text>
         <View style={styles.buttons}>
-          <Button
-            variant="outline"
-            size="sm"
-            onPress={onCancel}
-            disabled={loading}
-            style={styles.button}
-          >
-            Cancel
-          </Button>
-          <Button
-            variant="default"
-            size="sm"
-            onPress={onConfirm}
-            loading={loading}
-            style={styles.button}
-          >
-            Confirm
-          </Button>
+          {isResolved ? (
+            <>
+              {/* The non-chosen button fades out */}
+              <Animated.View style={[styles.button, { opacity: fadeAnim }]}>
+                <Button
+                  variant={isConfirmed ? 'outline' : 'default'}
+                  size="sm"
+                  disabled
+                  style={styles.button}
+                >
+                  {isConfirmed ? 'Cancel' : 'Confirm'}
+                </Button>
+              </Animated.View>
+
+              {/* The chosen button expands */}
+              <Animated.View style={{ width: chosenWidth }}>
+                <View
+                  style={[styles.resolvedButton, { backgroundColor: badgeColor }]}
+                >
+                  <Icon size={16} color="#FFFFFF" strokeWidth={2.5} />
+                  <Text style={styles.resolvedButtonText}>{label}</Text>
+                </View>
+              </Animated.View>
+            </>
+          ) : (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onPress={handleCancel}
+                disabled={loading}
+                style={styles.button}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="default"
+                size="sm"
+                onPress={handleConfirm}
+                loading={loading}
+                style={styles.button}
+              >
+                Confirm
+              </Button>
+            </>
+          )}
         </View>
       </View>
     </View>
@@ -54,11 +147,9 @@ const styles = StyleSheet.create({
   },
   card: {
     maxWidth: '85%',
-    backgroundColor: colors.light.card,
     borderRadius: borderRadius.xl,
     padding: spacing[4],
     borderWidth: 1,
-    borderColor: colors.light.border,
     ...shadows.soft,
   },
   header: {
@@ -70,12 +161,10 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: fontFamily.semiBold,
     fontSize: fontSize.sm,
-    color: colors.light.foreground,
   },
   description: {
     fontFamily: fontFamily.regular,
     fontSize: fontSize.sm,
-    color: colors.light.mutedForeground,
     marginBottom: spacing[3],
     lineHeight: 20,
   },
@@ -85,5 +174,19 @@ const styles = StyleSheet.create({
   },
   button: {
     flex: 1,
+  },
+  resolvedButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing[1],
+    borderRadius: borderRadius.lg,
+    paddingVertical: spacing[2],
+    paddingHorizontal: spacing[3],
+  },
+  resolvedButtonText: {
+    color: '#FFFFFF',
+    fontFamily: fontFamily.semiBold,
+    fontSize: fontSize.sm,
   },
 });

@@ -21,3 +21,6 @@ dist/
 .idea/
 .vscode/
 *.swp
+
+# MCP config (contains access tokens)
+.mcp.json

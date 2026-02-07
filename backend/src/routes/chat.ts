@@ -72,11 +72,27 @@ export async function chatRoute(app: FastifyInstance): Promise<void> {
       // Build context hint if trip context provided
       let contextHint = '';
       if (tripContext) {
-        contextHint = `\n[Context: User is viewing trip "${tripContext.tripName}" (ID: ${tripContext.tripId})`;
-        if (tripContext.itineraryId) {
-          contextHint += `, itinerary "${tripContext.itineraryName}" (ID: ${tripContext.itineraryId})`;
+        if (tripContext.isCreationMode && tripContext.stopsContext) {
+          // Draft mode: itinerary not yet in database
+          contextHint = `\n[DRAFT MODE — This itinerary does NOT exist in the database yet. The user is previewing stops extracted from a reel before confirming.`
+            + `\nTrip ID: ${tripContext.tripId}`
+            + `\nItinerary name: "${tripContext.itineraryName || 'Untitled'}"`
+            + `\nCurrent draft stops:\n${tripContext.stopsContext}`
+            + `\n\nIMPORTANT: Do NOT call get_itinerary_details, get_trip_details, or get_user_trips — the data above IS the current state.`
+            + `\nTo add a stop: use search_nearby_places to find it, then call add_stop_to_itinerary with itineraryId="00000000-0000-0000-0000-000000000000".`
+            + `\nTo remove a stop: call remove_stop_from_itinerary with itineraryId="00000000-0000-0000-0000-000000000000" and stopId="00000000-0000-0000-0000-000000000000" plus the stop name.]`;
+        } else {
+          contextHint = `\n[Context: User is viewing`;
+          if (tripContext.tripName) {
+            contextHint += ` trip "${tripContext.tripName}" (ID: ${tripContext.tripId})`;
+          } else {
+            contextHint += ` trip (ID: ${tripContext.tripId})`;
+          }
+          if (tripContext.itineraryId) {
+            contextHint += `, itinerary "${tripContext.itineraryName}" (ID: ${tripContext.itineraryId})`;
+          }
+          contextHint += ']';
         }
-        contextHint += ']';
       }
 
       const messageWithContext = contextHint

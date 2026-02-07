@@ -24,7 +24,7 @@ interface ItineraryCardProps {
   itinerary: ItinerarySummary;
   index: number;
   onPress: () => void;
-  onEditDate: () => void;
+  onEdit: () => void;
 }
 
 const formatPlannedDate = (dateString: string | null): string => {
@@ -41,7 +41,7 @@ export function ItineraryCard({
   itinerary,
   index,
   onPress,
-  onEditDate,
+  onEdit,
 }: ItineraryCardProps) {
   const systemColorScheme = useColorScheme() || 'light';
   const c = colors[systemColorScheme];
@@ -75,6 +75,7 @@ export function ItineraryCard({
   });
 
   const hasPreviousDate = !!itinerary.plannedDate;
+  const stopCount = itinerary.stopCount ?? 0;
 
   return (
     <Animated.View
@@ -93,7 +94,7 @@ export function ItineraryCard({
         activeOpacity={0.7}
         style={styles.pressableArea}
       >
-        {/* Top section: Name + Edit button */}
+        {/* Top section: Name + Stop count badge + Edit button */}
         <View style={styles.header}>
           <Text
             style={[
@@ -105,8 +106,15 @@ export function ItineraryCard({
           >
             {itinerary.name}
           </Text>
+          {stopCount > 0 && (
+            <View style={[styles.stopCountBadge, { backgroundColor: c.muted }]}>
+              <Text style={[styles.stopCountText, { color: c.mutedForeground }]}>
+                {stopCount} {stopCount === 1 ? 'stop' : 'stops'}
+              </Text>
+            </View>
+          )}
           <TouchableOpacity
-            onPress={onEditDate}
+            onPress={onEdit}
             style={styles.editButton}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
@@ -117,8 +125,8 @@ export function ItineraryCard({
           </TouchableOpacity>
         </View>
 
-        {/* Middle: Date line */}
-        <View style={styles.dateRow}>
+        {/* Bottom: Date + Category badges in one row */}
+        <View style={styles.dateAndCategoriesRow}>
           <Calendar
             size={16}
             color={hasPreviousDate ? c.foreground : c.mutedForeground}
@@ -133,21 +141,20 @@ export function ItineraryCard({
           >
             {formatPlannedDate(itinerary.plannedDate)}
           </Text>
+          {uniqueCategories.length > 0 && (
+            <>
+              <Text style={[styles.pipeSeparator, { color: c.border }]}>|</Text>
+              {uniqueCategories.map((cat) => (
+                <CategoryBadge
+                  key={cat}
+                  category={cat}
+                  size="sm"
+                  style={styles.categoryBadge}
+                />
+              ))}
+            </>
+          )}
         </View>
-
-        {/* Bottom: Category badges */}
-        {uniqueCategories.length > 0 && (
-          <View style={styles.categoriesRow}>
-            {uniqueCategories.map((cat) => (
-              <CategoryBadge
-                key={cat}
-                category={cat}
-                size="sm"
-                style={styles.categoryBadge}
-              />
-            ))}
-          </View>
-        )}
       </TouchableOpacity>
     </Animated.View>
   );
@@ -172,24 +179,33 @@ const styles = StyleSheet.create({
     flex: 1,
     marginRight: spacing[3],
   },
+  stopCountBadge: {
+    borderRadius: borderRadius.full,
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[1],
+    marginRight: spacing[2],
+    alignSelf: 'center',
+  },
+  stopCountText: {
+    ...typography.textStyles.caption,
+    fontFamily: typography.fontFamily.semiBold,
+  },
   editButton: {
     padding: spacing[1],
   },
-  dateRow: {
+  dateAndCategoriesRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing[3],
   },
   dateText: {
     ...typography.textStyles.bodySmall,
     marginLeft: spacing[2],
   },
-  categoriesRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing[2],
+  pipeSeparator: {
+    marginHorizontal: spacing[2],
+    fontSize: 14,
   },
   categoryBadge: {
-    marginBottom: spacing[1],
+    marginRight: spacing[1],
   },
 });

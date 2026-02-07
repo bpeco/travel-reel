@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { Animated } from 'react-native';
 import { ChatBubble } from '../components/features/ChatBubble';
 import { ActionCard } from '../components/features/ActionCard';
 import { ChatInput } from '../components/features/ChatInput';
@@ -14,6 +15,8 @@ jest.mock('expo-haptics', () => ({
 jest.mock('lucide-react-native', () => ({
   Send: () => 'SendIcon',
   AlertTriangle: () => 'AlertTriangleIcon',
+  Check: () => 'CheckIcon',
+  X: () => 'XIcon',
 }));
 
 // Mock @/constants
@@ -78,6 +81,21 @@ describe('ChatBubble', () => {
 });
 
 describe('ActionCard', () => {
+  beforeEach(() => {
+    jest.spyOn(Animated, 'parallel').mockImplementation((animations: any[]) => ({
+      start: (callback?: (result: { finished: boolean }) => void) => {
+        animations.forEach((anim: any) => anim.start?.());
+        callback?.({ finished: true });
+      },
+      stop: jest.fn(),
+      reset: jest.fn(),
+    } as any));
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   const mockAction = {
     type: 'add_stop' as const,
     description: 'Add Trattoria Mario to your itinerary',
@@ -97,7 +115,7 @@ describe('ActionCard', () => {
     expect(getByText('Confirm Action')).toBeTruthy();
   });
 
-  it('should call onConfirm when confirm button pressed', () => {
+  it('should call onConfirm when confirm button pressed', async () => {
     const onConfirm = jest.fn();
     const { getByText } = render(
       <ActionCard
@@ -108,10 +126,19 @@ describe('ActionCard', () => {
     );
 
     fireEvent.press(getByText('Confirm'));
-    expect(onConfirm).toHaveBeenCalled();
+
+    // Shows resolved state with animation
+    await waitFor(() => {
+      expect(getByText('Confirmed')).toBeTruthy();
+    });
+
+    // Callback fires after animation
+    await waitFor(() => {
+      expect(onConfirm).toHaveBeenCalled();
+    });
   });
 
-  it('should call onCancel when cancel button pressed', () => {
+  it('should call onCancel when cancel button pressed', async () => {
     const onCancel = jest.fn();
     const { getByText } = render(
       <ActionCard
@@ -122,7 +149,16 @@ describe('ActionCard', () => {
     );
 
     fireEvent.press(getByText('Cancel'));
-    expect(onCancel).toHaveBeenCalled();
+
+    // Shows resolved state with animation
+    await waitFor(() => {
+      expect(getByText('Cancelled')).toBeTruthy();
+    });
+
+    // Callback fires after animation
+    await waitFor(() => {
+      expect(onCancel).toHaveBeenCalled();
+    });
   });
 });
 

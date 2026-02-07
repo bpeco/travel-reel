@@ -7,6 +7,7 @@ import {
   ItineraryResponse,
   ItineraryStop,
   ItinerarySummary,
+  ConfirmItineraryRequest,
 } from '../types/api.types';
 import { TripContext, PendingAction, ChatResponse } from '../types/chat.types';
 
@@ -100,6 +101,16 @@ export const api = {
     );
   },
 
+  confirmNewItinerary(
+    params: ConfirmItineraryRequest
+  ): Promise<ApiResponse<{ itinerary: ItineraryResponse }>> {
+    return request<{ itinerary: ItineraryResponse }>(
+      'POST',
+      '/itineraries/confirm',
+      params
+    );
+  },
+
   getItinerary(
     itineraryId: string,
     userId: string
@@ -120,12 +131,24 @@ export const api = {
     );
   },
 
+  updateItinerary(
+    itineraryId: string,
+    userId: string,
+    updates: { plannedDate?: string | null; name?: string }
+  ): Promise<ApiResponse<{ itinerary: { id: string; plannedDate: string | null; name: string } }>> {
+    return request<{ itinerary: { id: string; plannedDate: string | null; name: string } }>(
+      'PATCH',
+      `/itineraries/${itineraryId}`,
+      { userId, ...updates }
+    );
+  },
+
   updateItineraryDate(
     itineraryId: string,
     userId: string,
     plannedDate: string | null
-  ): Promise<ApiResponse<{ itinerary: { id: string; plannedDate: string | null } }>> {
-    return request<{ itinerary: { id: string; plannedDate: string | null } }>(
+  ): Promise<ApiResponse<{ itinerary: { id: string; plannedDate: string | null; name: string } }>> {
+    return request<{ itinerary: { id: string; plannedDate: string | null; name: string } }>(
       'PATCH',
       `/itineraries/${itineraryId}`,
       { userId, plannedDate }

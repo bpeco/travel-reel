@@ -12,7 +12,6 @@ jest.mock('../hooks/useAuth', () => ({
 jest.mock('../services/api', () => ({
   api: {
     addLocation: jest.fn(),
-    createItinerary: jest.fn(),
   },
 }));
 
@@ -30,6 +29,7 @@ describe('useLocations', () => {
           user_confirmed: true,
           user_removed: false,
           locations: {
+            id: 'loc-1',
             name: 'Eiffel Tower',
             lat: 48.8584,
             lng: 2.2945,
@@ -70,6 +70,7 @@ describe('useLocations', () => {
         userConfirmed: true,
         userRemoved: false,
         resolvedLocation: {
+          locationId: 'loc-1',
           name: 'Eiffel Tower',
           lat: 48.8584,
           lng: 2.2945,
@@ -240,75 +241,100 @@ describe('useLocations', () => {
   });
 
   describe('confirmAll', () => {
-    it('should fetch extractions from DB, confirm them, and create itinerary', async () => {
-      // confirmAll now fetches directly from DB instead of reading React state
+    it('should fetch extractions from DB, confirm them, and return confirmed locations', async () => {
+      // confirmAll now fetches full data from DB directly — no need to pre-load state
       const dbExtractions = [
-        { id: 'extraction-1', user_confirmed: false, user_removed: false },
-        { id: 'extraction-2', user_confirmed: false, user_removed: false },
-        { id: 'extraction-3', user_confirmed: false, user_removed: true },
+        {
+          id: 'extraction-1',
+          raw_text: 'Eiffel Tower',
+          user_confirmed: false,
+          user_removed: false,
+          locations: {
+            id: 'loc-1',
+            name: 'Eiffel Tower',
+            lat: 48.8584,
+            lng: 2.2945,
+            google_place_id: 'place-1',
+            category: 'iconico',
+            city: 'Paris',
+            country: 'France',
+          },
+        },
+        {
+          id: 'extraction-2',
+          raw_text: 'Louvre',
+          user_confirmed: false,
+          user_removed: false,
+          locations: {
+            id: 'loc-2',
+            name: 'Louvre Museum',
+            lat: 48.8606,
+            lng: 2.3376,
+            google_place_id: 'place-2',
+            category: 'cultura',
+            city: 'Paris',
+            country: 'France',
+          },
+        },
+        {
+          id: 'extraction-3',
+          raw_text: 'Removed place',
+          user_confirmed: false,
+          user_removed: true,
+          locations: null,
+        },
       ];
 
+      const { result } = renderHook(() => useLocations());
+
+      // confirmAll calls: first fetch full extractions, then update
       let callCount = 0;
       mockSupabaseFrom.mockImplementation(() => {
         callCount++;
         if (callCount === 1) {
-          // First call: select extractions from DB
           return {
             select: jest.fn().mockReturnThis(),
             eq: jest.fn().mockResolvedValue({ data: dbExtractions, error: null }),
           };
         }
-        // Second call: update confirmed
         return {
           update: jest.fn().mockReturnThis(),
           in: jest.fn().mockResolvedValue({ error: null }),
         };
       });
 
-      // Mock the createItinerary API call
-      (apiModule.api.createItinerary as jest.Mock).mockResolvedValue({
-        data: { itinerary: { id: 'itin-123', name: 'Test', status: 'draft', stops: [] } },
-        error: null,
-        status: 201,
-      });
-
-      const { result } = renderHook(() => useLocations());
-
       await act(async () => {
-        const { error, itineraryId } = await result.current.confirmAll('reel-123', 'trip-123');
+        const { error, confirmedLocations } = await result.current.confirmAll('reel-123', 'trip-123');
         expect(error).toBeNull();
-        expect(itineraryId).toBe('itin-123');
-      });
-
-      expect(apiModule.api.createItinerary).toHaveBeenCalledWith({
-        reelId: 'reel-123',
-        tripId: 'trip-123',
-        userId: 'test-user-id',
+        expect(confirmedLocations).toHaveLength(2);
+        expect(confirmedLocations![0].resolvedLocation?.name).toBe('Eiffel Tower');
+        expect(confirmedLocations![1].resolvedLocation?.name).toBe('Louvre Museum');
       });
     });
 
-    it('should handle confirmAll with no locations to confirm but still create itinerary', async () => {
+    it('should handle confirmAll with no locations to confirm and return empty', async () => {
       const dbExtractions = [
-        { id: 'extraction-1', user_confirmed: true, user_removed: false },
+        {
+          id: 'extraction-1',
+          raw_text: 'Something',
+          user_confirmed: false,
+          user_removed: true,
+          locations: null,
+        },
       ];
 
+      const { result } = renderHook(() => useLocations());
+
+      // All removed — no update call needed, just the fetch
       mockSupabaseFrom.mockReturnValue({
         select: jest.fn().mockReturnThis(),
         eq: jest.fn().mockResolvedValue({ data: dbExtractions, error: null }),
       });
 
-      (apiModule.api.createItinerary as jest.Mock).mockResolvedValue({
-        data: { itinerary: { id: 'itin-456', name: 'Test', status: 'draft', stops: [] } },
-        error: null,
-        status: 201,
-      });
-
-      const { result } = renderHook(() => useLocations());
-
       await act(async () => {
-        const { error, itineraryId } = await result.current.confirmAll('reel-123', 'trip-123');
+        const { error, confirmedLocations } = await result.current.confirmAll('reel-123', 'trip-123');
         expect(error).toBeNull();
-        expect(itineraryId).toBe('itin-456');
+        expect(confirmedLocations).toHaveLength(0);
       });
     });
 
@@ -324,26 +350,6 @@ describe('useLocations', () => {
       await act(async () => {
         const { error } = await result.current.confirmAll('reel-123', 'trip-123');
         expect(error).toBe('DB fetch failed');
-      });
-    });
-
-    it('should handle itinerary creation errors', async () => {
-      mockSupabaseFrom.mockReturnValue({
-        select: jest.fn().mockReturnThis(),
-        eq: jest.fn().mockResolvedValue({ data: [], error: null }),
-      });
-
-      (apiModule.api.createItinerary as jest.Mock).mockResolvedValue({
-        data: null,
-        error: 'No confirmed locations',
-        status: 422,
-      });
-
-      const { result } = renderHook(() => useLocations());
-
-      await act(async () => {
-        const { error } = await result.current.confirmAll('reel-123', 'trip-123');
-        expect(error).toBe('No confirmed locations');
       });
     });
   });

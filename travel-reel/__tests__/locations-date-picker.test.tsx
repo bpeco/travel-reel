@@ -16,10 +16,24 @@ jest.mock('../hooks/useAuth');
 jest.mock('../hooks/useLocations');
 jest.mock('../services/api');
 
+jest.mock('../utils/routing', () => ({
+  optimizeRoute: jest.fn((locs: any[]) => locs),
+  haversineDistance: jest.fn(() => 1.5),
+}));
+
+const mockSetPending = jest.fn();
+const mockClearPending = jest.fn();
+jest.mock('../contexts/PendingItineraryContext', () => ({
+  usePendingItinerary: () => ({
+    pending: null,
+    setPending: mockSetPending,
+    clearPending: mockClearPending,
+  }),
+}));
+
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../hooks/useAuth';
 import { useLocations } from '../hooks/useLocations';
-import { api } from '../services/api';
 
 describe('LocationsScreen - Date Picker', () => {
   const mockRouter = {
@@ -43,11 +57,14 @@ describe('LocationsScreen - Date Picker', () => {
       userRemoved: false,
       resolvedLocation: {
         id: 'location-1',
+        locationId: 'location-1',
         name: 'Eiffel Tower',
         lat: 48.8584,
         lng: 2.2945,
         placeId: 'place-1',
         category: 'landmark',
+        city: 'Paris',
+        country: 'France',
       },
     },
     {
@@ -58,14 +75,22 @@ describe('LocationsScreen - Date Picker', () => {
       userRemoved: false,
       resolvedLocation: {
         id: 'location-2',
+        locationId: 'location-2',
         name: 'Louvre Museum',
         lat: 48.8606,
         lng: 2.3376,
         placeId: 'place-2',
         category: 'museum',
+        city: 'Paris',
+        country: 'France',
       },
     },
   ];
+
+  const mockConfirmedLocations = mockLocations.map((loc) => ({
+    ...loc,
+    userConfirmed: true,
+  }));
 
   const mockUseLocations = {
     locations: mockLocations,
@@ -80,6 +105,8 @@ describe('LocationsScreen - Date Picker', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSetPending.mockClear();
+    mockClearPending.mockClear();
 
     (useLocalSearchParams as jest.Mock).mockReturnValue({
       reelId: 'reel-123',
@@ -128,7 +155,7 @@ describe('LocationsScreen - Date Picker', () => {
   it('should show DatePickerModal after successful confirmAll', async () => {
     mockUseLocations.confirmAll.mockResolvedValue({
       error: null,
-      itineraryId: 'itinerary-123',
+      confirmedLocations: mockConfirmedLocations,
     });
 
     render(<LocationsScreen />);
@@ -151,16 +178,10 @@ describe('LocationsScreen - Date Picker', () => {
     expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 
-  it('should call updateItineraryDate and navigate when date is confirmed', async () => {
+  it('should set pending itinerary and navigate when date is confirmed', async () => {
     mockUseLocations.confirmAll.mockResolvedValue({
       error: null,
-      itineraryId: 'itinerary-123',
-    });
-
-    (api.updateItineraryDate as jest.Mock).mockResolvedValue({
-      data: { itinerary: { id: 'itinerary-123', plannedDate: '2024-06-15' } },
-      error: null,
-      status: 200,
+      confirmedLocations: mockConfirmedLocations,
     });
 
     render(<LocationsScreen />);
@@ -178,27 +199,48 @@ describe('LocationsScreen - Date Picker', () => {
     const dateConfirmButton = screen.getByText('Confirm');
     fireEvent.press(dateConfirmButton);
 
-    // Wait for API call and navigation
+    // Wait for setPending call and navigation
     await waitFor(() => {
-      expect(api.updateItineraryDate).toHaveBeenCalledWith(
-        'itinerary-123',
-        'user-123',
-        expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) // Date format YYYY-MM-DD
+      expect(mockSetPending).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tripId: 'trip-123',
+          reelId: 'reel-123',
+          itineraryName: 'Paris Trip Itinerary',
+          plannedDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), // Date format YYYY-MM-DD
+          stops: expect.arrayContaining([
+            expect.objectContaining({
+              locationId: 'location-1',
+              location: expect.objectContaining({
+                name: 'Eiffel Tower',
+                lat: 48.8584,
+                lng: 2.2945,
+              }),
+            }),
+            expect.objectContaining({
+              locationId: 'location-2',
+              location: expect.objectContaining({
+                name: 'Louvre Museum',
+                lat: 48.8606,
+                lng: 2.3376,
+              }),
+            }),
+          ]),
+        })
       );
     });
 
     await waitFor(() => {
       expect(mockRouter.replace).toHaveBeenCalledWith({
         pathname: '/itinerary/[id]',
-        params: { id: 'itinerary-123' },
+        params: { id: 'new', tripId: 'trip-123' },
       });
     });
   });
 
-  it('should navigate without calling updateItineraryDate when date is skipped', async () => {
+  it('should set pending itinerary and navigate when date is skipped', async () => {
     mockUseLocations.confirmAll.mockResolvedValue({
       error: null,
-      itineraryId: 'itinerary-123',
+      confirmedLocations: mockConfirmedLocations,
     });
 
     render(<LocationsScreen />);
@@ -216,14 +258,37 @@ describe('LocationsScreen - Date Picker', () => {
     const skipButton = screen.getByText('Skip');
     fireEvent.press(skipButton);
 
-    // API should NOT be called
-    expect(api.updateItineraryDate).not.toHaveBeenCalled();
+    // Should call setPending with null plannedDate
+    await waitFor(() => {
+      expect(mockSetPending).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tripId: 'trip-123',
+          reelId: 'reel-123',
+          itineraryName: 'Paris Trip Itinerary',
+          plannedDate: null,
+          stops: expect.arrayContaining([
+            expect.objectContaining({
+              locationId: 'location-1',
+              location: expect.objectContaining({
+                name: 'Eiffel Tower',
+              }),
+            }),
+            expect.objectContaining({
+              locationId: 'location-2',
+              location: expect.objectContaining({
+                name: 'Louvre Museum',
+              }),
+            }),
+          ]),
+        })
+      );
+    });
 
     // Should navigate immediately
     await waitFor(() => {
       expect(mockRouter.replace).toHaveBeenCalledWith({
         pathname: '/itinerary/[id]',
-        params: { id: 'itinerary-123' },
+        params: { id: 'new', tripId: 'trip-123' },
       });
     });
   });
@@ -231,7 +296,7 @@ describe('LocationsScreen - Date Picker', () => {
   it('should NOT show DatePickerModal if confirmAll fails', async () => {
     mockUseLocations.confirmAll.mockResolvedValue({
       error: 'Failed to create itinerary',
-      itineraryId: null,
+      confirmedLocations: undefined,
     });
 
     render(<LocationsScreen />);
@@ -256,56 +321,10 @@ describe('LocationsScreen - Date Picker', () => {
     expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 
-  it('should still navigate even if updateItineraryDate fails', async () => {
+  it('should show alert and not navigate if confirmAll returns no confirmed locations', async () => {
     mockUseLocations.confirmAll.mockResolvedValue({
       error: null,
-      itineraryId: 'itinerary-123',
-    });
-
-    (api.updateItineraryDate as jest.Mock).mockResolvedValue({
-      data: null,
-      error: 'Failed to update date',
-      status: 500,
-    });
-
-    render(<LocationsScreen />);
-
-    // Press confirm all
-    const confirmButton = screen.getByText('Confirm All & Continue');
-    fireEvent.press(confirmButton);
-
-    // Wait for modal to appear
-    await waitFor(() => {
-      expect(screen.getByText('When are you planning this?')).toBeTruthy();
-    });
-
-    // Press the Confirm button in the date picker modal
-    const dateConfirmButton = screen.getByText('Confirm');
-    fireEvent.press(dateConfirmButton);
-
-    // Wait for API call
-    await waitFor(() => {
-      expect(api.updateItineraryDate).toHaveBeenCalled();
-    });
-
-    // Alert should be shown
-    await waitFor(() => {
-      expect(Alert.alert).toHaveBeenCalledWith('Error', 'Failed to set date. Continuing anyway.');
-    });
-
-    // Should still navigate even though API failed
-    await waitFor(() => {
-      expect(mockRouter.replace).toHaveBeenCalledWith({
-        pathname: '/itinerary/[id]',
-        params: { id: 'itinerary-123' },
-      });
-    });
-  });
-
-  it('should fallback to trip detail if confirmAll returns no itineraryId', async () => {
-    mockUseLocations.confirmAll.mockResolvedValue({
-      error: null,
-      itineraryId: null,
+      confirmedLocations: [],
     });
 
     render(<LocationsScreen />);
@@ -319,16 +338,69 @@ describe('LocationsScreen - Date Picker', () => {
       expect(mockUseLocations.confirmAll).toHaveBeenCalledWith('reel-123', 'trip-123');
     });
 
-    // DatePickerModal should NOT be visible (no itineraryId returned)
+    // Alert should be shown
+    await waitFor(() => {
+      expect(Alert.alert).toHaveBeenCalledWith('Error', 'No confirmed locations found');
+    });
+
+    // DatePickerModal should NOT be visible
     const datePickerTitle = screen.queryByText('When are you planning this?');
     expect(datePickerTitle).toBeNull();
 
-    // Should navigate to trip detail
+    // Router should NOT have been called
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+
+    // setPending should NOT have been called
+    expect(mockSetPending).not.toHaveBeenCalled();
+  });
+
+  it('should call setPending with correct data structure', async () => {
+    mockUseLocations.confirmAll.mockResolvedValue({
+      error: null,
+      confirmedLocations: mockConfirmedLocations,
+    });
+
+    render(<LocationsScreen />);
+
+    // Press confirm all
+    const confirmButton = screen.getByText('Confirm All & Continue');
+    fireEvent.press(confirmButton);
+
+    // Wait for modal to appear
     await waitFor(() => {
-      expect(mockRouter.replace).toHaveBeenCalledWith({
-        pathname: '/trip/[id]',
-        params: { id: 'trip-123' },
-      });
+      expect(screen.getByText('When are you planning this?')).toBeTruthy();
+    });
+
+    // Press confirm with date
+    const dateConfirmButton = screen.getByText('Confirm');
+    fireEvent.press(dateConfirmButton);
+
+    // Verify setPending was called with the correct shape
+    await waitFor(() => {
+      expect(mockSetPending).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tripId: 'trip-123',
+          reelId: 'reel-123',
+          itineraryName: 'Paris Trip Itinerary',
+          plannedDate: expect.any(String),
+          stops: expect.arrayContaining([
+            expect.objectContaining({
+              tempId: expect.any(String),
+              orderIndex: expect.any(Number),
+              locationId: expect.any(String),
+              userNotes: null,
+              location: expect.objectContaining({
+                id: expect.any(String),
+                name: expect.any(String),
+                category: expect.any(String),
+                lat: expect.any(Number),
+                lng: expect.any(Number),
+                placeId: expect.any(String),
+              }),
+            }),
+          ]),
+        })
+      );
     });
   });
 });

@@ -25,9 +25,11 @@ export const ChatRequestSchema = z.object({
   tripContext: z
     .object({
       tripId: z.string().uuid(),
-      tripName: z.string(),
+      tripName: z.string().optional(),
       itineraryId: z.string().uuid().optional(),
       itineraryName: z.string().optional(),
+      stopsContext: z.string().max(5000).optional(),
+      isCreationMode: z.boolean().optional(),
     })
     .optional(),
   confirmAction: z

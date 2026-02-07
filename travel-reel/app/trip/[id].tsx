@@ -21,6 +21,8 @@ import { ItinerarySummary } from '../../types/api.types';
 import { EmptyState } from '../../components/features';
 import { ItineraryCard } from '../../components/features/ItineraryCard';
 import { DatePickerModal } from '../../components/features/DatePickerModal';
+import { EditTripModal } from '../../components/features/EditTripModal';
+import { TripUpdate } from '../../types/database.types';
 import { Button } from '../../components/common/Button';
 import { useAuth } from '../../hooks/useAuth';
 import { colors, gradients, shadows, spacing, borderRadius, typography } from '@/constants';
@@ -43,6 +45,7 @@ export default function TripDetailScreen() {
   const [activeTab, setActiveTab] = useState<TabKey>('itineraries');
   const [datePickerVisible, setDatePickerVisible] = useState(false);
   const [editingItinerary, setEditingItinerary] = useState<ItinerarySummary | null>(null);
+  const [editTripModalVisible, setEditTripModalVisible] = useState(false);
 
   useEffect(() => {
     async function fetchData() {
@@ -98,6 +101,18 @@ export default function TripDetailScreen() {
     });
   };
 
+  const handleOpenEditTripModal = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setEditTripModalVisible(true);
+  };
+
+  const handleEditTripSave = useCallback(async (updates: TripUpdate) => {
+    if (!id) return;
+    // Optimistic update
+    setTrip((prev) => (prev ? { ...prev, ...updates } : prev));
+    await supabase.from('trips').update(updates).eq('id', id);
+  }, [id]);
+
   const handleOpenItinerary = (itineraryId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.push({
@@ -106,29 +121,35 @@ export default function TripDetailScreen() {
     });
   };
 
-  const handleEditDate = useCallback((itin: ItinerarySummary) => {
+  const handleEdit = useCallback((itin: ItinerarySummary) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setEditingItinerary(itin);
     setDatePickerVisible(true);
   }, []);
 
-  const handleDateConfirm = useCallback(async (date: Date) => {
+  const handleEditConfirm = useCallback(async (result: { date: Date; name?: string }) => {
     if (!editingItinerary || !user) return;
-    const dateString = date.toISOString().split('T')[0]; // YYYY-MM-DD
+    const dateString = result.date.toISOString().split('T')[0]; // YYYY-MM-DD
     setDatePickerVisible(false);
 
     // Optimistic update
     setItineraries((prev) =>
       prev.map((itin) =>
         itin.id === editingItinerary.id
-          ? { ...itin, plannedDate: dateString }
+          ? {
+              ...itin,
+              plannedDate: dateString,
+              ...(result.name !== undefined ? { name: result.name } : {}),
+            }
           : itin
       )
     );
     setEditingItinerary(null);
 
     // API call
-    await api.updateItineraryDate(editingItinerary.id, user.id, dateString);
+    const updates: { plannedDate: string; name?: string } = { plannedDate: dateString };
+    if (result.name !== undefined) updates.name = result.name;
+    await api.updateItinerary(editingItinerary.id, user.id, updates);
   }, [editingItinerary, user]);
 
   const handleDateSkip = useCallback(() => {
@@ -219,7 +240,7 @@ export default function TripDetailScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
-            onPress={handleAddReel}
+            onPress={handleOpenEditTripModal}
             style={styles.heroCircleButton}
             activeOpacity={0.7}
           >
@@ -314,7 +335,7 @@ export default function TripDetailScreen() {
                   itinerary={itin}
                   index={index}
                   onPress={() => handleOpenItinerary(itin.id)}
-                  onEditDate={() => handleEditDate(itin)}
+                  onEdit={() => handleEdit(itin)}
                 />
               ))}
             </View>
@@ -351,9 +372,22 @@ export default function TripDetailScreen() {
             ? new Date(editingItinerary.plannedDate + 'T00:00:00')
             : null
         }
-        onConfirm={handleDateConfirm}
+        onConfirm={handleEditConfirm}
         onSkip={handleDateSkip}
+        mode="edit-itinerary"
+        currentName={editingItinerary?.name}
+        minimumDate={trip?.start_date ? new Date(trip.start_date + 'T00:00:00') : undefined}
       />
+
+      {/* Edit Trip Modal */}
+      {trip && (
+        <EditTripModal
+          visible={editTripModalVisible}
+          trip={trip}
+          onSave={handleEditTripSave}
+          onClose={() => setEditTripModalVisible(false)}
+        />
+      )}
     </View>
   );
 }

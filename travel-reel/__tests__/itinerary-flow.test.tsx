@@ -1,6 +1,7 @@
 import './setup';
 import React from 'react';
 import { render, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 
 // Mock expo-router
 const mockRouter = {
@@ -19,7 +20,6 @@ jest.mock('expo-router', () => ({
 
 // Mock useItinerary hook
 const mockFetchItinerary = jest.fn();
-const mockConfirmItinerary = jest.fn().mockResolvedValue({ error: null });
 const mockAddStop = jest.fn().mockResolvedValue({ stop: null, error: null });
 const mockRemoveStop = jest.fn().mockResolvedValue({ error: null });
 const mockReorderStops = jest.fn().mockResolvedValue({ error: null });
@@ -29,9 +29,33 @@ jest.mock('../hooks/useItinerary', () => ({
   useItinerary: () => mockUseItinerary(),
 }));
 
+// Mock useChat
+jest.mock('../hooks/useChat', () => ({
+  useChat: () => ({
+    messages: [],
+    loading: false,
+    sessionId: null,
+    pendingAction: null,
+    tripContext: null,
+    sendMessage: jest.fn(),
+    confirmAction: jest.fn(),
+    setTripContext: jest.fn(),
+    clearChat: jest.fn(),
+  }),
+}));
+
 // Mock useAuth
 jest.mock('../hooks/useAuth', () => ({
   useAuth: () => ({ user: { id: 'test-user-id' } }),
+}));
+
+// Mock usePendingItinerary
+jest.mock('../contexts/PendingItineraryContext', () => ({
+  usePendingItinerary: () => ({
+    pending: null,
+    setPending: jest.fn(),
+    clearPending: jest.fn(),
+  }),
 }));
 
 // Mock the api
@@ -92,10 +116,11 @@ const mockStops = [
 const mockItinerary = {
   id: 'itin-1',
   name: 'Paris Itinerary',
-  status: 'draft',
+  status: 'confirmed',
   reelId: 'reel-1',
   tripId: 'trip-1',
   createdAt: '2026-01-01T00:00:00.000Z',
+  plannedDate: null,
   stops: mockStops,
 };
 
@@ -111,7 +136,6 @@ describe('ItineraryScreen', () => {
       loading: true,
       error: null,
       fetchItinerary: mockFetchItinerary,
-      confirmItinerary: mockConfirmItinerary,
       addStop: mockAddStop,
       removeStop: mockRemoveStop,
       reorderStops: mockReorderStops,
@@ -127,7 +151,6 @@ describe('ItineraryScreen', () => {
       loading: false,
       error: 'Something went wrong',
       fetchItinerary: mockFetchItinerary,
-      confirmItinerary: mockConfirmItinerary,
       addStop: mockAddStop,
       removeStop: mockRemoveStop,
       reorderStops: mockReorderStops,
@@ -138,13 +161,12 @@ describe('ItineraryScreen', () => {
     expect(getByText('Go Back')).toBeTruthy();
   });
 
-  it('should render stops list', async () => {
+  it('should render hero section with itinerary name', async () => {
     mockUseItinerary.mockReturnValue({
       itinerary: mockItinerary,
       loading: false,
       error: null,
       fetchItinerary: mockFetchItinerary,
-      confirmItinerary: mockConfirmItinerary,
       addStop: mockAddStop,
       removeStop: mockRemoveStop,
       reorderStops: mockReorderStops,
@@ -153,20 +175,97 @@ describe('ItineraryScreen', () => {
     const { getByText } = render(<ItineraryScreen />);
 
     await waitFor(() => {
-      expect(getByText('3 of 3 stops selected')).toBeTruthy();
+      expect(getByText('Paris Itinerary')).toBeTruthy();
+    });
+  }, 15000);
+
+  it('should render stops list', async () => {
+    mockUseItinerary.mockReturnValue({
+      itinerary: mockItinerary,
+      loading: false,
+      error: null,
+      fetchItinerary: mockFetchItinerary,
+      addStop: mockAddStop,
+      removeStop: mockRemoveStop,
+      reorderStops: mockReorderStops,
+    });
+
+    const { getByText } = render(<ItineraryScreen />);
+
+    await waitFor(() => {
       expect(getByText('Eiffel Tower')).toBeTruthy();
       expect(getByText('Louvre Museum')).toBeTruthy();
       expect(getByText('Cafe de Flore')).toBeTruthy();
     });
   }, 15000);
 
-  it('should not show distances in view mode (showDistance defaults to false)', async () => {
+  it('should render StatsCards with correct counts', async () => {
     mockUseItinerary.mockReturnValue({
       itinerary: mockItinerary,
       loading: false,
       error: null,
       fetchItinerary: mockFetchItinerary,
-      confirmItinerary: mockConfirmItinerary,
+      addStop: mockAddStop,
+      removeStop: mockRemoveStop,
+      reorderStops: mockReorderStops,
+    });
+
+    const { getAllByText, getByText } = render(<ItineraryScreen />);
+
+    await waitFor(() => {
+      // 3 total stops (may appear in multiple places), 1 food stop
+      expect(getAllByText('3').length).toBeGreaterThanOrEqual(1);
+      expect(getByText('Stops')).toBeTruthy();
+      expect(getAllByText('1').length).toBeGreaterThanOrEqual(1);
+      // "Food" now appears multiple times due to category labels in StopCard
+      expect(getAllByText('Food').length).toBeGreaterThanOrEqual(1);
+    });
+  }, 15000);
+
+  it('should render view toggle with Timeline and Map', async () => {
+    mockUseItinerary.mockReturnValue({
+      itinerary: mockItinerary,
+      loading: false,
+      error: null,
+      fetchItinerary: mockFetchItinerary,
+      addStop: mockAddStop,
+      removeStop: mockRemoveStop,
+      reorderStops: mockReorderStops,
+    });
+
+    const { getByText } = render(<ItineraryScreen />);
+
+    await waitFor(() => {
+      expect(getByText('Timeline')).toBeTruthy();
+      expect(getByText('Map')).toBeTruthy();
+    });
+  }, 15000);
+
+  it('should render FloatingActionBar with Maps and Scout for confirmed itinerary', async () => {
+    mockUseItinerary.mockReturnValue({
+      itinerary: mockItinerary,
+      loading: false,
+      error: null,
+      fetchItinerary: mockFetchItinerary,
+      addStop: mockAddStop,
+      removeStop: mockRemoveStop,
+      reorderStops: mockReorderStops,
+    });
+
+    const { getByText } = render(<ItineraryScreen />);
+
+    await waitFor(() => {
+      expect(getByText('Maps')).toBeTruthy();
+      expect(getByText('Scout AI')).toBeTruthy();
+    });
+  }, 15000);
+
+  it('should not show confirm banner for confirmed itineraries (view mode)', async () => {
+    mockUseItinerary.mockReturnValue({
+      itinerary: mockItinerary,
+      loading: false,
+      error: null,
+      fetchItinerary: mockFetchItinerary,
       addStop: mockAddStop,
       removeStop: mockRemoveStop,
       reorderStops: mockReorderStops,
@@ -175,29 +274,10 @@ describe('ItineraryScreen', () => {
     const { queryByText } = render(<ItineraryScreen />);
 
     await waitFor(() => {
-      expect(queryByText('2.5 km')).toBeNull();
-      expect(queryByText('1.2 km')).toBeNull();
+      expect(queryByText('Confirm')).toBeNull();
+      expect(queryByText(/stops ready/)).toBeNull();
     });
-  });
-
-  it('should render Open in Google Maps button', async () => {
-    mockUseItinerary.mockReturnValue({
-      itinerary: mockItinerary,
-      loading: false,
-      error: null,
-      fetchItinerary: mockFetchItinerary,
-      confirmItinerary: mockConfirmItinerary,
-      addStop: mockAddStop,
-      removeStop: mockRemoveStop,
-      reorderStops: mockReorderStops,
-    });
-
-    const { getByText } = render(<ItineraryScreen />);
-
-    await waitFor(() => {
-      expect(getByText('View on Google Maps')).toBeTruthy();
-    });
-  });
+  }, 15000);
 
   it('should show warning banner for 15+ stops', async () => {
     const manyStops = Array.from({ length: 16 }, (_, i) => ({
@@ -224,7 +304,6 @@ describe('ItineraryScreen', () => {
       loading: false,
       error: null,
       fetchItinerary: mockFetchItinerary,
-      confirmItinerary: mockConfirmItinerary,
       addStop: mockAddStop,
       removeStop: mockRemoveStop,
       reorderStops: mockReorderStops,
@@ -233,7 +312,6 @@ describe('ItineraryScreen', () => {
     const { getByText } = render(<ItineraryScreen />);
 
     await waitFor(() => {
-      expect(getByText('16 of 16 stops selected')).toBeTruthy();
       expect(
         getByText(/16 stops is a lot for one day/)
       ).toBeTruthy();
@@ -246,7 +324,6 @@ describe('ItineraryScreen', () => {
       loading: false,
       error: null,
       fetchItinerary: mockFetchItinerary,
-      confirmItinerary: mockConfirmItinerary,
       addStop: mockAddStop,
       removeStop: mockRemoveStop,
       reorderStops: mockReorderStops,
@@ -256,6 +333,41 @@ describe('ItineraryScreen', () => {
 
     await waitFor(() => {
       expect(queryByText(/is a lot for one day/)).toBeNull();
+    });
+  });
+
+  it('should not show discard warning when pressing back on confirmed itinerary', async () => {
+    jest.spyOn(Alert, 'alert');
+    mockUseItinerary.mockReturnValue({
+      itinerary: mockItinerary,
+      loading: false,
+      error: null,
+      fetchItinerary: mockFetchItinerary,
+      addStop: mockAddStop,
+      removeStop: mockRemoveStop,
+      reorderStops: mockReorderStops,
+    });
+
+    render(<ItineraryScreen />);
+    // Confirm no alert was triggered during render
+    expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  it('should show no checkboxes in view mode', async () => {
+    mockUseItinerary.mockReturnValue({
+      itinerary: mockItinerary,
+      loading: false,
+      error: null,
+      fetchItinerary: mockFetchItinerary,
+      addStop: mockAddStop,
+      removeStop: mockRemoveStop,
+      reorderStops: mockReorderStops,
+    });
+
+    const { queryByText } = render(<ItineraryScreen />);
+
+    await waitFor(() => {
+      expect(queryByText(/Uncheck any stops/)).toBeNull();
     });
   });
 });

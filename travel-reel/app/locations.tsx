@@ -19,9 +19,10 @@ import {
   EmptyState,
   DatePickerModal,
 } from '../components/features';
-import { useLocations } from '../hooks/useLocations';
+import { useLocations, LocationExtractionWithLocation } from '../hooks/useLocations';
 import { useAuth } from '../hooks/useAuth';
-import { api } from '../services/api';
+import { usePendingItinerary, PendingStop } from '../contexts/PendingItineraryContext';
+import { optimizeRoute, haversineDistance, RoutableLocation } from '../utils/routing';
 
 export default function LocationsScreen() {
   const { reelId, tripId, tripName } = useLocalSearchParams<{
@@ -46,11 +47,12 @@ export default function LocationsScreen() {
   } = useLocations();
 
   const { user } = useAuth();
+  const { setPending } = usePendingItinerary();
 
   const [searchModalVisible, setSearchModalVisible] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const [datePickerVisible, setDatePickerVisible] = useState(false);
-  const [pendingItineraryId, setPendingItineraryId] = useState<string | null>(null);
+  const [builtStops, setBuiltStops] = useState<PendingStop[]>([]);
 
   useEffect(() => {
     if (reelId) {
@@ -83,17 +85,48 @@ export default function LocationsScreen() {
     }
   };
 
-  const navigateToItinerary = (itineraryId: string) => {
-    router.replace({
-      pathname: '/itinerary/[id]',
-      params: { id: itineraryId },
+  const buildPendingStops = (confirmedLocs: LocationExtractionWithLocation[]): PendingStop[] => {
+    const routable: (RoutableLocation & { loc: LocationExtractionWithLocation })[] = confirmedLocs
+      .filter((l) => l.resolvedLocation)
+      .map((l, i) => ({
+        id: l.resolvedLocation!.locationId,
+        lat: l.resolvedLocation!.lat,
+        lng: l.resolvedLocation!.lng,
+        loc: l,
+      }));
+
+    const optimized = optimizeRoute(routable);
+
+    return optimized.map((r, i) => {
+      const distanceToNext =
+        i < optimized.length - 1
+          ? Math.round(haversineDistance(r, optimized[i + 1]) * 100) / 100
+          : null;
+
+      return {
+        tempId: `pending-${r.loc.id}-${i}`,
+        orderIndex: i,
+        distanceToNextKm: distanceToNext,
+        userNotes: null,
+        locationId: r.loc.resolvedLocation!.locationId,
+        location: {
+          id: r.loc.resolvedLocation!.locationId,
+          name: r.loc.resolvedLocation!.name,
+          lat: r.loc.resolvedLocation!.lat,
+          lng: r.loc.resolvedLocation!.lng,
+          placeId: r.loc.resolvedLocation!.placeId,
+          category: r.loc.resolvedLocation!.category,
+          city: r.loc.resolvedLocation!.city ?? null,
+          country: r.loc.resolvedLocation!.country ?? null,
+        },
+      };
     });
   };
 
   const handleConfirmAll = async () => {
     if (!reelId || !tripId) return;
     setIsConfirming(true);
-    const { error, itineraryId } = await confirmAll(reelId, tripId);
+    const { error, confirmedLocations } = await confirmAll(reelId, tripId);
     setIsConfirming(false);
 
     if (error) {
@@ -101,46 +134,39 @@ export default function LocationsScreen() {
       return;
     }
 
-    if (itineraryId) {
-      // Show date picker modal instead of navigating immediately
-      setPendingItineraryId(itineraryId);
+    if (confirmedLocations && confirmedLocations.length > 0) {
+      const stops = buildPendingStops(confirmedLocations);
+      setBuiltStops(stops);
       setDatePickerVisible(true);
     } else {
-      // Fallback to trip detail
-      router.replace({
-        pathname: '/trip/[id]',
-        params: { id: tripId },
-      });
+      Alert.alert('Error', 'No confirmed locations found');
     }
   };
 
-  const handleDateConfirm = async (date: Date) => {
-    if (!pendingItineraryId || !user) {
-      setDatePickerVisible(false);
-      return;
-    }
+  const navigateToItinerary = (plannedDate: string | null) => {
+    setPending({
+      tripId,
+      reelId,
+      itineraryName: `${tripName || 'Trip'} Itinerary`,
+      plannedDate,
+      stops: builtStops,
+    });
 
-    const dateString = date.toISOString().split('T')[0];
-    const { error } = await api.updateItineraryDate(
-      pendingItineraryId,
-      user.id,
-      dateString
-    );
+    router.replace({
+      pathname: '/itinerary/[id]',
+      params: { id: 'new', tripId },
+    });
+  };
 
+  const handleDateConfirm = async (result: { date: Date; name?: string }) => {
     setDatePickerVisible(false);
-
-    if (error) {
-      Alert.alert('Error', 'Failed to set date. Continuing anyway.');
-    }
-
-    navigateToItinerary(pendingItineraryId);
+    const dateString = result.date.toISOString().split('T')[0];
+    navigateToItinerary(dateString);
   };
 
   const handleDateSkip = () => {
     setDatePickerVisible(false);
-    if (pendingItineraryId) {
-      navigateToItinerary(pendingItineraryId);
-    }
+    navigateToItinerary(null);
   };
 
   if (loading && locations.length === 0) {

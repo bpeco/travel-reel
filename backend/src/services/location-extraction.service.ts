@@ -72,7 +72,7 @@ export async function extractLocations(
                         context: {
                           type: 'string',
                           description:
-                            'The surrounding context from the transcript',
+                            'A concise tip or recommendation the video creator mentioned about this place. Empty string if nothing specific was said.',
                         },
                       },
                       required: ['name', 'category', 'context'],

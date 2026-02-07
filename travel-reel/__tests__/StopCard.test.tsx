@@ -119,20 +119,20 @@ describe('StopCard', () => {
 
     it('shows CheckCircle2 icon when checked=true', () => {
       const onToggle = jest.fn();
-      const { UNSAFE_getByType } = render(
+      const { UNSAFE_getAllByType } = render(
         <StopCard stop={mockStop} isLast={false} onToggle={onToggle} checked={true} />
       );
-      const checkIcon = UNSAFE_getByType(require('lucide-react-native').CheckCircle2);
-      expect(checkIcon).toBeTruthy();
+      const checkIcons = UNSAFE_getAllByType(require('lucide-react-native').CheckCircle2);
+      expect(checkIcons.length).toBeGreaterThanOrEqual(1);
     });
 
     it('shows Circle icon when checked=false', () => {
       const onToggle = jest.fn();
-      const { UNSAFE_getByType } = render(
+      const { UNSAFE_getAllByType } = render(
         <StopCard stop={mockStop} isLast={false} onToggle={onToggle} checked={false} />
       );
-      const circleIcon = UNSAFE_getByType(require('lucide-react-native').Circle);
-      expect(circleIcon).toBeTruthy();
+      const circleIcons = UNSAFE_getAllByType(require('lucide-react-native').Circle);
+      expect(circleIcons.length).toBeGreaterThanOrEqual(1);
     });
 
     it('calls onToggle with stop id when checkbox is pressed', () => {
@@ -162,27 +162,27 @@ describe('StopCard', () => {
       expect(getByText('Eiffel Tower')).toBeTruthy();
     });
 
-    it('renders city and country when both present', () => {
+    it('renders category label text', () => {
       const { getByText } = render(<StopCard stop={mockStop} isLast={false} />);
-      expect(getByText('Paris, France')).toBeTruthy();
+      expect(getByText('Iconic')).toBeTruthy();
     });
 
-    it('renders only city when country is missing', () => {
-      const stopWithCityOnly = {
+    it('renders Food category label for gastronomia', () => {
+      const foodStop = {
         ...mockStop,
-        location: { ...mockStop.location, country: null },
+        location: { ...mockStop.location, category: 'gastronomia' },
       };
-      const { getByText } = render(<StopCard stop={stopWithCityOnly as any} isLast={false} />);
-      expect(getByText('Paris')).toBeTruthy();
+      const { getByText } = render(<StopCard stop={foodStop as any} isLast={false} />);
+      expect(getByText('Food')).toBeTruthy();
     });
 
-    it('renders only country when city is missing', () => {
-      const stopWithCountryOnly = {
+    it('renders user notes when present', () => {
+      const stopWithNotes = {
         ...mockStop,
-        location: { ...mockStop.location, city: null },
+        userNotes: 'Great view at sunset!',
       };
-      const { getByText } = render(<StopCard stop={stopWithCountryOnly as any} isLast={false} />);
-      expect(getByText('France')).toBeTruthy();
+      const { getByText } = render(<StopCard stop={stopWithNotes as any} isLast={false} />);
+      expect(getByText('"Great view at sunset!"')).toBeTruthy();
     });
 
     it('renders category badge', () => {
