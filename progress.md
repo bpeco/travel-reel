@@ -97,11 +97,13 @@
 - **Status:** Pending
 
 ### 5.1: Stats Cards Component
-- **Status:** Pending
+- **Status:** Complete
 - **Subagent:** frontend-dev
+- **Files:** StatsCards.tsx (new), StatsCards.test.tsx (new)
+- **Tests:** 7 passed
 - **Completion Criteria:**
-  - [ ] StatsCards component with 3 cards (Stops, Food, "?")
-  - [ ] Correct counts from itinerary data
+  - [x] StatsCards component with 3 cards (Stops, Food, "?")
+  - [x] Correct counts from itinerary data
 
 ### 5.2: StopCard View Mode Refactor
 - **Status:** Pending
