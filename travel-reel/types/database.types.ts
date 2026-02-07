@@ -20,6 +20,7 @@ export type Database = {
           deleted_at: string | null
           id: string
           name: string
+          planned_date: string | null
           reel_id: string | null
           status: Database["public"]["Enums"]["itinerary_status"]
           trip_id: string
@@ -30,6 +31,7 @@ export type Database = {
           deleted_at?: string | null
           id?: string
           name: string
+          planned_date?: string | null
           reel_id?: string | null
           status?: Database["public"]["Enums"]["itinerary_status"]
           trip_id: string
@@ -40,6 +42,7 @@ export type Database = {
           deleted_at?: string | null
           id?: string
           name?: string
+          planned_date?: string | null
           reel_id?: string | null
           status?: Database["public"]["Enums"]["itinerary_status"]
           trip_id?: string

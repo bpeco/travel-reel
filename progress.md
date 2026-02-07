@@ -47,10 +47,16 @@
 - **Status:** Pending
 
 ### 4.0: Database Migration
-- **Status:** Pending
+- **Status:** Partial (types updated, migration pending DB connectivity)
 - **Subagent:** database-engineer
+- **Files:** database.types.ts (updated), database-types.test.ts (new, 7 tests)
+- **Tests:** 7 passed
+- **Migration SQL:** `ALTER TABLE itineraries ADD COLUMN planned_date DATE NULL;`
+- **Note:** Supabase DB unreachable (connection timeout / paused project). Migration must be applied manually via Supabase Dashboard SQL Editor when DB is accessible.
 - **Completion Criteria:**
-  - [ ] `planned_date DATE NULL` column added to itineraries
+  - [ ] `planned_date DATE NULL` column added to itineraries (migration pending - apply manually)
+  - [x] `database.types.ts` updated with `planned_date` field (Row, Insert, Update)
+  - [x] Type tests written and passing
 
 ### 4.1: Backend API Extensions
 - **Status:** Pending
