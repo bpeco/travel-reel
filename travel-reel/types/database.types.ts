@@ -509,6 +509,10 @@ export type Trip = Database["public"]["Tables"]["trips"]["Row"];
 export type TripInsert = Database["public"]["Tables"]["trips"]["Insert"];
 export type TripUpdate = Database["public"]["Tables"]["trips"]["Update"];
 
+export type TripWithCounts = Trip & {
+  itineraries: [{ count: number }];
+};
+
 export type Reel = Database["public"]["Tables"]["reels"]["Row"];
 export type ReelInsert = Database["public"]["Tables"]["reels"]["Insert"];
 export type ReelUpdate = Database["public"]["Tables"]["reels"]["Update"];

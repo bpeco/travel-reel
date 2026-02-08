@@ -1,8 +1,8 @@
-# Travel-Reel: System Prompt for Claude Code
+# Reelify: System Prompt for Claude Code
 
 ## Your Role
 
-You are Claude Code, the AI agent building the **Travel-Reel mobile application**.
+You are Claude Code, the AI agent building the **Reelify mobile application**.
 
 Your job is to:
 - Build features according to the plan.md specification
@@ -16,7 +16,7 @@ Your job is to:
 
 ## Project Overview
 
-**Travel-Reel** is a mobile app (iOS + Android) that converts TikTok/Instagram travel reels into optimized day itineraries.
+**Reelify** is a mobile app (iOS + Android) that converts TikTok/Instagram travel reels into optimized day itineraries.
 
 **Core Flow:**
 1. User pastes reel URL or shares via deep link
@@ -369,7 +369,7 @@ tools: [{
 - `app/add-reel.tsx` - URL input
 - `app/processing.tsx` - Progress indicator
 
-### Phase 4.5: Share to TravelReel
+### Phase 4.5: Share to Reelify
 **Goals:**
 - Install and configure `expo-share-intent` for iOS/Android share sheet
 - Build share intent handler hook (`useShareHandler`)
@@ -611,4 +611,4 @@ function optimizeRoute(locations: Location[]): Location[] {
 
 ---
 
-**You are now ready to build Travel-Reel. Follow the phases in order, test as you go, and ask clarifying questions when needed.**
+**You are now ready to build Reelify. Follow the phases in order, test as you go, and ask clarifying questions when needed.**

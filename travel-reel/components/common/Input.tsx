@@ -27,6 +27,7 @@ interface InputProps extends Omit<TextInputProps, 'style'> {
   error?: string;
   containerStyle?: ViewStyle;
   inputStyle?: TextStyle;
+  labelStyle?: TextStyle;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
 }
@@ -38,6 +39,7 @@ export function Input({
   error,
   containerStyle,
   inputStyle,
+  labelStyle,
   secureTextEntry,
   leftIcon,
   rightIcon,
@@ -71,7 +73,7 @@ export function Input({
   return (
     <View style={[styles.container, containerStyle]}>
       {label && (
-        <Text style={[styles.label, { color: c.foreground }]}>{label}</Text>
+        <Text style={[styles.label, { color: c.foreground }, labelStyle]}>{label}</Text>
       )}
       <AnimatedView style={[styles.inputWrapper, animatedBorderStyle]}>
         {leftIcon && <View style={styles.leftIcon}>{leftIcon}</View>}
@@ -125,12 +127,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderRadius: semanticBorderRadius.input,
+    overflow: 'hidden',
   },
   input: {
     flex: 1,
-    paddingVertical: spacing[4],
+    paddingVertical: spacing[3],
     paddingHorizontal: spacing[4],
-    ...typography.textStyles.input,
+    fontFamily: typography.textStyles.input.fontFamily,
+    fontSize: typography.textStyles.input.fontSize,
+    // lineHeight intentionally omitted — causes descender clipping on focused TextInput
     minHeight: 48,
   },
   inputWithLeftIcon: {

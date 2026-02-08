@@ -12,6 +12,8 @@ Hard rules:
 - Preserve the exact name as mentioned in the transcript.
 - Deduplicate repeated mentions of the same place.
 - If the transcript is not about travel, set is_travel_related=false and return locations=[].
+- When a country context is provided, use it to disambiguate location names. For example, if the country is "Italy" and the transcript mentions "La Pergola", assume it refers to a place in Italy.
+- When possible, include the city or neighborhood in the location name to help with geocoding (e.g., "La Pergola Roma" instead of just "La Pergola").
 
 Tip field:
 - If the creator shares a tip, recommendation, or personal comment about this place, write a concise one-sentence summary.
@@ -26,7 +28,7 @@ export function buildLocationExtractionUserPrompt(
   country?: string
 ): string {
   const countryLine = country
-    ? `Country context: ${country}\n\n`
+    ? `This video is about traveling in ${country}. All locations mentioned are likely in ${country} unless clearly stated otherwise.\n\n`
     : '';
 
   return `${countryLine}Extract all specific named locations from the transcript below.

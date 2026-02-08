@@ -231,15 +231,36 @@ async function processReel(
       const extractedLocations: ExtractedLocation[] = [];
 
       for (const location of extractionResult.locations) {
-        // Check cache first
-        let resolvedLocation = await findCachedLocationByName(location.name);
+        // Check cache first (with country bias if available)
+        let resolvedLocation = await findCachedLocationByName(
+          location.name,
+          destination ?? undefined
+        );
 
-        // If not cached, geocode
+        // If not cached, geocode with country bias
         if (!resolvedLocation) {
           resolvedLocation = await geocodeLocation(
             location.name,
-            location.category
+            location.category,
+            destination ?? undefined
           );
+
+          // Post-geocode validation: if country doesn't match destination, retry with country in query
+          if (
+            resolvedLocation &&
+            destination &&
+            resolvedLocation.country &&
+            resolvedLocation.country.toLowerCase() !== destination.toLowerCase()
+          ) {
+            const retryResult = await geocodeLocation(
+              `${location.name} ${destination}`,
+              location.category,
+              destination
+            );
+            if (retryResult) {
+              resolvedLocation = retryResult;
+            }
+          }
 
           // If geocoded successfully, cache it
           if (resolvedLocation) {

@@ -46,8 +46,9 @@ jest.mock('react-native-reanimated', () => {
       cubic: jest.fn(),
     },
     createAnimatedComponent: (component: any) => component,
-    FadeIn: { duration: jest.fn().mockReturnThis() },
-    FadeOut: { duration: jest.fn().mockReturnThis() },
+    FadeIn: { duration: jest.fn().mockReturnThis(), easing: jest.fn().mockReturnThis() },
+    FadeInDown: { duration: jest.fn().mockReturnThis(), easing: jest.fn().mockReturnThis() },
+    FadeOut: { duration: jest.fn().mockReturnThis(), easing: jest.fn().mockReturnThis() },
     Layout: { springify: jest.fn().mockReturnThis() },
     SlideInRight: { duration: jest.fn().mockReturnThis() },
     SlideOutLeft: { duration: jest.fn().mockReturnThis() },
@@ -61,6 +62,21 @@ jest.mock('expo-haptics', () => ({
   notificationAsync: jest.fn(),
   selectionAsync: jest.fn(),
 }));
+
+// Mock expo-video
+jest.mock('expo-video', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  return {
+    useVideoPlayer: jest.fn(() => ({
+      loop: false,
+      muted: false,
+      play: jest.fn(),
+      pause: jest.fn(),
+    })),
+    VideoView: (props: any) => React.createElement(View, { testID: 'video-view', ...props }),
+  };
+});
 
 // Mock expo-linear-gradient
 jest.mock('expo-linear-gradient', () => {
@@ -151,7 +167,7 @@ jest.mock('expo-web-browser', () => ({
 
 // Mock expo-linking
 jest.mock('expo-linking', () => ({
-  createURL: jest.fn((path) => `travelreel://${path}`),
+  createURL: jest.fn((path) => `reelify://${path}`),
 }));
 
 // Mock Supabase

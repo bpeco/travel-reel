@@ -47,9 +47,6 @@ import {
 const AnimatedView = Animated.createAnimatedComponent(View);
 const AnimatedText = Animated.createAnimatedComponent(Text);
 
-// Persists across remounts so the animation always starts from the previous state
-let _lastChatActiveTarget = 0;
-
 // ===== TYPES =====
 
 interface BottomNavProps {
@@ -191,12 +188,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 }) => {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const chatActive = useSharedValue(_lastChatActiveTarget);
+  const chatActive = useSharedValue(currentRoute === 'chat' ? 1 : 0);
 
   useEffect(() => {
     const target = currentRoute === 'chat' ? 1 : 0;
-    chatActive.value = withSpring(target, springs.snappy);
-    _lastChatActiveTarget = target;
+    chatActive.value = withSpring(target, { ...springs.snappy, overshootClamping: true });
   }, [currentRoute]);
 
   const navItemsAnimatedStyle = useAnimatedStyle(() => ({

@@ -1,8 +1,8 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
 import { supabase } from '../services/supabase';
-import { Trip, TripUpdate } from '../types/database.types';
+import { Trip, TripUpdate, TripWithCounts } from '../types/database.types';
 import { useAuth } from './useAuth';
 
 // Input type for creating a trip (user_id is added internally by the hook)
@@ -16,11 +16,13 @@ export interface TripCreateInput {
 }
 
 interface UseTripsReturn {
-  trips: Trip[];
+  trips: TripWithCounts[];
+  totalPlaces: number;
+  totalReels: number;
   loading: boolean;
   error: string | null;
   fetchTrips: () => Promise<void>;
-  createTrip: (data: TripCreateInput) => Promise<{ data: Trip | null; error: string | null }>;
+  createTrip: (data: TripCreateInput) => Promise<{ data: TripWithCounts | null; error: string | null }>;
   updateTrip: (id: string, data: TripUpdate) => Promise<{ error: string | null }>;
   deleteTrip: (id: string) => Promise<{ error: string | null }>;
   uploadCoverImage: (uri: string) => Promise<{ url: string | null; error: string | null }>;
@@ -28,9 +30,12 @@ interface UseTripsReturn {
 
 export function useTrips(): UseTripsReturn {
   const { user } = useAuth();
-  const [trips, setTrips] = useState<Trip[]>([]);
+  const [trips, setTrips] = useState<TripWithCounts[]>([]);
+  const [totalPlaces, setTotalPlaces] = useState(0);
+  const [totalReels, setTotalReels] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const fetchInProgressRef = useRef(false);
 
   const fetchTrips = useCallback(async () => {
     if (!user) {
@@ -39,32 +44,85 @@ export function useTrips(): UseTripsReturn {
       return;
     }
 
+    // Guard against concurrent fetches (e.g. useEffect + useFocusEffect firing together)
+    if (fetchInProgressRef.current) return;
+    fetchInProgressRef.current = true;
+
     setLoading(true);
     setError(null);
 
+    // 15-second timeout to prevent infinite loading if Supabase hangs
+    const timeout = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Request timed out')), 15000)
+    );
+
     try {
-      const { data, error: fetchError } = await supabase
-        .from('trips')
-        .select('*')
-        .is('deleted_at', null)
-        .order('created_at', { ascending: false });
+      const { data, error: fetchError } = await Promise.race([
+        supabase
+          .from('trips')
+          .select('*, itineraries(count)')
+          .is('deleted_at', null)
+          .is('itineraries.deleted_at', null)
+          .order('created_at', { ascending: false }),
+        timeout,
+      ]);
 
       if (fetchError) {
         setError(fetchError.message);
         setTrips([]);
       } else {
-        setTrips(data || []);
+        const tripsData = (data || []) as unknown as TripWithCounts[];
+        setTrips(tripsData);
+
+        // Fetch total places count across all itineraries
+        const itineraryIds: string[] = [];
+        for (const trip of tripsData) {
+          const { data: itinData } = await supabase
+            .from('itineraries')
+            .select('id')
+            .eq('trip_id', trip.id)
+            .is('deleted_at', null);
+          if (itinData) {
+            itineraryIds.push(...itinData.map((i) => i.id));
+          }
+        }
+
+        if (itineraryIds.length > 0) {
+          const { count } = await supabase
+            .from('stops')
+            .select('*', { count: 'exact', head: true })
+            .in('itinerary_id', itineraryIds)
+            .is('deleted_at', null);
+          setTotalPlaces(count || 0);
+        } else {
+          setTotalPlaces(0);
+        }
+
+        // Fetch total completed reels count across all trips
+        const tripIds = tripsData.map((t) => t.id);
+        if (tripIds.length > 0) {
+          const { count: reelsCount } = await supabase
+            .from('reels')
+            .select('*', { count: 'exact', head: true })
+            .in('trip_id', tripIds)
+            .is('deleted_at', null)
+            .eq('processing_status', 'completed');
+          setTotalReels(reelsCount || 0);
+        } else {
+          setTotalReels(0);
+        }
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unknown error fetching trips');
       setTrips([]);
     } finally {
       setLoading(false);
+      fetchInProgressRef.current = false;
     }
   }, [user]);
 
   const createTrip = useCallback(
-    async (data: TripCreateInput): Promise<{ data: Trip | null; error: string | null }> => {
+    async (data: TripCreateInput): Promise<{ data: TripWithCounts | null; error: string | null }> => {
       if (!user) {
         return { data: null, error: 'User not authenticated' };
       }
@@ -83,9 +141,10 @@ export function useTrips(): UseTripsReturn {
           return { data: null, error: insertError.message };
         }
 
+        const tripWithCounts: TripWithCounts = { ...newTrip, itineraries: [{ count: 0 }] };
         // Update local state with the new trip at the beginning (newest first)
-        setTrips((prev) => [newTrip, ...prev]);
-        return { data: newTrip, error: null };
+        setTrips((prev) => [tripWithCounts, ...prev]);
+        return { data: tripWithCounts, error: null };
       } catch (e) {
         return { data: null, error: e instanceof Error ? e.message : 'Unknown error creating trip' };
       }
@@ -197,6 +256,8 @@ export function useTrips(): UseTripsReturn {
 
   return {
     trips,
+    totalPlaces,
+    totalReels,
     loading,
     error,
     fetchTrips,

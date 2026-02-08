@@ -74,7 +74,7 @@ describe('Auth Flow', () => {
     it('should render login form', () => {
       const { getByText, getByPlaceholderText, getByTestId } = render(<LoginScreen />);
 
-      expect(getByText('Travel Reel')).toBeTruthy();
+      expect(getByText('Reelify')).toBeTruthy();
       expect(getByPlaceholderText('your@email.com')).toBeTruthy();
       expect(getByPlaceholderText('Enter your password')).toBeTruthy();
       expect(getByText('Sign In')).toBeTruthy();

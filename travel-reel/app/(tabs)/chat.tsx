@@ -32,7 +32,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MessageCircle } from 'lucide-react-native';
 import { colors, spacing, fontFamily, fontSize, borderRadius } from '@/constants';
-import { BottomNav } from '../../components/navigation/BottomNav';
 import { ChatBubble } from '../../components/features/ChatBubble';
 import { ActionCard } from '../../components/features/ActionCard';
 import { ChatInput } from '../../components/features/ChatInput';
@@ -97,7 +96,7 @@ export default function ChatScreen() {
       <View style={styles.emptyIconContainer}>
         <MessageCircle size={48} color={colors.light.mutedForeground} strokeWidth={1.5} />
       </View>
-      <Text style={styles.emptyTitle}>TravelReel Assistant</Text>
+      <Text style={styles.emptyTitle}>Reelify Assistant</Text>
       <Text style={styles.emptySubtitle}>
         Ask me about your trips, search for places, or get travel recommendations!
       </Text>
@@ -143,8 +142,6 @@ export default function ChatScreen() {
           <ChatInput onSend={sendMessage} loading={loading} />
         </View>
       </KeyboardAvoidingView>
-
-      <BottomNav currentRoute="chat" />
     </SafeAreaView>
   );
 }

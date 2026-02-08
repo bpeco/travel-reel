@@ -26,6 +26,7 @@ interface AuthActions {
   signInWithGoogle: () => Promise<{ error: AuthError | Error | null }>;
   resetPasswordForEmail: (email: string) => Promise<{ error: AuthError | null }>;
   updatePassword: (newPassword: string) => Promise<{ error: AuthError | null }>;
+  updateDisplayName: (name: string) => Promise<{ error: Error | null }>;
   refreshProfile: () => Promise<void>;
   isPasswordRecovery: boolean;
 }
@@ -96,7 +97,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Listen for auth changes
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') {
         setIsPasswordRecovery(true);
         AsyncStorage.setItem(PASSWORD_RECOVERY_KEY, 'true');
@@ -115,13 +116,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         actionLoading: false,
       }));
 
-      // Fetch profile separately (non-blocking) - UI updates again when ready
+      // Fetch profile in a detached async call - does NOT block the callback
+      // return. This is critical: if we await here, the callback promise blocks
+      // _notifyAllSubscribers, which blocks _setSession, which holds the Supabase
+      // internal lock. fetchProfile needs getSession() which also needs the lock
+      // = deadlock. Detaching breaks the chain.
       if (session?.user) {
-        const profile = await fetchProfile(session.user.id);
-        // Only apply if this is still the latest auth event
-        if (authEventCounter.current === eventId) {
-          setState((prev) => ({ ...prev, profile }));
-        }
+        const userId = session.user.id;
+        (async () => {
+          try {
+            const profile = await fetchProfile(userId);
+            // Only apply if this is still the latest auth event
+            if (authEventCounter.current === eventId) {
+              setState((prev) => ({ ...prev, profile }));
+            }
+          } catch (e) {
+            console.error('Error fetching profile after auth change:', e);
+          }
+        })();
       }
     });
 
@@ -255,6 +267,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const updateDisplayName = useCallback(
+    async (name: string): Promise<{ error: Error | null }> => {
+      if (!state.user) return { error: new Error('Not authenticated') };
+
+      setState((prev) => ({ ...prev, actionLoading: true }));
+
+      const { error } = await supabase
+        .from('profiles')
+        .update({ display_name: name })
+        .eq('id', state.user.id);
+
+      if (!error) {
+        await refreshProfile();
+      }
+
+      setState((prev) => ({ ...prev, actionLoading: false }));
+      return { error };
+    },
+    [state.user, refreshProfile]
+  );
+
   const signInWithGoogle = useCallback(async (): Promise<{
     error: AuthError | Error | null;
   }> => {
@@ -305,10 +338,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
 
           if (accessToken && refreshToken) {
-            await supabase.auth.setSession({
+            const { error: sessionError } = await supabase.auth.setSession({
               access_token: accessToken,
               refresh_token: refreshToken,
             });
+            if (sessionError) {
+              setState((prev) => ({ ...prev, actionLoading: false }));
+              return { error: sessionError };
+            }
             // onAuthStateChange will clear actionLoading
           } else {
             setState((prev) => ({ ...prev, actionLoading: false }));
@@ -333,6 +370,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     signInWithGoogle,
     resetPasswordForEmail,
     updatePassword,
+    updateDisplayName,
     refreshProfile,
     isPasswordRecovery,
   };

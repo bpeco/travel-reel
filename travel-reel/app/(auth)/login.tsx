@@ -10,9 +10,12 @@ import {
   Alert,
 } from 'react-native';
 import { Link, useRouter } from 'expo-router';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import { useAuth } from '../../contexts/AuthContext';
 import { Button, Input, GoogleIconButton } from '../../components/common';
-import { colors, spacing, typography, textStyles } from '@/constants';
+import { colors, spacing, typography, textStyles, shadows, semanticBorderRadius } from '@/constants';
+
+const authVideo = require('../../assets/auth-video.mp4');
 
 export default function LoginScreen() {
   const { signIn, signInWithGoogle, actionLoading } = useAuth();
@@ -20,6 +23,12 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+
+  const player = useVideoPlayer(authVideo, (p) => {
+    p.loop = true;
+    p.muted = true;
+    p.play();
+  });
 
   const validateForm = (): boolean => {
     const newErrors: { email?: string; password?: string } = {};
@@ -57,89 +66,115 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
+    <View style={styles.container}>
+      {/* Background video */}
+      <VideoView
+        player={player}
+        style={StyleSheet.absoluteFillObject}
+        nativeControls={false}
+        contentFit="cover"
+      />
+
+      {/* Dark overlay */}
+      <View style={styles.darkOverlay} />
+
+      <KeyboardAvoidingView
+        style={styles.keyboardView}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <View style={styles.header}>
-          <Text style={styles.title}>Travel Reel</Text>
-          <Text style={styles.subtitle}>
-            Turn reels into day itineraries
-          </Text>
-        </View>
-
-        <View style={styles.form}>
-          <Input
-            label="Email"
-            value={email}
-            onChangeText={setEmail}
-            error={errors.email}
-            placeholder="your@email.com"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoComplete="email"
-          />
-
-          <Input
-            label="Password"
-            value={password}
-            onChangeText={setPassword}
-            error={errors.password}
-            placeholder="Enter your password"
-            secureTextEntry
-            autoCapitalize="none"
-            autoComplete="password"
-          />
-
-          <TouchableOpacity
-            style={styles.forgotPassword}
-            onPress={() => router.push('/(auth)/forgot-password')}
-          >
-            <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
-          </TouchableOpacity>
-
-          <Button
-            title="Sign In"
-            variant="sunset"
-            onPress={handleLogin}
-            loading={actionLoading}
-            fullWidth
-            style={styles.submitButton}
-          />
-
-          <View style={styles.divider}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>or</Text>
-            <View style={styles.dividerLine} />
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.header}>
+            <Text style={styles.title}>Reelify</Text>
+            <Text style={styles.subtitle}>
+              Turn reels into AI-powered itineraries
+            </Text>
           </View>
 
-          <GoogleIconButton
-            onPress={handleGoogleLogin}
-            disabled={actionLoading}
-          />
-        </View>
+          <View style={styles.glassCard}>
+            <View style={styles.form}>
+              <Input
+                label="Email"
+                labelStyle={styles.inputLabel}
+                value={email}
+                onChangeText={setEmail}
+                error={errors.email}
+                placeholder="your@email.com"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoComplete="email"
+                inputStyle={styles.inputField}
+              />
 
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>Don't have an account? </Text>
-          <Link href="/(auth)/signup" asChild>
-            <TouchableOpacity>
-              <Text style={styles.linkText}>Sign Up</Text>
-            </TouchableOpacity>
-          </Link>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+              <Input
+                label="Password"
+                labelStyle={styles.inputLabel}
+                value={password}
+                onChangeText={setPassword}
+                error={errors.password}
+                placeholder="Enter your password"
+                secureTextEntry
+                autoCapitalize="none"
+                autoComplete="password"
+                inputStyle={styles.inputField}
+              />
+
+              <TouchableOpacity
+                style={styles.forgotPassword}
+                onPress={() => router.push('/(auth)/forgot-password')}
+              >
+                <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
+              </TouchableOpacity>
+
+              <Button
+                title="Sign In"
+                variant="sunset"
+                onPress={handleLogin}
+                loading={actionLoading}
+                fullWidth
+                style={styles.submitButton}
+              />
+
+              <View style={styles.divider}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>or</Text>
+                <View style={styles.dividerLine} />
+              </View>
+
+              <GoogleIconButton
+                onPress={handleGoogleLogin}
+                disabled={actionLoading}
+              />
+            </View>
+          </View>
+
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>Don't have an account? </Text>
+            <Link href="/(auth)/signup" asChild>
+              <TouchableOpacity>
+                <Text style={styles.linkText}>Sign Up</Text>
+              </TouchableOpacity>
+            </Link>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.light.background,
+    backgroundColor: '#000',
+  },
+  darkOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
+  keyboardView: {
+    flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
@@ -153,16 +188,30 @@ const styles = StyleSheet.create({
   },
   title: {
     ...textStyles.h1,
-    color: colors.light.primary,
+    color: '#FFFFFF',
     marginBottom: spacing[1],
   },
   subtitle: {
     ...textStyles.body,
-    color: colors.light.mutedForeground,
+    color: 'rgba(255, 255, 255, 0.8)',
     textAlign: 'center',
   },
+  glassCard: {
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    borderRadius: semanticBorderRadius.card,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+    padding: spacing[6],
+    ...shadows.card,
+  },
   form: {
-    flex: 1,
+  },
+  inputLabel: {
+    color: '#FFFFFF',
+  },
+  inputField: {
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    color: '#1a1a1a',
   },
   forgotPassword: {
     alignSelf: 'flex-end',
@@ -171,7 +220,7 @@ const styles = StyleSheet.create({
   },
   forgotPasswordText: {
     ...textStyles.bodySmall,
-    color: colors.light.primary,
+    color: '#FFFFFF',
   },
   submitButton: {
     marginTop: spacing[2],
@@ -184,25 +233,26 @@ const styles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: colors.light.border,
+    backgroundColor: 'rgba(255, 255, 255, 0.3)',
   },
   dividerText: {
     marginHorizontal: spacing[4],
-    color: colors.light.mutedForeground,
+    color: '#FFFFFF',
     fontSize: typography.fontSize.sm,
   },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: spacing[6],
+    marginTop: spacing[5],
   },
   footerText: {
     ...textStyles.body,
-    color: colors.light.mutedForeground,
+    color: 'rgba(255, 255, 255, 0.8)',
   },
   linkText: {
     ...textStyles.body,
-    color: colors.light.primary,
+    color: '#FFFFFF',
+    fontWeight: '700',
   },
 });

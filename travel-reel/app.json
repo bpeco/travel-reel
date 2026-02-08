@@ -1,21 +1,21 @@
 {
   "expo": {
-    "name": "Travel Reel",
-    "slug": "travel-reel",
+    "name": "Reelify",
+    "slug": "reelify",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "scheme": "travelreel",
+    "scheme": "reelify",
     "newArchEnabled": true,
     "splash": {
-      "image": "./assets/splash-icon.png",
+      "image": "./assets/splash-screen.png",
       "resizeMode": "contain",
-      "backgroundColor": "#E85D3F"
+      "backgroundColor": "#FFFFFF"
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.travelreel.app"
+      "bundleIdentifier": "com.reelify.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -24,7 +24,7 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.travelreel.app"
+      "package": "com.reelify.app"
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -44,7 +44,8 @@
           ]
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-video"
     ],
     "experiments": {
       "typedRoutes": true

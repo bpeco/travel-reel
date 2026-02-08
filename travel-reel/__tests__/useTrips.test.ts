@@ -36,6 +36,54 @@ const mockTripsFrom = {
   is: mockTripsIs,
 };
 
+// Create mock chain for itineraries table
+const mockItinerariesSelect = jest.fn();
+const mockItinerariesEq = jest.fn();
+const mockItinerariesIs = jest.fn();
+
+const mockItinerariesFrom = {
+  select: mockItinerariesSelect,
+  eq: mockItinerariesEq,
+  is: mockItinerariesIs,
+};
+
+mockItinerariesSelect.mockReturnValue(mockItinerariesFrom);
+mockItinerariesEq.mockReturnValue(mockItinerariesFrom);
+mockItinerariesIs.mockReturnValue(mockItinerariesFrom);
+
+// Create mock chain for stops table
+const mockStopsSelect = jest.fn();
+const mockStopsIn = jest.fn();
+const mockStopsIs = jest.fn();
+
+const mockStopsFrom = {
+  select: mockStopsSelect,
+  in: mockStopsIn,
+  is: mockStopsIs,
+};
+
+mockStopsSelect.mockReturnValue(mockStopsFrom);
+mockStopsIn.mockReturnValue(mockStopsFrom);
+mockStopsIs.mockReturnValue(mockStopsFrom);
+
+// Create mock chain for reels table
+const mockReelsSelect = jest.fn();
+const mockReelsIn = jest.fn();
+const mockReelsIs = jest.fn();
+const mockReelsEq = jest.fn();
+
+const mockReelsFrom = {
+  select: mockReelsSelect,
+  in: mockReelsIn,
+  is: mockReelsIs,
+  eq: mockReelsEq,
+};
+
+mockReelsSelect.mockReturnValue(mockReelsFrom);
+mockReelsIn.mockReturnValue(mockReelsFrom);
+mockReelsIs.mockReturnValue(mockReelsFrom);
+mockReelsEq.mockReturnValue(mockReelsFrom);
+
 // Make each method return the chain for method chaining
 mockTripsSelect.mockReturnValue(mockTripsFrom);
 mockTripsInsert.mockReturnValue(mockTripsFrom);
@@ -50,6 +98,15 @@ jest.mock('../services/supabase', () => ({
     from: jest.fn((table: string) => {
       if (table === 'trips') {
         return mockTripsFrom;
+      }
+      if (table === 'itineraries') {
+        return mockItinerariesFrom;
+      }
+      if (table === 'stops') {
+        return mockStopsFrom;
+      }
+      if (table === 'reels') {
+        return mockReelsFrom;
       }
       return {
         select: jest.fn().mockReturnThis(),
@@ -66,6 +123,15 @@ describe('useTrips hook', () => {
 
     // Default: empty trips array
     mockTripsOrder.mockResolvedValue({ data: [], error: null });
+
+    // Default: itineraries query returns empty
+    mockItinerariesIs.mockResolvedValue({ data: [], error: null });
+
+    // Default: stops count returns 0
+    mockStopsIs.mockResolvedValue({ count: 0, error: null });
+
+    // Default: reels count returns 0
+    mockReelsEq.mockResolvedValue({ count: 0, error: null });
   });
 
   describe('fetchTrips', () => {
@@ -76,6 +142,7 @@ describe('useTrips hook', () => {
           user_id: 'test-user-id',
           name: 'Japan Trip',
           description: 'Spring vacation',
+          itineraries: [{ count: 2 }],
           created_at: '2025-01-01T00:00:00Z',
           updated_at: '2025-01-01T00:00:00Z',
           deleted_at: null,
@@ -85,6 +152,7 @@ describe('useTrips hook', () => {
           user_id: 'test-user-id',
           name: 'Paris Weekend',
           description: null,
+          itineraries: [{ count: 1 }],
           created_at: '2025-01-02T00:00:00Z',
           updated_at: '2025-01-02T00:00:00Z',
           deleted_at: null,
@@ -92,6 +160,8 @@ describe('useTrips hook', () => {
       ];
 
       mockTripsOrder.mockResolvedValueOnce({ data: mockTrips, error: null });
+      mockItinerariesIs.mockResolvedValue({ data: [{ id: 'itin-1' }], error: null });
+      mockStopsIs.mockResolvedValue({ count: 5, error: null });
 
       const { result } = renderHook(() => useTrips());
 
@@ -159,11 +229,11 @@ describe('useTrips hook', () => {
           description: 'My new trip',
         });
 
-        expect(data).toEqual(newTrip);
+        expect(data).toEqual({ ...newTrip, itineraries: [{ count: 0 }] });
         expect(error).toBeNull();
       });
 
-      expect(result.current.trips).toContainEqual(newTrip);
+      expect(result.current.trips).toContainEqual({ ...newTrip, itineraries: [{ count: 0 }] });
     });
 
     it('should handle create errors', async () => {
@@ -196,6 +266,7 @@ describe('useTrips hook', () => {
         user_id: 'test-user-id',
         name: 'Old Name',
         description: 'Old description',
+        itineraries: [{ count: 0 }],
         created_at: '2025-01-01T00:00:00Z',
         updated_at: '2025-01-01T00:00:00Z',
         deleted_at: null,
@@ -251,6 +322,7 @@ describe('useTrips hook', () => {
         user_id: 'test-user-id',
         name: 'Trip to Delete',
         description: null,
+        itineraries: [{ count: 0 }],
         created_at: '2025-01-01T00:00:00Z',
         updated_at: '2025-01-01T00:00:00Z',
         deleted_at: null,
@@ -279,6 +351,7 @@ describe('useTrips hook', () => {
         user_id: 'test-user-id',
         name: 'Trip',
         description: null,
+        itineraries: [{ count: 0 }],
         created_at: '2025-01-01T00:00:00Z',
         updated_at: '2025-01-01T00:00:00Z',
         deleted_at: null,

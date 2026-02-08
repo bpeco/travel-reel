@@ -223,15 +223,44 @@ export async function cacheRejectedUrl(
 
 /**
  * Find a cached location by exact name match, checking if not expired.
+ * If country is provided, tries country-filtered lookup first, then falls back to unfiltered.
  */
 export async function findCachedLocationByName(
-  name: string
+  name: string,
+  country?: string
 ): Promise<ResolvedLocation | null> {
+  const now = new Date().toISOString();
+
+  // If country provided, try country-filtered lookup first
+  if (country) {
+    const { data, error } = await getSupabase()
+      .from('locations')
+      .select('*')
+      .eq('name', name)
+      .eq('country', country)
+      .gt('expires_at', now)
+      .maybeSingle();
+
+    if (error) throw new Error(`Failed to check cached location: ${error.message}`);
+    if (data) {
+      return {
+        name: data.name,
+        lat: data.lat,
+        lng: data.lng,
+        placeId: data.google_place_id,
+        category: data.category,
+        city: data.city,
+        country: data.country,
+      };
+    }
+  }
+
+  // Fallback: unfiltered lookup (backward compatible)
   const { data, error } = await getSupabase()
     .from('locations')
     .select('*')
     .eq('name', name)
-    .gt('expires_at', new Date().toISOString())
+    .gt('expires_at', now)
     .maybeSingle();
 
   if (error) throw new Error(`Failed to check cached location: ${error.message}`);

@@ -20,5 +20,6 @@ export { ScoutChatDrawer, ScoutMinimizedPill } from './ScoutChatDrawer';
 export { StatsCards } from './StatsCards';
 export { ConfirmItineraryModal } from './ConfirmItineraryModal';
 export { AnimatedSplash } from './AnimatedSplash';
+export { BoardingPassCard } from './BoardingPassCard';
 export type { ProcessingStage } from './ProcessingAnimation';
 export type { Category } from './CategoryBadge';

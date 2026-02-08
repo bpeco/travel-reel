@@ -1,15 +1,52 @@
-import React from 'react';
-import { View, Text, StyleSheet, Alert } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, TextInput, Pressable, StyleSheet, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Mail, Crown, BarChart3 } from 'lucide-react-native';
+import { Mail, Crown, BarChart3, User, Pencil, Check, X } from 'lucide-react-native';
 import { colors, spacing, typography, borderRadius, textStyles } from '@/constants';
 import { useAuth } from '../../contexts/AuthContext';
 import { Button, Card } from '../../components/common';
-import { BottomNav } from '../../components/navigation/BottomNav';
 
 export default function ProfileScreen() {
-  const { user, profile, signOut, actionLoading } = useAuth();
+  const { user, profile, signOut, updateDisplayName, actionLoading } = useAuth();
+
+  const [isEditing, setIsEditing] = useState(false);
+  const [editValue, setEditValue] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  const getDisplayName = () =>
+    profile?.display_name || user?.email?.split('@')[0] || 'Traveler';
+
+  const handleEditPress = () => {
+    setEditValue(profile?.display_name || '');
+    setEditError(null);
+    setIsEditing(true);
+  };
+
+  const handleCancel = () => {
+    setIsEditing(false);
+    setEditError(null);
+  };
+
+  const handleSave = async () => {
+    const trimmed = editValue.trim();
+    if (!trimmed) {
+      setEditError('Name cannot be empty');
+      return;
+    }
+
+    setSaving(true);
+    setEditError(null);
+    const { error } = await updateDisplayName(trimmed);
+    setSaving(false);
+
+    if (error) {
+      setEditError(error.message);
+    } else {
+      setIsEditing(false);
+    }
+  };
 
   const handleLogout = async () => {
     Alert.alert(
@@ -42,13 +79,75 @@ export default function ProfileScreen() {
             style={styles.avatar}
           >
             <Text style={styles.avatarText}>
-              {user?.email?.charAt(0).toUpperCase() || '?'}
+              {getDisplayName().charAt(0).toUpperCase()}
             </Text>
           </LinearGradient>
         </View>
 
         <Card>
           <Card.Content>
+            {isEditing ? (
+              <View>
+                <View style={styles.editRow}>
+                  <View style={styles.infoLabelContainer}>
+                    <User size={16} color={colors.light.mutedForeground} />
+                    <Text style={styles.infoLabel}>Name</Text>
+                  </View>
+                  <View style={styles.editActions}>
+                    <TextInput
+                      testID="name-input"
+                      style={styles.editInput}
+                      value={editValue}
+                      onChangeText={setEditValue}
+                      autoFocus
+                      editable={!saving}
+                    />
+                    <Pressable
+                      testID="save-name-btn"
+                      onPress={handleSave}
+                      disabled={saving}
+                      hitSlop={8}
+                      style={styles.iconButton}
+                    >
+                      <Check size={18} color={colors.light.primary} />
+                    </Pressable>
+                    <Pressable
+                      testID="cancel-edit-btn"
+                      onPress={handleCancel}
+                      disabled={saving}
+                      hitSlop={8}
+                      style={styles.iconButton}
+                    >
+                      <X size={18} color={colors.light.mutedForeground} />
+                    </Pressable>
+                  </View>
+                </View>
+                {editError && (
+                  <Text testID="edit-error" style={styles.errorText}>{editError}</Text>
+                )}
+              </View>
+            ) : (
+              <View style={styles.infoRow}>
+                <View style={styles.infoLabelContainer}>
+                  <User size={16} color={colors.light.mutedForeground} />
+                  <Text style={styles.infoLabel}>Name</Text>
+                </View>
+                <View style={styles.nameValueRow}>
+                  <Text style={styles.infoValue}>{getDisplayName()}</Text>
+                  <Pressable
+                    testID="edit-name-btn"
+                    onPress={handleEditPress}
+                    hitSlop={8}
+                    style={styles.iconButton}
+                  >
+                    <Pencil size={16} color={colors.light.mutedForeground} />
+                  </Pressable>
+                </View>
+              </View>
+            )}
+
+            <View style={styles.divider} />
+
             <View style={styles.infoRow}>
               <View style={styles.infoLabelContainer}>
                 <Mail size={16} color={colors.light.mutedForeground} />
@@ -93,7 +192,6 @@ export default function ProfileScreen() {
           />
         </View>
       </View>
-      <BottomNav currentRoute="profile" />
     </SafeAreaView>
   );
 }
@@ -130,6 +228,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: spacing[2],
   },
+  editRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: spacing[1],
+  },
   infoLabelContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -142,6 +246,39 @@ const styles = StyleSheet.create({
   infoValue: {
     ...textStyles.body,
     color: colors.light.foreground,
+  },
+  nameValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[2],
+  },
+  editActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[2],
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  editInput: {
+    ...textStyles.body,
+    color: colors.light.foreground,
+    borderWidth: 1,
+    borderColor: colors.light.border,
+    borderRadius: borderRadius.sm,
+    paddingHorizontal: spacing[2],
+    paddingVertical: spacing[1],
+    minWidth: 120,
+    flex: 1,
+    marginLeft: spacing[3],
+  },
+  iconButton: {
+    padding: spacing[1],
+  },
+  errorText: {
+    ...textStyles.caption,
+    color: colors.light.destructive,
+    marginTop: spacing[1],
+    textAlign: 'right',
   },
   divider: {
     height: 1,

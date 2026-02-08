@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Image } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -11,14 +11,14 @@ import Animated, {
   runOnJS,
   Easing,
 } from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import { MapPin, Clapperboard } from 'lucide-react-native';
 
-import { gradientSunset } from '@/constants/gradients';
-import { springs } from '@/constants/animations';
 import { shadowFloat } from '@/constants/shadows';
 import { fontFamily, fontSize } from '@/constants/typography';
 import { colors } from '@/constants/colors';
+
+const splashVideo = require('../../assets/splash-video.mp4');
 
 export interface AnimatedSplashProps {
   onAnimationComplete: () => void;
@@ -27,13 +27,24 @@ export interface AnimatedSplashProps {
 export const AnimatedSplash: React.FC<AnimatedSplashProps> = ({
   onAnimationComplete,
 }) => {
+  // Video player
+  const player = useVideoPlayer(splashVideo, (p) => {
+    p.loop = true;
+    p.muted = true;
+    p.play();
+  });
+
   // Logo animations
-  const logoScale = useSharedValue(0);
-  const logoRotate = useSharedValue(-180);
+  const logoOpacity = useSharedValue(0);
+
+  // App icon phase
+  const appIconOpacity = useSharedValue(1);
+  const appIconScale = useSharedValue(1);
 
   // Icon slide-through animations
+  const reelOpacity = useSharedValue(0);
   const reelTranslateX = useSharedValue(0);
-  const pinTranslateX = useSharedValue(80);
+  const pinTranslateX = useSharedValue(96);
 
   // Title animations
   const titleOpacity = useSharedValue(0);
@@ -48,71 +59,46 @@ export const AnimatedSplash: React.FC<AnimatedSplashProps> = ({
   const dot2Opacity = useSharedValue(0.3);
   const dot3Opacity = useSharedValue(0.3);
 
-  // Decorative circles
-  const circle1Scale = useSharedValue(1);
-  const circle2Scale = useSharedValue(1);
-  const circle3Scale = useSharedValue(1);
-
   // Fade out
   const fadeOut = useSharedValue(1);
 
   useEffect(() => {
-    // t=0ms: Logo springs in
-    logoScale.value = withSpring(1, springs.bouncy);
-    logoRotate.value = withSpring(0, springs.bouncy);
-
-    // t=0ms: Decorative circles start pulsing
-    circle1Scale.value = withRepeat(
-      withSequence(
-        withTiming(1.15, { duration: 2000, easing: Easing.inOut(Easing.ease) }),
-        withTiming(1, { duration: 2000, easing: Easing.inOut(Easing.ease) })
-      ),
-      -1,
-      true
-    );
-    circle2Scale.value = withDelay(
-      300,
-      withRepeat(
-        withSequence(
-          withTiming(1.1, { duration: 2500, easing: Easing.inOut(Easing.ease) }),
-          withTiming(1, { duration: 2500, easing: Easing.inOut(Easing.ease) })
-        ),
-        -1,
-        true
-      )
-    );
-    circle3Scale.value = withDelay(
-      600,
-      withRepeat(
-        withSequence(
-          withTiming(1.2, { duration: 1800, easing: Easing.inOut(Easing.ease) }),
-          withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.ease) })
-        ),
-        -1,
-        true
-      )
-    );
-
-    // t=800ms: Slide — Clapperboard exits left, MapPin enters from right
-    reelTranslateX.value = withDelay(800,
-      withTiming(-80, { duration: 350, easing: Easing.in(Easing.ease) })
-    );
-    pinTranslateX.value = withDelay(800,
-      withSpring(0, { damping: 20, stiffness: 150 })
-    );
+    // t=0ms: Logo fades in
+    logoOpacity.value = withTiming(1, { duration: 400 });
 
     // t=500ms: Title fades in + slides up
     titleOpacity.value = withDelay(500, withTiming(1, { duration: 400 }));
     titleTranslateY.value = withDelay(500, withTiming(0, { duration: 400 }));
 
-    // t=800ms: Tagline fades in
-    taglineOpacity.value = withDelay(800, withTiming(1, { duration: 400 }));
+    // t=1100ms: App icon fades out
+    appIconOpacity.value = withDelay(1100,
+      withTiming(0, { duration: 300, easing: Easing.out(Easing.ease) })
+    );
+    appIconScale.value = withDelay(1100,
+      withTiming(0.85, { duration: 300, easing: Easing.out(Easing.ease) })
+    );
 
-    // t=1200ms: Loading dots appear + wave pulse begins
-    dotsOpacity.value = withDelay(1200, withTiming(1, { duration: 300 }));
+    // t=1400ms: Clapperboard fades in
+    reelOpacity.value = withDelay(1400,
+      withTiming(1, { duration: 250 })
+    );
+
+    // t=1800ms: Slide — Clapperboard exits left, MapPin enters from right
+    reelTranslateX.value = withDelay(1800,
+      withTiming(-96, { duration: 350, easing: Easing.in(Easing.ease) })
+    );
+    pinTranslateX.value = withDelay(1800,
+      withSpring(0, { damping: 20, stiffness: 150 })
+    );
+
+    // t=1800ms: Tagline fades in
+    taglineOpacity.value = withDelay(1800, withTiming(1, { duration: 400 }));
+
+    // t=2100ms: Loading dots appear + wave pulse begins
+    dotsOpacity.value = withDelay(2100, withTiming(1, { duration: 300 }));
 
     dot1Opacity.value = withDelay(
-      1200,
+      2100,
       withRepeat(
         withSequence(
           withTiming(1, { duration: 400 }),
@@ -123,7 +109,7 @@ export const AnimatedSplash: React.FC<AnimatedSplashProps> = ({
       )
     );
     dot2Opacity.value = withDelay(
-      1400,
+      2300,
       withRepeat(
         withSequence(
           withTiming(1, { duration: 400 }),
@@ -134,7 +120,7 @@ export const AnimatedSplash: React.FC<AnimatedSplashProps> = ({
       )
     );
     dot3Opacity.value = withDelay(
-      1600,
+      2500,
       withRepeat(
         withSequence(
           withTiming(1, { duration: 400 }),
@@ -145,12 +131,12 @@ export const AnimatedSplash: React.FC<AnimatedSplashProps> = ({
       )
     );
 
-    // t=3800: Entire overlay fades out (3800ms)
+    // t=4800ms: Entire overlay fades out
     const timeout = setTimeout(() => {
       fadeOut.value = withTiming(0, { duration: 300 }, () => {
         runOnJS(onAnimationComplete)();
       });
-    }, 3800);
+    }, 4800);
 
     return () => clearTimeout(timeout);
   }, []);
@@ -161,13 +147,16 @@ export const AnimatedSplash: React.FC<AnimatedSplashProps> = ({
   }));
 
   const logoStyle = useAnimatedStyle(() => ({
-    transform: [
-      { scale: logoScale.value },
-      { rotate: `${logoRotate.value}deg` },
-    ],
+    opacity: logoOpacity.value,
+  }));
+
+  const appIconStyle = useAnimatedStyle(() => ({
+    opacity: appIconOpacity.value,
+    transform: [{ scale: appIconScale.value }],
   }));
 
   const reelStyle = useAnimatedStyle(() => ({
+    opacity: reelOpacity.value,
     transform: [{ translateX: reelTranslateX.value }],
   }));
   const pinStyle = useAnimatedStyle(() => ({
@@ -199,44 +188,35 @@ export const AnimatedSplash: React.FC<AnimatedSplashProps> = ({
     opacity: dot3Opacity.value,
   }));
 
-  const circle1Style = useAnimatedStyle(() => ({
-    transform: [{ scale: circle1Scale.value }],
-  }));
-
-  const circle2Style = useAnimatedStyle(() => ({
-    transform: [{ scale: circle2Scale.value }],
-  }));
-
-  const circle3Style = useAnimatedStyle(() => ({
-    transform: [{ scale: circle3Scale.value }],
-  }));
-
   return (
     <Animated.View style={[styles.overlay, overlayStyle]}>
-      {/* Background gradient */}
-      <LinearGradient
-        colors={gradientSunset.colors as [string, string, string]}
-        start={gradientSunset.start}
-        end={gradientSunset.end}
-        locations={gradientSunset.locations as [number, number, number]}
+      {/* Background video */}
+      <VideoView
+        player={player}
         style={StyleSheet.absoluteFillObject}
+        nativeControls={false}
+        contentFit="cover"
       />
 
-      {/* Decorative pulsing circles */}
-      <Animated.View style={[styles.circle1, circle1Style]} />
-      <Animated.View style={[styles.circle2, circle2Style]} />
-      <Animated.View style={[styles.circle3, circle3Style]} />
+      {/* Dark overlay for text readability */}
+      <View style={styles.darkOverlay} />
 
       {/* Centered content */}
       <View style={styles.content}>
         {/* Logo */}
         <Animated.View style={[styles.logoContainer, logoStyle]}>
           <View style={[styles.logoBox, shadowFloat]}>
+            <Animated.View style={[styles.iconAbsolute, appIconStyle]}>
+              <Image
+                source={require('../../assets/icon.png')}
+                style={styles.appIcon}
+              />
+            </Animated.View>
             <Animated.View style={[styles.iconAbsolute, reelStyle]}>
-              <Clapperboard size={40} color={colors.light.primary} />
+              <Clapperboard size={48} color={colors.light.primary} />
             </Animated.View>
             <Animated.View style={[styles.iconAbsolute, pinStyle]}>
-              <MapPin size={40} color={colors.light.primary} />
+              <MapPin size={48} color={colors.light.primary} />
             </Animated.View>
           </View>
         </Animated.View>
@@ -271,6 +251,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  darkOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+  },
   content: {
     alignItems: 'center',
   },
@@ -278,9 +262,9 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   logoBox: {
-    width: 80,
-    height: 80,
-    borderRadius: 24,
+    width: 96,
+    height: 96,
+    borderRadius: 28,
     backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
@@ -289,16 +273,21 @@ const styles = StyleSheet.create({
   iconAbsolute: {
     position: 'absolute',
   },
+  appIcon: {
+    width: 96,
+    height: 96,
+    resizeMode: 'contain',
+  },
   title: {
     fontFamily: fontFamily.extraBold,
-    fontSize: fontSize['4xl'],
+    fontSize: 40,
     color: '#FFFFFF',
     marginBottom: 8,
     letterSpacing: -0.5,
   },
   tagline: {
     fontFamily: fontFamily.regular,
-    fontSize: fontSize.lg,
+    fontSize: 20,
     color: 'rgba(255, 255, 255, 0.8)',
   },
   taglineBold: {
@@ -315,34 +304,6 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 4,
     backgroundColor: '#FFFFFF',
-  },
-  // Decorative circles
-  circle1: {
-    position: 'absolute',
-    top: '15%',
-    right: -40,
-    width: 200,
-    height: 200,
-    borderRadius: 100,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  circle2: {
-    position: 'absolute',
-    bottom: '20%',
-    left: -60,
-    width: 260,
-    height: 260,
-    borderRadius: 130,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  circle3: {
-    position: 'absolute',
-    top: '45%',
-    left: '60%',
-    width: 160,
-    height: 160,
-    borderRadius: 80,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
 });
 

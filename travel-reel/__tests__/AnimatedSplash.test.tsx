@@ -48,16 +48,19 @@ describe('AnimatedSplash', () => {
     expect(dotMatches).toHaveLength(3);
   });
 
-  it('renders decorative circles', () => {
+  it('renders video background', () => {
+    const { getByTestId } = render(
+      <AnimatedSplash onAnimationComplete={mockOnAnimationComplete} />
+    );
+    expect(getByTestId('video-view')).toBeTruthy();
+  });
+
+  it('renders dark overlay for readability', () => {
     const { toJSON } = render(
       <AnimatedSplash onAnimationComplete={mockOnAnimationComplete} />
     );
-
     const tree = JSON.stringify(toJSON());
-    // Three decorative circles with different sizes
-    expect(tree).toContain('"width":200');
-    expect(tree).toContain('"width":260');
-    expect(tree).toContain('"width":160');
+    expect(tree).toContain('rgba(0, 0, 0, 0.4)');
   });
 
   it('calls onAnimationComplete after timeout', () => {
@@ -68,23 +71,12 @@ describe('AnimatedSplash', () => {
     // Before timeout, should not be called
     expect(mockOnAnimationComplete).not.toHaveBeenCalled();
 
-    // Advance past the 3800ms timeout + animation
+    // Advance past the 4800ms timeout + animation
     act(() => {
-      jest.advanceTimersByTime(4200);
+      jest.advanceTimersByTime(5100);
     });
 
     // The mocked withTiming calls the callback synchronously in tests
     expect(mockOnAnimationComplete).toHaveBeenCalled();
-  });
-
-  it('uses LinearGradient with sunset colors', () => {
-    const { toJSON } = render(
-      <AnimatedSplash onAnimationComplete={mockOnAnimationComplete} />
-    );
-
-    const tree = JSON.stringify(toJSON());
-    // LinearGradient is mocked as View, but it should receive sunset gradient colors as props
-    // We verify the component renders (gradient is mocked to View)
-    expect(tree).toBeTruthy();
   });
 });

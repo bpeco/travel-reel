@@ -21,17 +21,15 @@ import * as ImagePicker from 'expo-image-picker';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useAuth } from '../../hooks/useAuth';
 import { useTrips } from '../../hooks/useTrips';
-import { EmptyState } from '../../components/features';
-import { FloatingActionButton } from '../../components/features';
-import { BottomNav } from '../../components/navigation/BottomNav';
-import { Trip } from '../../types/database.types';
+import { EmptyState, FloatingActionButton, BoardingPassCard } from '../../components/features';
+import { TripWithCounts } from '../../types/database.types';
 import { colors, typography, spacing, shadows, borderRadius, gradients, addOpacity } from '@/constants';
 import { supabase } from '../../services/supabase';
 
 const AnimatedTouchableOpacity = Animated.createAnimatedComponent(TouchableOpacity);
 
 interface TripCardProps {
-  trip: Trip;
+  trip: TripWithCounts;
   onPress: () => void;
   onLongPress: () => void;
   onEditImage: () => void;
@@ -158,7 +156,9 @@ const TripCard: React.FC<TripCardProps> = ({ trip, onPress, onLongPress, onEditI
             </View>
             <View style={styles.footerRight}>
               <View style={[styles.itineraryBadge, { backgroundColor: badgeBg, borderColor: badgeBorder }]}>
-                <Text style={[styles.itineraryCount, { color: badgeText }]}>0 itineraries</Text>
+                <Text style={[styles.itineraryCount, { color: badgeText }]}>
+                  {trip.itineraries?.[0]?.count ?? 0} {(trip.itineraries?.[0]?.count ?? 0) === 1 ? 'itinerary' : 'itineraries'}
+                </Text>
               </View>
               <ChevronRight size={20} color={subtextColor} />
             </View>
@@ -174,7 +174,7 @@ export default function HomeScreen() {
   const systemColorScheme = useColorScheme() ?? 'light';
   const c = colors[systemColorScheme];
   const { user, profile } = useAuth();
-  const { trips, loading, error, fetchTrips, updateTrip, deleteTrip, uploadCoverImage } = useTrips();
+  const { trips, totalReels, loading, error, fetchTrips, updateTrip, deleteTrip, uploadCoverImage } = useTrips();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
@@ -203,11 +203,22 @@ export default function HomeScreen() {
     setRefreshing(false);
   }, [fetchTrips]);
 
-  const handleTripPress = (trip: Trip) => {
+  const totalItineraries = trips.reduce((sum, t) => sum + (t.itineraries?.[0]?.count ?? 0), 0);
+
+  const getNextTripName = (): string | null => {
+    if (trips.length === 0) return null;
+    const now = new Date();
+    const upcoming = trips
+      .filter((t) => t.start_date && new Date(t.start_date) >= now)
+      .sort((a, b) => new Date(a.start_date!).getTime() - new Date(b.start_date!).getTime());
+    return upcoming[0]?.name ?? trips[0]?.name ?? null;
+  };
+
+  const handleTripPress = (trip: TripWithCounts) => {
     router.push(`/trip/${trip.id}`);
   };
 
-  const handleTripLongPress = (trip: Trip) => {
+  const handleTripLongPress = (trip: TripWithCounts) => {
     Alert.alert(
       trip.name,
       'What would you like to do?',
@@ -225,7 +236,7 @@ export default function HomeScreen() {
     );
   };
 
-  const confirmDelete = (trip: Trip) => {
+  const confirmDelete = (trip: TripWithCounts) => {
     Alert.alert(
       'Delete Trip',
       `Are you sure you want to delete "${trip.name}"? This action cannot be undone.`,
@@ -248,7 +259,7 @@ export default function HomeScreen() {
     );
   };
 
-  const handleEditImage = async (trip: Trip) => {
+  const handleEditImage = async (trip: TripWithCounts) => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
       Alert.alert('Permission Required', 'Please grant camera roll permissions to select a cover photo.');
@@ -299,41 +310,32 @@ export default function HomeScreen() {
         <Text style={[styles.welcomeName, { color: c.foreground }]}>{getFirstName()} 👋</Text>
       </View>
 
-      {/* Search Bar */}
-      <View style={[styles.searchContainer, { backgroundColor: c.background, borderColor: c.input }]}>
-        <Search size={20} color={c.mutedForeground} />
-        <TextInput
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          placeholder="Search trips..."
-          placeholderTextColor={c.mutedForeground}
-          style={[styles.searchInput, { color: c.foreground }]}
-        />
-      </View>
-
-      {/* Quick Stats Card (only if trips exist) */}
-      {trips.length > 0 && (
-        <View style={[styles.statsCard, { backgroundColor: c.card, borderColor: c.border }]}>
-          <View style={styles.statColumn}>
-            <Text style={[styles.statValue, { color: c.foreground }]}>{trips.length}</Text>
-            <Text style={[styles.statLabel, { color: c.mutedForeground }]}>Trips</Text>
-          </View>
-          <View style={[styles.statDivider, { backgroundColor: c.border }]} />
-          <View style={styles.statColumn}>
-            <Text style={[styles.statValue, { color: c.foreground }]}>0</Text>
-            <Text style={[styles.statLabel, { color: c.mutedForeground }]}>Itineraries</Text>
-          </View>
-          <View style={[styles.statDivider, { backgroundColor: c.border }]} />
-          <View style={styles.statColumn}>
-            <Text style={[styles.statValue, { color: c.foreground }]}>0</Text>
-            <Text style={[styles.statLabel, { color: c.mutedForeground }]}>Places</Text>
-          </View>
-        </View>
-      )}
+      {/* Boarding Pass Stats Card */}
+      <BoardingPassCard
+        firstName={getFirstName()}
+        tripsCount={trips.length}
+        itinerariesCount={totalItineraries}
+        reelsCount={totalReels}
+        nextTripName={getNextTripName()}
+      />
 
       {/* Section Header */}
       {trips.length > 0 && (
         <Text style={[styles.sectionHeader, { color: c.foreground }]}>Your Trips</Text>
+      )}
+
+      {/* Search Bar */}
+      {trips.length > 0 && (
+        <View style={[styles.searchContainer, { backgroundColor: c.background, borderColor: c.input }]}>
+          <Search size={20} color={c.mutedForeground} />
+          <TextInput
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder="Search trips..."
+            placeholderTextColor={c.mutedForeground}
+            style={[styles.searchInput, { color: c.foreground }]}
+          />
+        </View>
       )}
     </>
   );
@@ -417,7 +419,6 @@ export default function HomeScreen() {
       />
 
       <FloatingActionButton onPress={handleCreatePress} testID="create-trip-fab" />
-      <BottomNav currentRoute="home" />
     </SafeAreaView>
   );
 }
@@ -458,31 +459,6 @@ const styles = StyleSheet.create({
     ...typography.textStyles.body,
     marginLeft: spacing[3],
     paddingVertical: 0,
-  },
-  statsCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    padding: spacing[4],
-    borderRadius: borderRadius['3xl'],
-    borderWidth: 1,
-    marginBottom: spacing[6],
-    ...shadows.card,
-  },
-  statColumn: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  statValue: {
-    ...typography.textStyles.h3,
-    marginBottom: spacing[1],
-  },
-  statLabel: {
-    ...typography.textStyles.caption,
-  },
-  statDivider: {
-    width: 1,
-    height: 32,
   },
   sectionHeader: {
     ...typography.textStyles.h4,

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   getReelWithTrip,
   validateTripOwnership,
+  getTripDestination,
   findCachedLocationByName,
   upsertLocation,
   saveLocationExtraction,
@@ -47,11 +48,21 @@ export async function locationsRoute(app: FastifyInstance): Promise<void> {
         return reply.status(403).send({ error: 'Access denied' });
       }
 
-      // Try cache first, then geocode
-      let resolvedLocation = await findCachedLocationByName(name);
+      // Get trip destination for geographic bias
+      const destination = await getTripDestination(reel.trip_id);
+
+      // Try cache first (with country bias), then geocode
+      let resolvedLocation = await findCachedLocationByName(
+        name,
+        destination ?? undefined
+      );
 
       if (!resolvedLocation) {
-        resolvedLocation = await geocodeLocation(name);
+        resolvedLocation = await geocodeLocation(
+          name,
+          undefined,
+          destination ?? undefined
+        );
       }
 
       if (!resolvedLocation) {

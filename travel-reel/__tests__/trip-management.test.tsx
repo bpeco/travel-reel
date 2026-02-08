@@ -60,10 +60,12 @@ const mockUseTrips = {
     start_date: string | null;
     end_date: string | null;
     cover_image: string | null;
+    itineraries: [{ count: number }];
     created_at: string;
     updated_at: string;
     deleted_at: string | null;
   }>,
+  totalPlaces: 0,
   loading: false,
   error: null as string | null,
   fetchTrips: jest.fn(),
@@ -97,6 +99,7 @@ describe('Trip Management', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockUseTrips.trips = [];
+    mockUseTrips.totalPlaces = 0;
     mockUseTrips.loading = false;
     mockUseTrips.error = null;
     mockUseTrips.createTrip.mockResolvedValue({ data: null, error: null });
@@ -125,6 +128,7 @@ describe('Trip Management', () => {
           start_date: null,
           end_date: null,
           cover_image: null,
+          itineraries: [{ count: 2 }],
           created_at: '2025-01-15T00:00:00Z',
           updated_at: '2025-01-15T00:00:00Z',
           deleted_at: null,
@@ -138,11 +142,13 @@ describe('Trip Management', () => {
           start_date: null,
           end_date: null,
           cover_image: null,
+          itineraries: [{ count: 1 }],
           created_at: '2025-01-10T00:00:00Z',
           updated_at: '2025-01-10T00:00:00Z',
           deleted_at: null,
         },
       ];
+      mockUseTrips.totalPlaces = 8;
 
       const { getByText, queryByText } = render(<HomeScreen />);
 
@@ -150,6 +156,12 @@ describe('Trip Management', () => {
       expect(getByText('Paris Weekend')).toBeTruthy();
       expect(getByText('Your Trips')).toBeTruthy();
       expect(queryByText('No trips yet')).toBeNull();
+      // Verify itinerary counts on trip cards
+      expect(getByText('2 itineraries')).toBeTruthy();
+      expect(getByText('1 itinerary')).toBeTruthy();
+      // Verify stats card totals
+      expect(getByText('3')).toBeTruthy(); // total itineraries (2 + 1)
+      expect(getByText('8')).toBeTruthy(); // total places
     });
 
     it('should render loading state', () => {
@@ -187,6 +199,7 @@ describe('Trip Management', () => {
           start_date: null,
           end_date: null,
           cover_image: null,
+          itineraries: [{ count: 0 }],
           created_at: '2025-01-15T00:00:00Z',
           updated_at: '2025-01-15T00:00:00Z',
           deleted_at: null,

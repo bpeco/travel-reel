@@ -2,6 +2,7 @@ import { getEnv } from '../config/env';
 import { withRetry } from '../utils/retry';
 import { ResolvedLocation } from '../types/job.types';
 import { mapGoogleTypeToCategory } from '../utils/categories';
+import { getCountryBounds } from '../utils/country-coordinates';
 
 interface PlacesApiResponse {
   places?: Array<{
@@ -23,13 +24,26 @@ interface PlacesApiResponse {
 
 export async function geocodeLocation(
   name: string,
-  category?: string
+  category?: string,
+  countryBias?: string
 ): Promise<ResolvedLocation | null> {
   return withRetry(
     async () => {
       try {
         const apiKey = getEnv().GOOGLE_PLACES_API_KEY;
         const query = category ? `${name} ${category}` : name;
+
+        const requestBody: Record<string, unknown> = {
+          textQuery: query,
+          maxResultCount: 1,
+        };
+
+        if (countryBias) {
+          const bounds = getCountryBounds(countryBias);
+          if (bounds) {
+            requestBody.locationBias = { rectangle: bounds };
+          }
+        }
 
         const response = await fetch(
           'https://places.googleapis.com/v1/places:searchText',
@@ -41,10 +55,7 @@ export async function geocodeLocation(
               'X-Goog-FieldMask':
                 'places.id,places.displayName,places.location,places.primaryType,places.addressComponents',
             },
-            body: JSON.stringify({
-              textQuery: query,
-              maxResultCount: 1,
-            }),
+            body: JSON.stringify(requestBody),
           }
         );
 

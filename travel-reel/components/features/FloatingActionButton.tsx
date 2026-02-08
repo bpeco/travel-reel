@@ -70,7 +70,7 @@ const BUTTON_SIZE = 56;
 const styles = StyleSheet.create({
   button: {
     position: 'absolute',
-    bottom: 100,
+    bottom: 116,
     right: spacing[6],
     width: BUTTON_SIZE,
     height: BUTTON_SIZE,
