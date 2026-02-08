@@ -11,6 +11,10 @@ export const getItineraryDetailsTool = (tool as any)(
     const userId = config?.configurable?.userId;
     if (!userId) return JSON.stringify({ error: "User not authenticated" });
 
+    if (config?.configurable?.isDraftMode) {
+      return JSON.stringify({ error: "Draft mode is active. The current itinerary data is already in the conversation context. Do not call database lookup tools." });
+    }
+
     try {
       const itinerary = await getItinerary(itineraryId, userId);
       return JSON.stringify({ itinerary });

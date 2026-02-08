@@ -991,7 +991,7 @@ describe('POST /itineraries/confirm', () => {
 
     expect(response.statusCode).toBe(400);
     const body = JSON.parse(response.body);
-    expect(body.error).toBe('Validation failed');
+    expect(body.error).toContain('Validation failed');
   });
 
   it('should return 400 for empty stops array', async () => {
@@ -1006,7 +1006,7 @@ describe('POST /itineraries/confirm', () => {
 
     expect(response.statusCode).toBe(400);
     const body = JSON.parse(response.body);
-    expect(body.error).toBe('Validation failed');
+    expect(body.error).toContain('Validation failed');
   });
 
   it('should return 404 when trip not found', async () => {

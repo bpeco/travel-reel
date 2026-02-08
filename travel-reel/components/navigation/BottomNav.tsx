@@ -19,7 +19,7 @@
  * Note: FAB is now a separate FloatingActionButton component
  */
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -29,6 +29,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
+  SharedValue,
 } from 'react-native-reanimated';
 
 // Design tokens
@@ -40,7 +41,14 @@ import {
   borderRadius,
   fontSize,
   fontFamily,
+  springs,
 } from '@/constants';
+
+const AnimatedView = Animated.createAnimatedComponent(View);
+const AnimatedText = Animated.createAnimatedComponent(Text);
+
+// Persists across remounts so the animation always starts from the previous state
+let _lastChatActiveTarget = 0;
 
 // ===== TYPES =====
 
@@ -90,13 +98,27 @@ interface NavButtonProps {
   item: NavItem;
   isActive: boolean;
   onPress: () => void;
+  chatActive: SharedValue<number>;
 }
 
-const NavButton: React.FC<NavButtonProps> = ({ item, isActive, onPress }) => {
+const NavButton: React.FC<NavButtonProps> = ({ item, isActive, onPress, chatActive }) => {
   const scale = useSharedValue(1);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
+  }));
+
+  const innerAnimatedStyle = useAnimatedStyle(() => ({
+    paddingVertical: 12 - chatActive.value * 4,
+    gap: 2 - chatActive.value * 2,
+  }));
+
+  const labelContainerStyle = useAnimatedStyle(() => ({
+    height: (1 - chatActive.value) * 16,
+  }));
+
+  const labelOpacityStyle = useAnimatedStyle(() => ({
+    opacity: 1 - chatActive.value,
   }));
 
   const handlePressIn = () => {
@@ -125,11 +147,12 @@ const NavButton: React.FC<NavButtonProps> = ({ item, isActive, onPress }) => {
       disabled={item.disabled}
       style={[animatedStyle, styles.navButton]}
     >
-      <View
+      <AnimatedView
         style={[
           styles.navButtonInner,
           isActive && styles.navButtonActive,
           item.disabled && styles.navButtonDisabled,
+          innerAnimatedStyle,
         ]}
       >
         <Icon
@@ -143,16 +166,19 @@ const NavButton: React.FC<NavButtonProps> = ({ item, isActive, onPress }) => {
           }
           strokeWidth={2}
         />
-        <Text
-          style={[
-            styles.navLabel,
-            isActive && styles.navLabelActive,
-            item.disabled && styles.navLabelDisabled,
-          ]}
-        >
-          {item.label}
-        </Text>
-      </View>
+        <AnimatedView style={[{ overflow: 'hidden' as const }, labelContainerStyle]}>
+          <AnimatedText
+            style={[
+              styles.navLabel,
+              isActive && styles.navLabelActive,
+              item.disabled && styles.navLabelDisabled,
+              labelOpacityStyle,
+            ]}
+          >
+            {item.label}
+          </AnimatedText>
+        </AnimatedView>
+      </AnimatedView>
     </AnimatedPressable>
   );
 };
@@ -165,6 +191,17 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 }) => {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const chatActive = useSharedValue(_lastChatActiveTarget);
+
+  useEffect(() => {
+    const target = currentRoute === 'chat' ? 1 : 0;
+    chatActive.value = withSpring(target, springs.snappy);
+    _lastChatActiveTarget = target;
+  }, [currentRoute]);
+
+  const navItemsAnimatedStyle = useAnimatedStyle(() => ({
+    paddingVertical: 4 - chatActive.value * 2,
+  }));
 
   const handleNavPress = (item: NavItem) => {
     if (item.disabled || !item.route) return;
@@ -182,16 +219,17 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     >
       <View style={styles.glassContainer}>
         {/* Navigation Items */}
-        <View style={styles.navItemsContainer}>
+        <AnimatedView style={[styles.navItemsContainer, navItemsAnimatedStyle]}>
           {navItems.map((item) => (
             <NavButton
               key={item.id}
               item={item}
               isActive={currentRoute === item.id}
               onPress={() => handleNavPress(item)}
+              chatActive={chatActive}
             />
           ))}
-        </View>
+        </AnimatedView>
       </View>
     </View>
   );
@@ -220,7 +258,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    paddingVertical: spacing[1],
     paddingHorizontal: spacing[1],
   },
   navButton: {
@@ -230,8 +267,6 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
-    paddingVertical: spacing[3],
     paddingHorizontal: spacing[3],
     borderRadius: borderRadius['2xl'],
     backgroundColor: 'transparent',

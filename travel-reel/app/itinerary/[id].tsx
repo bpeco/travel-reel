@@ -259,30 +259,10 @@ export default function ItineraryScreen() {
 
     if (action.type === 'add_stop' && action.params.placeName) {
       try {
-        const apiKey = process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY;
-        if (!apiKey) return;
+        const { locationId, lat, lng, category, city, country, placeId, placeName } = action.params;
 
-        // Search for the place by name
-        const searchResponse = await fetch(
-          `https://places.googleapis.com/v1/places:searchText`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Goog-Api-Key': apiKey,
-              'X-Goog-FieldMask': 'places.id,places.displayName,places.location,places.types,places.addressComponents',
-            },
-            body: JSON.stringify({ textQuery: action.params.placeName }),
-          }
-        );
-
-        if (!searchResponse.ok) return;
-        const searchData = await searchResponse.json();
-        const place = searchData.places?.[0];
-        if (!place) return;
-
-        const lat = place.location?.latitude ?? 0;
-        const lng = place.location?.longitude ?? 0;
+        // Backend now provides full location data — no need to re-search Google
+        if (!locationId || lat == null || lng == null) return;
 
         // Find optimal insertion position
         const currentStops = pending.stops.filter((s) =>
@@ -303,16 +283,16 @@ export default function ItineraryScreen() {
           orderIndex: pending.stops.length,
           distanceToNextKm: null,
           userNotes: null,
-          locationId: place.id,
+          locationId,
           location: {
-            id: place.id,
-            name: place.displayName?.text || action.params.placeName!,
+            id: locationId,
+            name: placeName!,
             lat,
             lng,
-            placeId: place.id,
-            category: inferCategory(place.types),
-            city: extractCity(place.addressComponents) ?? null,
-            country: extractCountry(place.addressComponents) ?? null,
+            placeId: placeId || '',
+            category: category || 'attraction',
+            city: city ?? null,
+            country: country ?? null,
           },
         };
 
@@ -679,10 +659,17 @@ export default function ItineraryScreen() {
           <View style={styles.headerActions}>
             {!isCreationMode && !editMode && (
               <TouchableOpacity
-                style={[styles.circleButton, { backgroundColor: c.card }]}
                 onPress={enterEditMode}
+                activeOpacity={0.8}
               >
-                <Edit2 size={18} color={c.foreground} />
+                <LinearGradient
+                  colors={gradientSunset.colors as [string, string, ...string[]]}
+                  start={gradientSunset.start}
+                  end={gradientSunset.end}
+                  style={styles.circleButton}
+                >
+                  <Edit2 size={18} color="#FFFFFF" />
+                </LinearGradient>
               </TouchableOpacity>
             )}
           </View>
@@ -694,7 +681,7 @@ export default function ItineraryScreen() {
           showsVerticalScrollIndicator={false}
         >
           {/* Hero Section */}
-          <View style={styles.heroSection}>
+          <View style={[styles.heroSection, { paddingTop: insets.top + 56 }]}>
             <Text style={[styles.titleText, { color: c.foreground }]}>
               {displayName}
             </Text>
@@ -1033,7 +1020,6 @@ const styles = StyleSheet.create({
   // Hero
   heroSection: {
     paddingHorizontal: spacing[4],
-    paddingTop: spacing[24],
     paddingBottom: spacing[4],
   },
   titleText: {

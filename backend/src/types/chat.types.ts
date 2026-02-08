@@ -12,6 +12,12 @@ export interface PendingAction {
     placeName?: string;
     placeId?: string;
     position?: number;  // 0-based insertion index for add_stop
+    locationId?: string; // Supabase UUID from locations table
+    lat?: number;
+    lng?: number;
+    category?: string;
+    city?: string;
+    country?: string;
     // For remove_stop
     stopId?: string;
     stopName?: string;
@@ -43,6 +49,12 @@ export const ChatRequestSchema = z.object({
           placeName: z.string().optional(),
           placeId: z.string().optional(),
           position: z.number().int().min(0).optional(),
+          locationId: z.string().uuid().optional(),
+          lat: z.number().optional(),
+          lng: z.number().optional(),
+          category: z.string().optional(),
+          city: z.string().optional(),
+          country: z.string().optional(),
           stopId: z.string().uuid().optional(),
           stopName: z.string().optional(),
         }),

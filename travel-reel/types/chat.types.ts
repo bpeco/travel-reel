@@ -8,6 +8,12 @@ export interface PendingAction {
     placeName?: string;
     placeId?: string;
     position?: number;  // 0-based insertion index for add_stop
+    locationId?: string; // Supabase UUID from locations table
+    lat?: number;
+    lng?: number;
+    category?: string;
+    city?: string;
+    country?: string;
     stopId?: string;
     stopName?: string;
   };

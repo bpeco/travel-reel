@@ -4,7 +4,7 @@ process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY = 'test-anon-key';
 
 // Mock react-native-reanimated
 jest.mock('react-native-reanimated', () => {
-  const { View } = require('react-native');
+  const { View, Text } = require('react-native');
   return {
     __esModule: true,
     default: {
@@ -18,6 +18,7 @@ jest.mock('react-native-reanimated', () => {
       cond: jest.fn(),
       interpolate: jest.fn(),
       View: View,
+      Text: Text,
       ScrollView: View,
       FlatList: View,
       Extrapolate: { CLAMP: 'clamp' },
@@ -25,11 +26,15 @@ jest.mock('react-native-reanimated', () => {
     },
     useSharedValue: jest.fn((init) => ({ value: init })),
     useAnimatedStyle: jest.fn((fn) => fn()),
-    withTiming: jest.fn((val) => val),
+    withTiming: jest.fn((val, _config, callback) => {
+      if (callback) callback(true);
+      return val;
+    }),
     withSpring: jest.fn((val) => val),
     withRepeat: jest.fn((val) => val),
     withSequence: jest.fn((...vals) => vals[0]),
     withDelay: jest.fn((delay, val) => val),
+    runOnJS: jest.fn((fn) => fn),
     Easing: {
       linear: jest.fn(),
       ease: jest.fn(),

@@ -1,9 +1,13 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { Session, User, AuthError } from '@supabase/supabase-js';
 import * as WebBrowser from 'expo-web-browser';
+import * as Linking from 'expo-linking';
 import { makeRedirectUri } from 'expo-auth-session';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../services/supabase';
 import { Profile } from '../types/database.types';
+
+const PASSWORD_RECOVERY_KEY = 'isPasswordRecovery';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -66,6 +70,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [state.user, fetchProfile]);
 
   useEffect(() => {
+    // Restore password recovery flag before session so AuthGuard sees it
+    AsyncStorage.getItem(PASSWORD_RECOVERY_KEY).then((value) => {
+      if (value === 'true') {
+        setIsPasswordRecovery(true);
+      }
+    });
+
     // Get initial session
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       let profile: Profile | null = null;
@@ -88,6 +99,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === 'PASSWORD_RECOVERY') {
         setIsPasswordRecovery(true);
+        AsyncStorage.setItem(PASSWORD_RECOVERY_KEY, 'true');
       }
 
       // Increment counter to invalidate any in-flight profile fetches
@@ -118,13 +130,60 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [fetchProfile]);
 
+  // Handle incoming deep links with auth tokens (email confirmation, password recovery)
+  useEffect(() => {
+    const handleAuthUrl = async (url: string) => {
+      const hashIndex = url.indexOf('#');
+      if (hashIndex === -1) return;
+
+      const hashParams = new URLSearchParams(url.substring(hashIndex + 1));
+      const accessToken = hashParams.get('access_token');
+      const refreshToken = hashParams.get('refresh_token');
+      const type = hashParams.get('type');
+
+      if (accessToken && refreshToken) {
+        if (type === 'recovery') {
+          setIsPasswordRecovery(true);
+          AsyncStorage.setItem(PASSWORD_RECOVERY_KEY, 'true');
+        }
+
+        const { error } = await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+        });
+
+        if (error) {
+          console.error('Error setting session from deep link:', error);
+          return;
+        }
+      }
+    };
+
+    // Cold start: app was opened via the URL
+    Linking.getInitialURL().then((url) => {
+      if (url) handleAuthUrl(url);
+    });
+
+    // Warm start: app was already open
+    const subscription = Linking.addEventListener('url', (event) => {
+      handleAuthUrl(event.url);
+    });
+
+    return () => subscription.remove();
+  }, []);
+
   const signUp = useCallback(
     async (email: string, password: string): Promise<{ error: AuthError | null }> => {
       setState((prev) => ({ ...prev, actionLoading: true }));
 
+      const redirectUrl = makeRedirectUri();
+
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
+        options: {
+          emailRedirectTo: redirectUrl,
+        },
       });
 
       // Always clear actionLoading. Auth state updates come from onAuthStateChange.
@@ -164,7 +223,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (email: string): Promise<{ error: AuthError | null }> => {
       setState((prev) => ({ ...prev, actionLoading: true }));
 
-      const { error } = await supabase.auth.resetPasswordForEmail(email);
+      const redirectUrl = makeRedirectUri();
+
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: redirectUrl,
+      });
 
       setState((prev) => ({ ...prev, actionLoading: false }));
       return { error };
@@ -184,6 +247,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (!error) {
         setIsPasswordRecovery(false);
+        AsyncStorage.removeItem(PASSWORD_RECOVERY_KEY);
       }
 
       return { error };

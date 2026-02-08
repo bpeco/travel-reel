@@ -1,6 +1,7 @@
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
 import { searchPlaces } from "../../services/places.service";
+import { searchPlacesRateLimiter } from "../rate-limiter";
 
 const schema = z.object({
   query: z.string().describe("Search query, e.g. 'restaurants near the Duomo Florence' or 'best coffee shops in Tokyo'"),
@@ -8,7 +9,15 @@ const schema = z.object({
 });
 
 export const searchNearbyPlacesTool = (tool as any)(
-  async ({ query, maxResults }: z.infer<typeof schema>) => {
+  async ({ query, maxResults }: z.infer<typeof schema>, config: any) => {
+    const userId = config?.configurable?.userId;
+    if (userId) {
+      const rateResult = searchPlacesRateLimiter.check(userId);
+      if (!rateResult.allowed) {
+        return JSON.stringify({ error: "Too many place searches. Please wait a moment before searching again." });
+      }
+    }
+
     try {
       const results = await searchPlaces(query, maxResults);
       if (results.length === 0) {

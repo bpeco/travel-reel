@@ -10,34 +10,59 @@ import { useProcessReel } from '../hooks/useProcessReel';
 import { useLocations, LocationExtractionWithLocation } from '../hooks/useLocations';
 import { usePendingItinerary, PendingStop } from '../contexts/PendingItineraryContext';
 import { optimizeRoute, haversineDistance, RoutableLocation } from '../utils/routing';
+import { useAuth } from '../hooks/useAuth';
+
+type SubmitPhase = 'idle' | 'submitting' | 'submitted' | 'failed';
 
 export default function ProcessingScreen() {
-  const { jobId, tripId, tripName } = useLocalSearchParams<{
+  const { jobId, tripId, tripName, url } = useLocalSearchParams<{
     jobId: string;
     tripId: string;
     tripName?: string;
+    url?: string;
   }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { jobStatus, startPolling, stopPolling } = useProcessReel();
+  const { user } = useAuth();
+  const { jobStatus, submitReel, submitError, startPolling, stopPolling } = useProcessReel();
   const { fetchLocations, confirmAll } = useLocations();
   const { setPending } = usePendingItinerary();
   const [isCreatingItinerary, setIsCreatingItinerary] = useState(false);
+  const [submitPhase, setSubmitPhase] = useState<SubmitPhase>('idle');
+  const [activeJobId, setActiveJobId] = useState<string | null>(jobId ?? null);
   const autoNavigateRef = useRef(false);
   const systemColorScheme = useColorScheme() ?? 'light';
   const c = colors[systemColorScheme];
 
+  // When url is provided (share flow), submit the reel to get a jobId
   useEffect(() => {
-    if (jobId) {
-      startPolling(jobId);
+    if (!url || jobId || submitPhase !== 'idle' || !user) return;
+    setSubmitPhase('submitting');
+
+    (async () => {
+      const newJobId = await submitReel(url, tripId, user.id);
+      if (newJobId) {
+        setActiveJobId(newJobId);
+        setSubmitPhase('submitted');
+      } else {
+        setSubmitPhase('failed');
+      }
+    })();
+  }, [url, jobId, submitPhase, user, tripId, submitReel]);
+
+  // Start polling once we have an activeJobId
+  useEffect(() => {
+    if (activeJobId && submitPhase !== 'submitting') {
+      startPolling(activeJobId);
     }
     return () => stopPolling();
-  }, [jobId, startPolling, stopPolling]);
+  }, [activeJobId, submitPhase, startPolling, stopPolling]);
 
   const percent = jobStatus?.progress?.percent ?? 0;
   const status = jobStatus?.status ?? 'processing';
 
   const getProcessingStage = (percent: number): ProcessingStage => {
+    if (submitPhase === 'submitting') return 'submitting';
     if (jobStatus?.progress?.isReusing) return 'reusing';
     if (percent < 25) return 'downloading';
     if (percent < 50) return 'transcribing';
@@ -123,7 +148,14 @@ export default function ProcessingScreen() {
   }, [status, jobStatus?.result, tripId, tripName, fetchLocations, confirmAll, setPending, router]);
 
   const handleTryAgain = () => {
-    router.back();
+    if (url) {
+      // Retry submission from scratch
+      autoNavigateRef.current = false;
+      setActiveJobId(null);
+      setSubmitPhase('idle');
+    } else {
+      router.back();
+    }
   };
 
   const handleBackToTrip = () => {
@@ -139,7 +171,7 @@ export default function ProcessingScreen() {
       <View style={[styles.container, { backgroundColor: c.background }]}>
         {/* Custom Header */}
         <View style={[styles.header, { paddingTop: insets.top + spacing[2] }]}>
-          {status === 'failed' ? (
+          {(status === 'failed' || submitPhase === 'failed') ? (
             <TouchableOpacity
               onPress={handleBackToTrip}
               style={[styles.backCircle, { backgroundColor: c.muted }]}
@@ -154,7 +186,7 @@ export default function ProcessingScreen() {
           <View style={styles.headerSpacer} />
         </View>
 
-        {(status === 'processing' || status === 'completed') && (
+        {submitPhase !== 'failed' && (status === 'processing' || status === 'completed' || submitPhase === 'submitting') && (
           <View style={styles.processingContent}>
             <ProcessingAnimation
               stage={isCreatingItinerary ? 'geocoding' : getProcessingStage(percent)}
@@ -164,13 +196,13 @@ export default function ProcessingScreen() {
           </View>
         )}
 
-        {status === 'failed' && (
+        {(status === 'failed' || submitPhase === 'failed') && (
           <View style={styles.resultContent}>
             <XCircle size={48} color={c.destructive} style={styles.errorIcon} />
             <Text style={[styles.title, { color: c.foreground }]}>Processing failed</Text>
             <View style={[styles.errorContainer, { backgroundColor: c.destructive + '15' }]}>
               <Text style={[styles.errorText, { color: c.destructive }]}>
-                {jobStatus?.error || 'An unknown error occurred'}
+                {submitError || jobStatus?.error || 'An unknown error occurred'}
               </Text>
             </View>
             <View style={styles.buttonGroup}>

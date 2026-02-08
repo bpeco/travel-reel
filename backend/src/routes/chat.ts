@@ -9,6 +9,8 @@ import {
 } from '../agent/session';
 import { graph } from '../agent/graph';
 import { executeConfirmedAction } from '../agent/actions';
+import { chatRateLimiter } from '../agent/rate-limiter';
+import { runInputGuardrails, logAudit } from '../agent/guardrails';
 
 export async function chatRoute(app: FastifyInstance): Promise<void> {
   app.post('/chat', { preHandler: authMiddleware }, async (request, reply) => {
@@ -24,6 +26,22 @@ export async function chatRoute(app: FastifyInstance): Promise<void> {
     }
 
     const { message, sessionId, tripContext, confirmAction } = parseResult.data;
+
+    // --- Rate limit check ---
+    const rateResult = chatRateLimiter.check(userId);
+    if (!rateResult.allowed) {
+      logAudit({
+        event: 'rate_limited',
+        userId,
+        sessionId: sessionId || undefined,
+        detail: { retryAfterMs: rateResult.retryAfterMs },
+        timestamp: new Date().toISOString(),
+      });
+      return reply.status(429).send({
+        error: "You're sending messages too quickly. Please wait a moment.",
+        retryAfterMs: rateResult.retryAfterMs,
+      });
+    }
 
     try {
       // Get or create session
@@ -42,6 +60,14 @@ export async function chatRoute(app: FastifyInstance): Promise<void> {
             userId
           );
 
+          logAudit({
+            event: 'action_confirmed',
+            userId,
+            sessionId: session.id,
+            detail: { actionType: (action as PendingAction).type },
+            timestamp: new Date().toISOString(),
+          });
+
           // Add confirmation exchange to session
           await addMessages(session.id, [
             new HumanMessage('Yes, confirmed.'),
@@ -53,6 +79,14 @@ export async function chatRoute(app: FastifyInstance): Promise<void> {
             sessionId: session.id,
           });
         } else {
+          logAudit({
+            event: 'action_cancelled',
+            userId,
+            sessionId: session.id,
+            detail: { actionType: (action as PendingAction).type },
+            timestamp: new Date().toISOString(),
+          });
+
           const cancelMsg = "No problem! I've cancelled that action. What else can I help you with?";
           await addMessages(session.id, [
             new HumanMessage('No, cancel.'),
@@ -66,8 +100,41 @@ export async function chatRoute(app: FastifyInstance): Promise<void> {
         }
       }
 
+      // --- Input guardrails ---
+      const guardrailResult = runInputGuardrails(message);
+      if (!guardrailResult.passed) {
+        logAudit({
+          event: 'guardrail_blocked',
+          userId,
+          sessionId: session.id,
+          detail: { failedCheck: guardrailResult.failedCheck },
+          timestamp: new Date().toISOString(),
+        });
+
+        const deflection =
+          guardrailResult.failedCheck === 'topic_boundary'
+            ? "I'm your travel assistant! I can help with trip planning, finding places, and managing your itineraries. What travel plans can I help with?"
+            : "I'm here to help with your travel plans! What destinations or trips would you like to explore?";
+
+        await addMessages(session.id, [
+          new HumanMessage(message),
+          new AIMessage(deflection),
+        ]);
+
+        return reply.send({
+          response: deflection,
+          sessionId: session.id,
+        });
+      }
+
+      // Use sanitized message from here on
+      const sanitizedMessage = guardrailResult.sanitizedMessage;
+
       // Normal message flow
-      const userMessage = new HumanMessage(message);
+      const userMessage = new HumanMessage(sanitizedMessage);
+
+      // Determine draft mode
+      const isDraftMode = !!(tripContext?.isCreationMode);
 
       // Build context hint if trip context provided
       let contextHint = '';
@@ -96,7 +163,7 @@ export async function chatRoute(app: FastifyInstance): Promise<void> {
       }
 
       const messageWithContext = contextHint
-        ? new HumanMessage(message + contextHint)
+        ? new HumanMessage(sanitizedMessage + contextHint)
         : userMessage;
 
       // Invoke the LangGraph agent
@@ -106,7 +173,7 @@ export async function chatRoute(app: FastifyInstance): Promise<void> {
           userId,
         },
         {
-          configurable: { userId },
+          configurable: { userId, isDraftMode },
         }
       );
 
@@ -141,6 +208,19 @@ export async function chatRoute(app: FastifyInstance): Promise<void> {
               // Not valid JSON, skip
             }
           }
+        }
+      }
+
+      // Log tool calls for audit
+      for (const msg of allMessages) {
+        if (msg instanceof ToolMessage) {
+          logAudit({
+            event: 'tool_call',
+            userId,
+            sessionId: session.id,
+            detail: { toolName: msg.name },
+            timestamp: new Date().toISOString(),
+          });
         }
       }
 

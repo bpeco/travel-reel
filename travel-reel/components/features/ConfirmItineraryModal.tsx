@@ -8,6 +8,7 @@ import {
   Pressable,
   StyleSheet,
   useColorScheme,
+  Keyboard,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -71,7 +72,7 @@ export function ConfirmItineraryModal({
               ...shadows.lg,
             },
           ]}
-          onPress={(e) => e.stopPropagation()}
+          onPress={() => Keyboard.dismiss()}
         >
           {/* Gradient Header */}
           <LinearGradient

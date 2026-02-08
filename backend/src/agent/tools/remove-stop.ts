@@ -1,6 +1,7 @@
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
 import { validateItineraryOwnership, validateStopInItinerary } from "../../services/itinerary.service";
+import { mutationRateLimiter } from "../rate-limiter";
 
 const DRAFT_ITINERARY_ID = "00000000-0000-0000-0000-000000000000";
 
@@ -14,6 +15,11 @@ export const removeStopTool = (tool as any)(
   async ({ itineraryId, stopId, stopName }: z.infer<typeof schema>, config: any) => {
     const userId = config?.configurable?.userId;
     if (!userId) return JSON.stringify({ error: "User not authenticated" });
+
+    const rateResult = mutationRateLimiter.check(userId);
+    if (!rateResult.allowed) {
+      return JSON.stringify({ error: "Too many actions. Please wait a moment before making more changes." });
+    }
 
     // Skip DB validation for draft itineraries (creation mode)
     if (itineraryId !== DRAFT_ITINERARY_ID) {

@@ -1,6 +1,9 @@
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
 import { validateItineraryOwnership } from "../../services/itinerary.service";
+import { upsertLocation } from "../../services/supabase.service";
+import { geocodeLocation } from "../../services/places.service";
+import { mutationRateLimiter } from "../rate-limiter";
 
 const DRAFT_ITINERARY_ID = "00000000-0000-0000-0000-000000000000";
 
@@ -10,12 +13,22 @@ const schema = z.object({
   placeId: z.string().describe("The Google Place ID from search results"),
   position: z.number().int().min(0).optional()
     .describe("0-based index where to insert the stop. If omitted, appends to end. Use get_itinerary_details to see current stop order_index values."),
+  lat: z.number().optional().describe("Latitude from search_nearby_places results"),
+  lng: z.number().optional().describe("Longitude from search_nearby_places results"),
+  category: z.string().optional().describe("Category from search_nearby_places results"),
+  city: z.string().optional().describe("City from search_nearby_places results"),
+  country: z.string().optional().describe("Country from search_nearby_places results"),
 });
 
 export const addStopTool = (tool as any)(
-  async ({ itineraryId, placeName, placeId, position }: z.infer<typeof schema>, config: any) => {
+  async ({ itineraryId, placeName, placeId, position, lat, lng, category, city, country }: z.infer<typeof schema>, config: any) => {
     const userId = config?.configurable?.userId;
     if (!userId) return JSON.stringify({ error: "User not authenticated" });
+
+    const rateResult = mutationRateLimiter.check(userId);
+    if (!rateResult.allowed) {
+      return JSON.stringify({ error: "Too many actions. Please wait a moment before making more changes." });
+    }
 
     // Skip DB validation for draft itineraries (creation mode)
     if (itineraryId !== DRAFT_ITINERARY_ID) {
@@ -23,6 +36,41 @@ export const addStopTool = (tool as any)(
       if (!validation.valid) {
         return JSON.stringify({ error: validation.error });
       }
+    }
+
+    // Resolve full location data: use provided coords or fallback to geocoding
+    let resolvedLat = lat;
+    let resolvedLng = lng;
+    let resolvedCategory = category || 'attraction';
+    let resolvedCity = city;
+    let resolvedCountry = country;
+
+    if (resolvedLat == null || resolvedLng == null) {
+      const geocoded = await geocodeLocation(placeName, category);
+      if (!geocoded) {
+        return JSON.stringify({ error: `Could not resolve location for "${placeName}"` });
+      }
+      resolvedLat = geocoded.lat;
+      resolvedLng = geocoded.lng;
+      resolvedCategory = geocoded.category || resolvedCategory;
+      resolvedCity = geocoded.city || resolvedCity;
+      resolvedCountry = geocoded.country || resolvedCountry;
+    }
+
+    // Upsert into locations cache to get a Supabase UUID
+    let locationId: string;
+    try {
+      locationId = await upsertLocation({
+        name: placeName,
+        category: resolvedCategory,
+        lat: resolvedLat,
+        lng: resolvedLng,
+        city: resolvedCity,
+        country: resolvedCountry,
+        google_place_id: placeId,
+      });
+    } catch (err) {
+      return JSON.stringify({ error: `Failed to cache location: ${err instanceof Error ? err.message : 'unknown error'}` });
     }
 
     const description = position !== undefined
@@ -38,13 +86,19 @@ export const addStopTool = (tool as any)(
         itineraryId,
         placeName,
         placeId,
+        locationId,
+        lat: resolvedLat,
+        lng: resolvedLng,
+        category: resolvedCategory,
+        city: resolvedCity,
+        country: resolvedCountry,
         ...(position !== undefined && { position }),
       },
     });
   },
   {
     name: "add_stop_to_itinerary",
-    description: "Propose adding a new stop to an itinerary. This will require user confirmation before executing. You must have the place name and Google Place ID from a previous search_nearby_places call.",
+    description: "Propose adding a new stop to an itinerary. This will require user confirmation before executing. You must have the place name and Google Place ID from a previous search_nearby_places call. Include lat, lng, category, city, and country from the search results.",
     schema,
   }
 );

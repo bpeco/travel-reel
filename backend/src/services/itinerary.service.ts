@@ -732,7 +732,7 @@ export async function createConfirmedItinerary(params: {
       reel_id: params.reelId,
       name: params.itineraryName,
       status: 'confirmed',
-      planned_date: params.plannedDate,
+      planned_date: params.plannedDate ?? null,
     })
     .select('id, name, status, reel_id, trip_id, created_at, planned_date')
     .single();
@@ -746,7 +746,7 @@ export async function createConfirmedItinerary(params: {
     itinerary_id: itinerary.id,
     location_id: s.locationId,
     order_index: s.orderIndex,
-    user_notes: s.userNotes,
+    user_notes: s.userNotes ?? null,
   }));
 
   const { data: insertedStops, error: stopsError } = await supabase

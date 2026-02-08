@@ -10,7 +10,7 @@ import {
   useColorScheme,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, MoreHorizontal, MapPin, Calendar, Plus } from 'lucide-react-native';
+import { ArrowLeft, MoreHorizontal, MapPin, Calendar } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,7 +23,6 @@ import { ItineraryCard } from '../../components/features/ItineraryCard';
 import { DatePickerModal } from '../../components/features/DatePickerModal';
 import { EditTripModal } from '../../components/features/EditTripModal';
 import { TripUpdate } from '../../types/database.types';
-import { Button } from '../../components/common/Button';
 import { useAuth } from '../../hooks/useAuth';
 import { colors, gradients, shadows, spacing, borderRadius, typography } from '@/constants';
 
@@ -90,15 +89,6 @@ export default function TripDetailScreen() {
   const handleBack = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.back();
-  };
-
-  const handleAddReel = () => {
-    if (!trip) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push({
-      pathname: '/add-reel',
-      params: { tripId: id, tripName: trip.name },
-    });
   };
 
   const handleOpenEditTripModal = () => {
@@ -321,11 +311,8 @@ export default function TripDetailScreen() {
           itineraryCount === 0 ? (
             <EmptyState
               title="No itineraries yet"
-              description="Add a travel reel to this trip to generate your first itinerary."
-              actionLabel="Add from Reel"
-              onAction={handleAddReel}
+              description="Share a travel reel from TikTok or Instagram to generate your first itinerary."
               icon={MapPin}
-              buttonIcon={<Plus size={20} color={c.primary} strokeWidth={2.5} />}
             />
           ) : (
             <View style={styles.itineraryList}>
@@ -349,20 +336,6 @@ export default function TripDetailScreen() {
           </View>
         )}
       </ScrollView>
-
-      {/* Add from Reel button at bottom when itineraries tab */}
-      {activeTab === 'itineraries' && itineraryCount > 0 && (
-        <View style={styles.addReelBottomContainer}>
-          <Button
-            variant="outline"
-            size="lg"
-            fullWidth
-            onPress={handleAddReel}
-          >
-            Add from Reel
-          </Button>
-        </View>
-      )}
 
       {/* Date Picker Modal */}
       <DatePickerModal
@@ -523,12 +496,4 @@ const styles = StyleSheet.create({
 
   // Itinerary list
   itineraryList: {},
-
-  // Add from Reel bottom button
-  addReelBottomContainer: {
-    position: 'absolute',
-    bottom: spacing[6],
-    left: spacing[4],
-    right: spacing[4],
-  },
 });

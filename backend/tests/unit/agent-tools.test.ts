@@ -74,7 +74,14 @@ jest.mock('../../src/services/places.service', () => ({
   searchPlaces: jest.fn().mockResolvedValue([
     { name: 'Trattoria Mario', lat: 43.77, lng: 11.25, placeId: 'xyz', category: 'gastronomia', city: 'Florence', country: 'Italy' },
   ]),
-  geocodeLocation: jest.fn(),
+  geocodeLocation: jest.fn().mockResolvedValue({
+    name: 'Trattoria Mario', lat: 43.77, lng: 11.25, placeId: 'xyz', category: 'gastronomia', city: 'Florence', country: 'Italy',
+  }),
+}));
+
+// Mock supabase service (upsertLocation)
+jest.mock('../../src/services/supabase.service', () => ({
+  upsertLocation: jest.fn().mockResolvedValue('550e8400-e29b-41d4-a716-446655440099'),
 }));
 
 const config = { configurable: { userId: '550e8400-e29b-41d4-a716-446655440000' } };
@@ -97,13 +104,16 @@ describe('Agent Tools', () => {
   describe('addStopTool', () => {
     it('should return pending action JSON when itinerary is valid', async () => {
       const result = await addStopTool.invoke(
-        { itineraryId: VALID_ITINERARY_ID, placeName: 'Trattoria Mario', placeId: 'xyz' },
+        { itineraryId: VALID_ITINERARY_ID, placeName: 'Trattoria Mario', placeId: 'xyz', lat: 43.77, lng: 11.25, category: 'gastronomia' },
         config
       );
       const parsed = JSON.parse(result);
       expect(parsed.__pending_action__).toBe(true);
       expect(parsed.type).toBe('add_stop');
       expect(parsed.params.placeName).toBe('Trattoria Mario');
+      expect(parsed.params.locationId).toBe('550e8400-e29b-41d4-a716-446655440099');
+      expect(parsed.params.lat).toBe(43.77);
+      expect(parsed.params.lng).toBe(11.25);
       expect(validateItineraryOwnership).toHaveBeenCalledWith(
         VALID_ITINERARY_ID,
         '550e8400-e29b-41d4-a716-446655440000'
@@ -136,7 +146,7 @@ describe('Agent Tools', () => {
 
     it('should include position in pending action when provided', async () => {
       const result = await addStopTool.invoke(
-        { itineraryId: VALID_ITINERARY_ID, placeName: 'Trattoria Mario', placeId: 'xyz', position: 1 },
+        { itineraryId: VALID_ITINERARY_ID, placeName: 'Trattoria Mario', placeId: 'xyz', lat: 43.77, lng: 11.25, position: 1 },
         config
       );
       const parsed = JSON.parse(result);
@@ -147,13 +157,25 @@ describe('Agent Tools', () => {
 
     it('should append to end when position is not provided', async () => {
       const result = await addStopTool.invoke(
-        { itineraryId: VALID_ITINERARY_ID, placeName: 'Trattoria Mario', placeId: 'xyz' },
+        { itineraryId: VALID_ITINERARY_ID, placeName: 'Trattoria Mario', placeId: 'xyz', lat: 43.77, lng: 11.25 },
         config
       );
       const parsed = JSON.parse(result);
       expect(parsed.__pending_action__).toBe(true);
       expect(parsed.params.position).toBeUndefined();
       expect(parsed.description).toContain('end of the itinerary');
+    });
+
+    it('should fallback to geocodeLocation when lat/lng not provided', async () => {
+      const { geocodeLocation } = require('../../src/services/places.service');
+      const result = await addStopTool.invoke(
+        { itineraryId: VALID_ITINERARY_ID, placeName: 'Trattoria Mario', placeId: 'xyz' },
+        config
+      );
+      const parsed = JSON.parse(result);
+      expect(parsed.__pending_action__).toBe(true);
+      expect(parsed.params.locationId).toBe('550e8400-e29b-41d4-a716-446655440099');
+      expect(geocodeLocation).toHaveBeenCalledWith('Trattoria Mario', undefined);
     });
   });
 
@@ -262,6 +284,66 @@ describe('Agent Tools', () => {
       expect(searchPlaces).toHaveBeenCalledWith('restaurants near Duomo Florence', 3);
       const parsed = JSON.parse(result);
       expect(parsed.places).toHaveLength(1);
+    });
+  });
+
+  describe('Draft mode enforcement', () => {
+    const draftConfig = { configurable: { userId: '550e8400-e29b-41d4-a716-446655440000', isDraftMode: true } };
+
+    it('should block get_user_trips in draft mode', async () => {
+      const result = await getUserTripsTool.invoke({}, draftConfig);
+      const parsed = JSON.parse(result);
+      expect(parsed.error).toContain('Draft mode');
+    });
+
+    it('should block get_trip_details in draft mode', async () => {
+      const result = await getTripDetailsTool.invoke(
+        { tripId: VALID_TRIP_ID },
+        draftConfig
+      );
+      const parsed = JSON.parse(result);
+      expect(parsed.error).toContain('Draft mode');
+    });
+
+    it('should block get_itinerary_details in draft mode', async () => {
+      const result = await getItineraryDetailsTool.invoke(
+        { itineraryId: VALID_ITINERARY_ID },
+        draftConfig
+      );
+      const parsed = JSON.parse(result);
+      expect(parsed.error).toContain('Draft mode');
+    });
+
+    it('should allow search_nearby_places in draft mode', async () => {
+      const { searchPlacesRateLimiter } = require('../../src/agent/rate-limiter');
+      searchPlacesRateLimiter.resetAll();
+
+      const result = await searchNearbyPlacesTool.invoke(
+        { query: 'restaurants in Florence', maxResults: 3 },
+        draftConfig
+      );
+      const parsed = JSON.parse(result);
+      expect(parsed.error).toBeUndefined();
+      expect(parsed.places).toBeDefined();
+    });
+
+    it('should allow add_stop_to_itinerary in draft mode', async () => {
+      const { mutationRateLimiter } = require('../../src/agent/rate-limiter');
+      mutationRateLimiter.resetAll();
+
+      const result = await addStopTool.invoke(
+        {
+          itineraryId: '00000000-0000-0000-0000-000000000000',
+          placeName: 'Trattoria Mario',
+          placeId: 'xyz',
+          lat: 43.77,
+          lng: 11.25,
+        },
+        draftConfig
+      );
+      const parsed = JSON.parse(result);
+      expect(parsed.error).toBeUndefined();
+      expect(parsed.__pending_action__).toBe(true);
     });
   });
 });

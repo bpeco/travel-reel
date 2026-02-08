@@ -11,6 +11,7 @@ import {
 import { colors, spacing, typography, gradients, borderRadius } from '@/constants';
 
 export type ProcessingStage =
+  | 'submitting'
   | 'downloading'
   | 'transcribing'
   | 'generating'
@@ -253,6 +254,10 @@ function getStageConfig(stage: ProcessingStage): {
   label: string;
 } {
   const config = {
+    submitting: {
+      icon: Sparkles,
+      label: 'Submitting reel...',
+    },
     downloading: {
       icon: Download,
       label: 'Downloading video...',

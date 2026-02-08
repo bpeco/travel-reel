@@ -5,6 +5,7 @@ import { View, ActivityIndicator, StyleSheet, Alert } from 'react-native';
 import { ShareIntentProvider, useShareIntent } from 'expo-share-intent';
 import { isValidReelUrl } from '../utils/url-validation';
 import { TripPickerModal } from '../components/features/TripPickerModal';
+import { AnimatedSplash } from '../components/features/AnimatedSplash';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import {
   useFonts,
@@ -74,7 +75,7 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     setShowTripPicker(false);
     if (pendingShareUrl) {
       router.push({
-        pathname: '/add-reel',
+        pathname: '/processing',
         params: { tripId, tripName, url: pendingShareUrl },
       });
       setPendingShareUrl(null);
@@ -126,6 +127,9 @@ export default function RootLayout() {
     PlusJakartaSans_800ExtraBold,
   });
 
+  const [showAnimatedSplash, setShowAnimatedSplash] = useState(true);
+  const handleSplashComplete = useCallback(() => setShowAnimatedSplash(false), []);
+
   const onLayoutRootView = useCallback(async () => {
     if (fontsLoaded || fontError) {
       await SplashScreen.hideAsync();
@@ -138,7 +142,7 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={styles.root} onLayout={onLayoutRootView}>
-      <StatusBar style="dark" />
+      <StatusBar style={showAnimatedSplash ? 'light' : 'dark'} />
       <ShareIntentProvider>
         <AuthProvider>
           <PendingItineraryProvider>
@@ -207,6 +211,7 @@ export default function RootLayout() {
           </PendingItineraryProvider>
         </AuthProvider>
       </ShareIntentProvider>
+      {showAnimatedSplash && <AnimatedSplash onAnimationComplete={handleSplashComplete} />}
     </GestureHandlerRootView>
   );
 }
