@@ -27,7 +27,7 @@ all_tools = [
     remove_stop_from_itinerary,
 ]
 
-llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.7).bind_tools(all_tools)
+llm = ChatOpenAI(model="gpt-4.1-mini", temperature=0.5).bind_tools(all_tools)
 
 
 async def agent_node(state: AgentState, config: dict[str, Any] | None = None) -> dict:

@@ -58,6 +58,8 @@ async def remove_stop_from_itinerary(
 
     return json.dumps({
         "__pending_action__": True,
+        "status": "PENDING_USER_CONFIRMATION",
+        "instruction": "The action has NOT been executed yet. The user will see Confirm/Cancel buttons. You MUST phrase your response as a PROPOSAL — use future or conditional tense. NEVER say you already removed it.",
         "type": "remove_stop",
         "description": f'Remove "{stop_name}" from the itinerary',
         "params": {

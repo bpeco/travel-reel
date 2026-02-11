@@ -43,26 +43,26 @@ export function ActionCard({ action, onConfirm, onCancel, loading, resolvedState
         duration: ANIMATION_DURATION * 0.6,
         useNativeDriver: false,
       }),
-    ]).start(() => {
-      if (!callbackFired.current) {
-        callbackFired.current = true;
-        if (resolved === 'confirmed') {
-          onConfirm();
-        } else {
-          onCancel();
-        }
-      }
-    });
+    ]).start();
   }, [resolved]);
+
+  // Sync with external resolvedState changes
+  useEffect(() => {
+    if (resolvedState && resolvedState !== 'idle' && resolved === 'idle') {
+      setResolved(resolvedState);
+    }
+  }, [resolvedState]);
 
   const handleConfirm = () => {
     if (resolved !== 'idle' || loading) return;
     setResolved('confirmed');
+    onConfirm();
   };
 
   const handleCancel = () => {
     if (resolved !== 'idle' || loading) return;
     setResolved('cancelled');
+    onCancel();
   };
 
   const isResolved = resolved !== 'idle';

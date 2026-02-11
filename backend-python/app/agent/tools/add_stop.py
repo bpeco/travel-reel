@@ -119,6 +119,8 @@ async def add_stop_to_itinerary(
 
     return json.dumps({
         "__pending_action__": True,
+        "status": "PENDING_USER_CONFIRMATION",
+        "instruction": "The action has NOT been executed yet. The user will see Confirm/Cancel buttons. You MUST phrase your response as a PROPOSAL — use future or conditional tense. NEVER say you already added it.",
         "type": "add_stop",
         "description": description,
         "params": params,

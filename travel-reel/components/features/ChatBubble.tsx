@@ -1,62 +1,75 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { colors, spacing, borderRadius, fontFamily, fontSize } from '@/constants';
+import { View, Text, StyleSheet, useColorScheme } from 'react-native';
+import { colors, spacing, borderRadius, typography } from '@/constants';
 import { ChatMessage } from '../../types/chat.types';
+import { ActionCard, ResolvedState } from './ActionCard';
 
 interface ChatBubbleProps {
   message: ChatMessage;
+  onConfirmAction?: () => void;
+  onCancelAction?: () => void;
+  actionLoading?: boolean;
 }
 
-export function ChatBubble({ message }: ChatBubbleProps) {
+export function ChatBubble({ message, onConfirmAction, onCancelAction, actionLoading }: ChatBubbleProps) {
+  const scheme = useColorScheme() ?? 'light';
+  const c = colors[scheme];
   const isUser = message.role === 'user';
 
+  const resolvedState: ResolvedState | undefined =
+    message.actionState === 'confirmed' ? 'confirmed' :
+    message.actionState === 'cancelled' ? 'cancelled' :
+    undefined;
+
   return (
-    <View style={[styles.container, isUser ? styles.userContainer : styles.assistantContainer]}>
-      <View style={[styles.bubble, isUser ? styles.userBubble : styles.assistantBubble]}>
-        <Text style={[styles.text, isUser ? styles.userText : styles.assistantText]}>
+    <View>
+      <View
+        style={[
+          styles.bubble,
+          isUser
+            ? [styles.userBubble, { backgroundColor: c.primary }]
+            : [styles.assistantBubble, { backgroundColor: c.muted }],
+        ]}
+      >
+        <Text
+          style={[
+            styles.bubbleText,
+            { color: isUser ? '#FFFFFF' : c.foreground },
+          ]}
+        >
           {message.content}
         </Text>
       </View>
+      {message.pendingAction && (
+        <ActionCard
+          action={message.pendingAction}
+          onConfirm={onConfirmAction ?? (() => {})}
+          onCancel={onCancelAction ?? (() => {})}
+          loading={actionLoading}
+          resolvedState={resolvedState}
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: spacing[4],
-    marginVertical: spacing[1],
-  },
-  userContainer: {
-    alignItems: 'flex-end',
-  },
-  assistantContainer: {
-    alignItems: 'flex-start',
-  },
   bubble: {
     maxWidth: '80%',
     paddingHorizontal: spacing[4],
     paddingVertical: spacing[3],
     borderRadius: borderRadius.xl,
+    marginBottom: spacing[2],
   },
   userBubble: {
-    backgroundColor: colors.light.primary,
-    borderBottomRightRadius: 4,
+    alignSelf: 'flex-end',
   },
   assistantBubble: {
-    backgroundColor: colors.light.card,
-    borderBottomLeftRadius: 4,
-    borderWidth: 1,
-    borderColor: colors.light.border,
+    alignSelf: 'flex-start',
   },
-  text: {
-    fontFamily: fontFamily.regular,
-    fontSize: fontSize.sm,
-    lineHeight: 20,
-  },
-  userText: {
-    color: colors.light.primaryForeground,
-  },
-  assistantText: {
-    color: colors.light.foreground,
+  bubbleText: {
+    fontFamily: typography.fontFamily.regular,
+    fontSize: 15,
+    lineHeight: 22,
   },
 });

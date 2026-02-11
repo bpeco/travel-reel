@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef } from 'react';
-import { ChatMessage, PendingAction, TripContext, ChatResponse } from '../types/chat.types';
+import { ChatMessage, PendingAction, ActionState, TripContext, ChatResponse } from '../types/chat.types';
 import { api } from '../services/api';
 
 interface UseChatReturn {
@@ -71,6 +71,7 @@ export function useChat(): UseChatReturn {
           role: 'assistant',
           content: data.response,
           pendingAction: data.pendingAction,
+          actionState: data.pendingAction ? 'pending' : undefined,
           timestamp: new Date(),
         };
 
@@ -99,6 +100,15 @@ export function useChat(): UseChatReturn {
     async (confirmed: boolean) => {
       const action = pendingActionRef.current;
       if (!action || !sessionId) return;
+
+      const newState: ActionState = confirmed ? 'confirmed' : 'cancelled';
+
+      // Optimistically update the actionState on the message that has this pendingAction
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.pendingAction === action ? { ...msg, actionState: newState } : msg
+        )
+      );
 
       setLoading(true);
       setPendingAction(null);

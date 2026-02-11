@@ -98,7 +98,7 @@ export default function ItineraryScreen() {
   const c = colors[systemColorScheme];
 
   const { user } = useAuth();
-  const { itinerary, loading, error, fetchItinerary, addStop, removeStop, reorderStops } = useItinerary();
+  const { itinerary, loading, error, fetchItinerary, silentRefetch, addStop, removeStop, reorderStops } = useItinerary();
   const chat = useChat();
   const { pendingReel, clearPending, updateDayStops } = usePendingItinerary();
 
@@ -996,7 +996,7 @@ export default function ItineraryScreen() {
           onClose={() => setScoutState('closed')}
           onMinimize={() => setScoutState('minimized')}
           chat={chat}
-          onActionConfirmed={() => id && id !== 'new' && fetchItinerary(id)}
+          onActionConfirmed={() => id && id !== 'new' && silentRefetch(id)}
           isCreationMode={isCreationMode}
           onCreationAction={handleCreationAction}
         />

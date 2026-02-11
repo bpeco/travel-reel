@@ -1,4 +1,5 @@
 export type ActionType = 'add_stop' | 'remove_stop';
+export type ActionState = 'pending' | 'confirmed' | 'cancelled';
 
 export interface PendingAction {
   type: ActionType;
@@ -33,6 +34,7 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   pendingAction?: PendingAction;
+  actionState?: ActionState;
   timestamp: Date;
 }
 

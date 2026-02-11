@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -42,7 +42,7 @@ interface ScoutChatDrawerProps {
   onClose: () => void;
   onMinimize: () => void;
   chat: ReturnType<typeof useChat>;
-  onActionConfirmed?: () => void;
+  onActionConfirmed?: (action?: PendingAction) => void;
   isCreationMode?: boolean;
   onCreationAction?: (action: PendingAction, confirmed: boolean) => Promise<void>;
 }
@@ -67,14 +67,6 @@ export function ScoutChatDrawer({
   const c = colors[scheme];
   const [inputText, setInputText] = useState('');
   const flatListRef = useRef<FlatList>(null);
-  const [resolvedAction, setResolvedAction] = useState<{ action: PendingAction; state: ResolvedState } | null>(null);
-
-  // Clear resolved action when a new pending action arrives
-  useEffect(() => {
-    if (chat.pendingAction) {
-      setResolvedAction(null);
-    }
-  }, [chat.pendingAction]);
 
   const handleSend = async () => {
     const text = inputText.trim();
@@ -88,25 +80,67 @@ export function ScoutChatDrawer({
     chat.sendMessage(label);
   };
 
+  const handleConfirmInline = async (action: PendingAction) => {
+    if (isCreationMode && onCreationAction) {
+      // Execute local creation action + backend confirm in parallel
+      // Backend generates a language-matched LLM response; local action updates draft UI
+      await Promise.all([
+        onCreationAction(action, true),
+        chat.confirmAction(true),
+      ]);
+    } else {
+      await chat.confirmAction(true);
+      onActionConfirmed?.(action);
+    }
+  };
+
+  const handleCancelInline = async (action: PendingAction) => {
+    if (isCreationMode && onCreationAction) {
+      await Promise.all([
+        onCreationAction(action, false),
+        chat.confirmAction(false),
+      ]);
+    } else {
+      await chat.confirmAction(false);
+    }
+  };
+
   const renderMessage = ({ item }: { item: ChatMessage }) => {
     const isUser = item.role === 'user';
+
+    const resolvedState: ResolvedState | undefined =
+      item.actionState === 'confirmed' ? 'confirmed' :
+      item.actionState === 'cancelled' ? 'cancelled' :
+      undefined;
+
     return (
-      <View
-        style={[
-          styles.bubble,
-          isUser
-            ? [styles.userBubble, { backgroundColor: c.primary }]
-            : [styles.assistantBubble, { backgroundColor: c.muted }],
-        ]}
-      >
-        <Text
+      <View>
+        <View
           style={[
-            styles.bubbleText,
-            { color: isUser ? '#FFFFFF' : c.foreground },
+            styles.bubble,
+            isUser
+              ? [styles.userBubble, { backgroundColor: c.primary }]
+              : [styles.assistantBubble, { backgroundColor: c.muted }],
           ]}
         >
-          {item.content}
-        </Text>
+          <Text
+            style={[
+              styles.bubbleText,
+              { color: isUser ? '#FFFFFF' : c.foreground },
+            ]}
+          >
+            {item.content}
+          </Text>
+        </View>
+        {item.pendingAction && (
+          <ActionCard
+            action={item.pendingAction}
+            onConfirm={() => handleConfirmInline(item.pendingAction!)}
+            onCancel={() => handleCancelInline(item.pendingAction!)}
+            loading={chat.loading}
+            resolvedState={resolvedState}
+          />
+        )}
       </View>
     );
   };
@@ -185,47 +219,6 @@ export function ScoutChatDrawer({
               flatListRef.current?.scrollToEnd({ animated: true });
             }}
           />
-
-          {/* Action Card — active (pending) */}
-          {chat.pendingAction && !resolvedAction && (
-            <ActionCard
-              action={chat.pendingAction}
-              onConfirm={async () => {
-                const action = chat.pendingAction!;
-                setResolvedAction({ action, state: 'confirmed' });
-                if (isCreationMode && onCreationAction) {
-                  chat.dismissPendingAction();
-                  await onCreationAction(action, true);
-                  chat.addAssistantMessage('Done! I\'ve added that to your itinerary.');
-                } else {
-                  await chat.confirmAction(true);
-                  onActionConfirmed?.();
-                }
-              }}
-              onCancel={async () => {
-                const action = chat.pendingAction!;
-                setResolvedAction({ action, state: 'cancelled' });
-                if (isCreationMode && onCreationAction) {
-                  chat.dismissPendingAction();
-                  await onCreationAction(action, false);
-                  chat.addAssistantMessage('No problem, I\'ve cancelled that.');
-                } else {
-                  await chat.confirmAction(false);
-                }
-              }}
-              loading={chat.loading}
-            />
-          )}
-
-          {/* Action Card — resolved (stays visible as badge) */}
-          {resolvedAction && !chat.pendingAction && (
-            <ActionCard
-              action={resolvedAction.action}
-              resolvedState={resolvedAction.state}
-              onConfirm={() => {}}
-              onCancel={() => {}}
-            />
-          )}
 
           {/* Typing Indicator */}
           {chat.loading && !chat.pendingAction && (

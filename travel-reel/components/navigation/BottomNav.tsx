@@ -23,7 +23,7 @@ import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Home, MessageCircle, User } from 'lucide-react-native';
+import { Home, Sparkles, User } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import Animated, {
   useAnimatedStyle,
@@ -73,8 +73,8 @@ const navItems: NavItem[] = [
   },
   {
     id: 'chat',
-    icon: MessageCircle,
-    label: 'Chat',
+    icon: Sparkles,
+    label: 'Scout AI',
     route: '/(tabs)/chat',
     disabled: false,
   },

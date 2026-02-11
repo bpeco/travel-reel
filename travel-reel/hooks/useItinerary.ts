@@ -19,6 +19,7 @@ interface UseItineraryReturn {
   loading: boolean;
   error: string | null;
   fetchItinerary: (itineraryId: string) => Promise<void>;
+  silentRefetch: (itineraryId: string) => Promise<void>;
   addStop: (itineraryId: string, params: AddStopParams) => Promise<{ stop: ItineraryStop | null; error: string | null }>;
   removeStop: (itineraryId: string, stopId: string) => Promise<{ error: string | null }>;
   reorderStops: (itineraryId: string, dayId: string, stopIds: string[]) => Promise<{ error: string | null }>;
@@ -58,6 +59,21 @@ export function useItinerary(): UseItineraryReturn {
         setError(message);
       } finally {
         setLoading(false);
+      }
+    },
+    [user]
+  );
+
+  const silentRefetch = useCallback(
+    async (itineraryId: string) => {
+      if (!user) return;
+      try {
+        const response = await api.getItinerary(itineraryId, user.id);
+        if (!response.error && response.data) {
+          setItinerary(response.data.itinerary);
+        }
+      } catch {
+        // Silently fail — data will be consistent on next full fetch
       }
     },
     [user]
@@ -356,6 +372,7 @@ export function useItinerary(): UseItineraryReturn {
     loading,
     error,
     fetchItinerary,
+    silentRefetch,
     addStop,
     removeStop,
     reorderStops,

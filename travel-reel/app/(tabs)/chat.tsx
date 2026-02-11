@@ -1,44 +1,60 @@
 /**
- * ChatScreen
- * AI-powered chat interface for TravelReel assistant
+ * ChatScreen — Scout AI
+ * Full-screen AI chat matching ScoutChatDrawer look & feel
  *
  * Features:
- * - Real-time messaging with AI assistant
- * - Auto-scroll to latest messages
- * - Empty state with suggestions
- * - Loading states with typing indicator
+ * - Gradient avatar header (Scout AI branding)
+ * - Dark mode support
+ * - Quick-prompt chips (generic travel)
+ * - Inline multiline input with gradient send button
+ * - Typing indicator identical to drawer
  * - Action confirmation cards
  * - Keyboard-aware layout
- *
- * Design System:
- * - Colors: Light mode palette
- * - Spacing: Semantic spacing tokens
- * - Typography: Plus Jakarta Sans font family
- * - Shadows: Soft shadows for input
- *
- * Navigation:
- * - Part of bottom tab navigation (chat tab)
  */
 
-import React, { useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   FlatList,
+  TextInput,
+  TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
+  useColorScheme,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MessageCircle } from 'lucide-react-native';
-import { colors, spacing, fontFamily, fontSize, borderRadius } from '@/constants';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
+import { Sparkles, Send, Compass, Globe, Lightbulb, MapPin } from 'lucide-react-native';
+import {
+  colors,
+  spacing,
+  borderRadius,
+  typography,
+  textStyles,
+  gradientSunset,
+} from '@/constants';
 import { ChatBubble } from '../../components/features/ChatBubble';
-import { ActionCard } from '../../components/features/ActionCard';
-import { ChatInput } from '../../components/features/ChatInput';
 import { useChat } from '../../hooks/useChat';
 import { ChatMessage } from '../../types/chat.types';
 
+// ===== QUICK PROMPTS =====
+
+const QUICK_PROMPTS = [
+  { icon: Compass, label: 'Help me plan a trip' },
+  { icon: Globe, label: 'Suggest destinations' },
+  { icon: Lightbulb, label: 'Travel tips' },
+  { icon: MapPin, label: 'Find activities' },
+];
+
+// ===== MAIN COMPONENT =====
+
 export default function ChatScreen() {
+  const scheme = useColorScheme() ?? 'light';
+  const c = colors[scheme];
+
   const {
     messages,
     loading,
@@ -47,6 +63,7 @@ export default function ChatScreen() {
     confirmAction,
   } = useChat();
 
+  const [inputText, setInputText] = useState('');
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
 
   // Auto-scroll to bottom when new messages arrive
@@ -58,67 +75,93 @@ export default function ChatScreen() {
     }
   }, [messages.length]);
 
-  const renderItem = ({ item }: { item: ChatMessage }) => {
-    return <ChatBubble message={item} />;
+  const handleSend = async () => {
+    const text = inputText.trim();
+    if (!text || loading) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setInputText('');
+    await sendMessage(text);
   };
 
+  const handleQuickPrompt = (label: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    sendMessage(label);
+  };
+
+  // ===== RENDER HELPERS =====
+
+  const renderItem = ({ item }: { item: ChatMessage }) => (
+    <ChatBubble
+      message={item}
+      onConfirmAction={item.pendingAction ? () => confirmAction(true) : undefined}
+      onCancelAction={item.pendingAction ? () => confirmAction(false) : undefined}
+      actionLoading={loading}
+    />
+  );
+
   const renderFooter = () => {
-    if (pendingAction) {
-      return (
-        <ActionCard
-          action={pendingAction}
-          onConfirm={() => confirmAction(true)}
-          onCancel={() => confirmAction(false)}
-          loading={loading}
-        />
-      );
-    }
-
-    if (loading) {
-      return (
-        <View style={styles.typingContainer}>
-          <View style={styles.typingBubble}>
-            <View style={styles.typingDots}>
-              <View style={[styles.dot, styles.dot1]} />
-              <View style={[styles.dot, styles.dot2]} />
-              <View style={[styles.dot, styles.dot3]} />
-            </View>
-          </View>
+    if (!loading || pendingAction) return null;
+    return (
+      <View style={styles.typingContainer}>
+        <View style={[styles.typingBubble, { backgroundColor: c.muted }]}>
+          <Text style={[styles.typingText, { color: c.mutedForeground }]}>...</Text>
         </View>
-      );
-    }
-
-    return null;
+      </View>
+    );
   };
 
   const renderEmpty = () => (
     <View style={styles.emptyContainer}>
-      <View style={styles.emptyIconContainer}>
-        <MessageCircle size={48} color={colors.light.mutedForeground} strokeWidth={1.5} />
-      </View>
-      <Text style={styles.emptyTitle}>Reelify Assistant</Text>
-      <Text style={styles.emptySubtitle}>
+      {/* Gradient avatar */}
+      <LinearGradient
+        colors={gradientSunset.colors as [string, string, ...string[]]}
+        start={gradientSunset.start}
+        end={gradientSunset.end}
+        style={styles.emptyAvatar}
+      >
+        <Sparkles size={36} color="#FFFFFF" strokeWidth={1.5} />
+      </LinearGradient>
+
+      <Text style={[styles.emptyTitle, { color: c.foreground }]}>Scout AI</Text>
+      <Text style={[styles.emptySubtitle, { color: c.mutedForeground }]}>
         Ask me about your trips, search for places, or get travel recommendations!
       </Text>
-      <View style={styles.suggestions}>
-        <Text style={styles.suggestionsTitle}>Try asking:</Text>
-        <Text style={styles.suggestion}>"What trips do I have?"</Text>
-        <Text style={styles.suggestion}>"Find restaurants near the Colosseum"</Text>
-        <Text style={styles.suggestion}>"What should I pack for Tokyo in spring?"</Text>
+
+      <View style={[styles.suggestions, { backgroundColor: c.muted }]}>
+        <Text style={[styles.suggestionsTitle, { color: c.mutedForeground }]}>Try asking:</Text>
+        <Text style={[styles.suggestion, { color: c.primary }]}>"What trips do I have?"</Text>
+        <Text style={[styles.suggestion, { color: c.primary }]}>"Find restaurants near the Colosseum"</Text>
+        <Text style={[styles.suggestion, { color: c.primary }]}>"What should I pack for Tokyo in spring?"</Text>
       </View>
     </View>
   );
 
+  const showQuickPrompts = messages.length === 0;
+
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: c.background }]} edges={['top']}>
       <KeyboardAvoidingView
         style={styles.keyboardView}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={0}
       >
         {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Chat</Text>
+        <View style={[styles.header, { borderBottomColor: c.border }]}>
+          <LinearGradient
+            colors={gradientSunset.colors as [string, string, ...string[]]}
+            start={gradientSunset.start}
+            end={gradientSunset.end}
+            style={styles.avatar}
+          >
+            <Sparkles size={20} color="#FFFFFF" strokeWidth={2} />
+          </LinearGradient>
+
+          <View style={styles.headerText}>
+            <Text style={[textStyles.h5, { color: c.foreground }]}>Scout AI</Text>
+            <Text style={[textStyles.caption, { color: c.mutedForeground }]}>
+              Your travel assistant
+            </Text>
+          </View>
         </View>
 
         {/* Messages */}
@@ -137,126 +180,226 @@ export default function ChatScreen() {
           keyboardDismissMode="interactive"
         />
 
-        {/* Input */}
-        <View style={styles.inputWrapper}>
-          <ChatInput onSend={sendMessage} loading={loading} />
+        {/* Quick prompt chips */}
+        {showQuickPrompts && (
+          <View style={styles.quickPromptsContainer}>
+            <FlatList
+              data={QUICK_PROMPTS}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyExtractor={(item) => item.label}
+              contentContainerStyle={styles.quickPromptsContent}
+              renderItem={({ item }) => {
+                const Icon = item.icon;
+                return (
+                  <TouchableOpacity
+                    style={[styles.chip, { borderColor: c.border }]}
+                    onPress={() => handleQuickPrompt(item.label)}
+                    activeOpacity={0.7}
+                  >
+                    <Icon size={14} color={c.primary} strokeWidth={2} />
+                    <Text style={[styles.chipText, { color: c.foreground }]}>
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              }}
+            />
+          </View>
+        )}
+
+        {/* Input bar */}
+        <View style={[styles.inputBar, { borderTopColor: c.border }]}>
+          <TextInput
+            style={[
+              styles.textInput,
+              {
+                backgroundColor: c.muted,
+                color: c.foreground,
+              },
+            ]}
+            placeholder="Ask Scout anything..."
+            placeholderTextColor={c.mutedForeground}
+            value={inputText}
+            onChangeText={setInputText}
+            editable={!loading}
+            multiline
+            textAlignVertical="top"
+          />
+          <TouchableOpacity
+            onPress={handleSend}
+            disabled={!inputText.trim() || loading}
+            activeOpacity={0.8}
+          >
+            <LinearGradient
+              colors={
+                (inputText.trim() && !loading
+                  ? gradientSunset.colors
+                  : [c.muted, c.muted]) as [string, string, ...string[]]
+              }
+              start={gradientSunset.start}
+              end={gradientSunset.end}
+              style={styles.sendButton}
+            >
+              <Send
+                size={18}
+                color={inputText.trim() && !loading ? '#FFFFFF' : c.mutedForeground}
+                strokeWidth={2}
+              />
+            </LinearGradient>
+          </TouchableOpacity>
         </View>
+
+        {/* Bottom spacer for nav bar */}
+        <View style={{ height: 90 }} />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
+// ===== STYLES =====
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.light.background,
   },
   keyboardView: {
     flex: 1,
   },
+  // Header
   header: {
-    paddingHorizontal: spacing[6],
-    paddingVertical: spacing[4],
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing[4],
+    paddingVertical: spacing[3],
     borderBottomWidth: 1,
-    borderBottomColor: colors.light.border,
+    gap: spacing[3],
   },
-  headerTitle: {
-    fontFamily: fontFamily.bold,
-    fontSize: fontSize['2xl'],
-    color: colors.light.foreground,
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
+  headerText: {
+    flex: 1,
+  },
+  // Messages
   messageList: {
-    paddingVertical: spacing[2],
-    paddingBottom: spacing[4],
+    paddingHorizontal: spacing[4],
+    paddingVertical: spacing[3],
+    gap: spacing[2],
   },
   emptyList: {
     flexGrow: 1,
     justifyContent: 'center',
   },
-  inputWrapper: {
-    paddingBottom: 90,
-  },
+  // Empty state
   emptyContainer: {
     alignItems: 'center',
     paddingHorizontal: spacing[8],
   },
-  emptyIconContainer: {
+  emptyAvatar: {
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: colors.light.muted,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing[4],
   },
   emptyTitle: {
-    fontFamily: fontFamily.bold,
-    fontSize: fontSize.xl,
-    color: colors.light.foreground,
+    fontFamily: typography.fontFamily.bold,
+    fontSize: 20,
     marginBottom: spacing[2],
   },
   emptySubtitle: {
-    fontFamily: fontFamily.regular,
-    fontSize: fontSize.sm,
-    color: colors.light.mutedForeground,
+    fontFamily: typography.fontFamily.regular,
+    fontSize: 14,
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: spacing[6],
   },
   suggestions: {
     alignSelf: 'stretch',
-    backgroundColor: colors.light.card,
     borderRadius: borderRadius.xl,
     padding: spacing[4],
-    borderWidth: 1,
-    borderColor: colors.light.border,
   },
   suggestionsTitle: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.xs,
-    color: colors.light.mutedForeground,
+    fontFamily: typography.fontFamily.semiBold,
+    fontSize: 12,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: spacing[2],
   },
   suggestion: {
-    fontFamily: fontFamily.regular,
-    fontSize: fontSize.sm,
-    color: colors.light.primary,
+    fontFamily: typography.fontFamily.regular,
+    fontSize: 14,
     paddingVertical: spacing[1],
   },
-  typingContainer: {
-    paddingHorizontal: spacing[4],
-    marginVertical: spacing[1],
-    alignItems: 'flex-start',
+  // Quick prompts
+  quickPromptsContainer: {
+    paddingBottom: spacing[2],
   },
-  typingBubble: {
-    backgroundColor: colors.light.card,
-    borderRadius: borderRadius.xl,
-    borderBottomLeftRadius: 4,
+  quickPromptsContent: {
+    paddingHorizontal: spacing[4],
+    gap: spacing[2],
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
     borderWidth: 1,
-    borderColor: colors.light.border,
+    borderRadius: borderRadius.lg,
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[2],
+    gap: spacing[1],
+  },
+  chipText: {
+    fontFamily: typography.fontFamily.medium,
+    fontSize: 13,
+  },
+  // Input bar
+  inputBar: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
     paddingHorizontal: spacing[4],
     paddingVertical: spacing[3],
+    borderTopWidth: 1,
+    gap: spacing[2],
   },
-  typingDots: {
-    flexDirection: 'row',
-    gap: 4,
+  textInput: {
+    flex: 1,
+    borderRadius: borderRadius.xl,
+    paddingHorizontal: spacing[4],
+    paddingTop: spacing[3],
+    paddingBottom: spacing[3],
+    fontFamily: typography.fontFamily.regular,
+    fontSize: 15,
+    lineHeight: 22,
+    minHeight: 46,
+    maxHeight: 90,
   },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.light.mutedForeground,
-    opacity: 0.4,
+  sendButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  dot1: {
-    opacity: 0.4,
+  // Typing indicator
+  typingContainer: {
+    paddingHorizontal: spacing[4],
+    paddingVertical: spacing[2],
   },
-  dot2: {
-    opacity: 0.6,
+  typingBubble: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: spacing[4],
+    paddingVertical: spacing[2],
+    borderRadius: borderRadius.xl,
   },
-  dot3: {
-    opacity: 0.8,
+  typingText: {
+    fontFamily: typography.fontFamily.medium,
+    fontSize: 18,
+    letterSpacing: 2,
   },
 });

@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 
 from fastapi import APIRouter, Depends, HTTPException
-from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
 from app.agent.actions import execute_confirmed_action
 from app.agent.graph import graph
@@ -18,6 +19,18 @@ from app.types.chat import ChatRequest, ChatResponse, PendingAction, PendingActi
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+
+def strip_markdown(text: str) -> str:
+    """Remove common markdown formatting from text."""
+    text = re.sub(r"\*\*(.+?)\*\*", r"\1", text)
+    text = re.sub(r"\*(.+?)\*", r"\1", text)
+    text = re.sub(r"__(.+?)__", r"\1", text)
+    text = re.sub(r"_(.+?)_", r"\1", text)
+    text = re.sub(r"^#{1,6}\s+", "", text, flags=re.MULTILINE)
+    text = re.sub(r"```[\s\S]*?```", "", text)
+    text = re.sub(r"`(.+?)`", r"\1", text)
+    return text
 
 
 @router.post("/chat", response_model=ChatResponse)
@@ -61,13 +74,43 @@ async def chat(
                     detail={"actionType": action.type},
                 )
 
+                # Pass through LLM for natural, language-matched response
+                final_response = result_msg
+                try:
+                    context_msg = SystemMessage(
+                        content=(
+                            f'The user confirmed the action. Result: "{result_msg}". '
+                            f"Acknowledge this to the user in 1-2 sentences. "
+                            f"CRITICAL: respond in the SAME language the user has been writing in this conversation."
+                        )
+                    )
+                    llm_result = await graph.ainvoke(
+                        {
+                            "messages": [*session.messages, context_msg],
+                            "user_id": user_id,
+                            "is_draft_mode": False,
+                            "active_trip_id": None,
+                            "active_trip_name": None,
+                        },
+                        config={"configurable": {"user_id": user_id}},
+                    )
+                    all_msgs = llm_result["messages"]
+                    last_ai = next(
+                        (m for m in reversed(all_msgs) if isinstance(m, AIMessage)),
+                        None,
+                    )
+                    if last_ai and isinstance(last_ai.content, str) and last_ai.content.strip():
+                        final_response = strip_markdown(last_ai.content)
+                except Exception:
+                    pass  # Fallback to hardcoded English
+
                 await session_manager.add_messages(session.id, [
                     HumanMessage(content="Yes, confirmed."),
-                    AIMessage(content=result_msg),
+                    AIMessage(content=final_response),
                 ])
 
                 return ChatResponse(
-                    response=result_msg,
+                    response=final_response,
                     sessionId=session.id,
                 )
             else:
@@ -78,7 +121,36 @@ async def chat(
                     detail={"actionType": action.type},
                 )
 
+                # Pass through LLM for natural, language-matched response
                 cancel_msg = "No problem! I've cancelled that action. What else can I help you with?"
+                try:
+                    context_msg = SystemMessage(
+                        content=(
+                            "The user cancelled the pending action. "
+                            "Acknowledge the cancellation briefly and offer to help with something else. "
+                            "CRITICAL: respond in the SAME language the user has been writing in this conversation."
+                        )
+                    )
+                    llm_result = await graph.ainvoke(
+                        {
+                            "messages": [*session.messages, context_msg],
+                            "user_id": user_id,
+                            "is_draft_mode": False,
+                            "active_trip_id": None,
+                            "active_trip_name": None,
+                        },
+                        config={"configurable": {"user_id": user_id}},
+                    )
+                    all_msgs = llm_result["messages"]
+                    last_ai = next(
+                        (m for m in reversed(all_msgs) if isinstance(m, AIMessage)),
+                        None,
+                    )
+                    if last_ai and isinstance(last_ai.content, str) and last_ai.content.strip():
+                        cancel_msg = strip_markdown(last_ai.content)
+                except Exception:
+                    pass  # Fallback to hardcoded English
+
                 await session_manager.add_messages(session.id, [
                     HumanMessage(content="No, cancel."),
                     AIMessage(content=cancel_msg),

@@ -151,6 +151,17 @@ async def get_itinerary_with_stops(itinerary_id: str, user_id: str) -> dict[str,
 
     itinerary = itin_result.data
 
+    # Fetch itinerary days
+    days_result = (
+        sb.table("itinerary_days")
+        .select("id, day_number, name, planned_date")
+        .eq("itinerary_id", itinerary_id)
+        .is_("deleted_at", "null")
+        .order("day_number", desc=False)
+        .execute()
+    )
+    days = days_result.data or []
+
     # Fetch stops with locations
     stops_result = (
         sb.table("stops")
@@ -162,17 +173,16 @@ async def get_itinerary_with_stops(itinerary_id: str, user_id: str) -> dict[str,
         .execute()
     )
 
-    stops = []
     stop_rows = stops_result.data or []
-    for s in stop_rows:
+
+    def _build_stop(s: dict) -> dict | None:
         loc = s.get("locations")
         if not loc:
-            continue
-        stop_data = {
+            return None
+        return {
             "id": s["id"],
             "orderIndex": s["order_index"],
             "userNotes": s.get("user_notes"),
-            "dayId": s.get("day_id"),
             "location": {
                 "id": loc["id"],
                 "name": loc["name"],
@@ -184,20 +194,46 @@ async def get_itinerary_with_stops(itinerary_id: str, user_id: str) -> dict[str,
                 "country": loc.get("country"),
             },
         }
-        stops.append(stop_data)
 
-    return {
-        "itinerary": {
-            "id": itinerary["id"],
-            "name": itinerary["name"],
-            "status": itinerary["status"],
-            "reelId": itinerary.get("reel_id"),
-            "tripId": itinerary["trip_id"],
-            "createdAt": itinerary["created_at"],
-            "dayCount": itinerary.get("num_days", 0),
-            "stops": stops,
-        }
+    result: dict[str, Any] = {
+        "id": itinerary["id"],
+        "name": itinerary["name"],
+        "status": itinerary["status"],
+        "reelId": itinerary.get("reel_id"),
+        "tripId": itinerary["trip_id"],
+        "createdAt": itinerary["created_at"],
+        "dayCount": itinerary.get("num_days", 0),
     }
+
+    if days:
+        # Multi-day: group stops by day
+        stops_by_day: dict[str, list[dict]] = {}
+        for s in stop_rows:
+            stop_data = _build_stop(s)
+            if not stop_data:
+                continue
+            day_id = s.get("day_id")
+            stops_by_day.setdefault(day_id, []).append(stop_data)
+
+        result["days"] = [
+            {
+                "dayId": d["id"],
+                "dayNumber": d["day_number"],
+                "name": d.get("name"),
+                "plannedDate": d.get("planned_date"),
+                "stops": stops_by_day.get(d["id"], []),
+            }
+            for d in days
+        ]
+    else:
+        # Single-day / legacy: flat stops list
+        result["stops"] = [
+            built
+            for s in stop_rows
+            if (built := _build_stop(s)) is not None
+        ]
+
+    return {"itinerary": result}
 
 
 async def get_first_day_id(itinerary_id: str) -> str | None:

@@ -33,12 +33,26 @@ jest.mock('@/constants', () => ({
       mutedForeground: '#6B7280',
       accent: '#FFA726',
     },
+    dark: {
+      primary: '#FF6B6B',
+      primaryForeground: '#FFFFFF',
+      foreground: '#F5F5F5',
+      background: '#1A1A2E',
+      card: '#2A2A3E',
+      border: '#3A3A4E',
+      muted: '#2A2A3E',
+      mutedForeground: '#9CA3AF',
+      accent: '#FFA726',
+    },
   },
   spacing: { 1: 4, 2: 8, 3: 12, 4: 16, 6: 24, 8: 32 },
   borderRadius: { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, '2xl': 24 },
   fontFamily: { regular: 'System', medium: 'System', semiBold: 'System', bold: 'System' },
   fontSize: { xs: 12, sm: 14, base: 16, lg: 18, xl: 20, '2xl': 24 },
   shadows: { soft: {} },
+  typography: {
+    fontFamily: { regular: 'System', medium: 'System', semiBold: 'System', bold: 'System' },
+  },
 }));
 
 // Mock common components
@@ -77,6 +91,24 @@ describe('ChatBubble', () => {
 
     const { getByText } = render(<ChatBubble message={message} />);
     expect(getByText('Hi! How can I help?')).toBeTruthy();
+  });
+
+  it('should render message text alongside pending action', () => {
+    const message = {
+      id: '3',
+      role: 'assistant' as const,
+      content: 'I will add that stop for you.',
+      timestamp: new Date(),
+      pendingAction: {
+        type: 'add_stop' as const,
+        description: 'Add Trattoria Mario',
+        params: { itineraryId: 'itin-1', placeName: 'Trattoria Mario' },
+      },
+    };
+
+    const { getByText } = render(<ChatBubble message={message} />);
+    expect(getByText('I will add that stop for you.')).toBeTruthy();
+    expect(getByText('Add Trattoria Mario')).toBeTruthy();
   });
 });
 
