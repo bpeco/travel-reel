@@ -278,9 +278,9 @@ export function ScoutChatDrawer({
               placeholderTextColor={c.mutedForeground}
               value={inputText}
               onChangeText={setInputText}
-              onSubmitEditing={handleSend}
-              returnKeyType="send"
               editable={!chat.loading}
+              multiline
+              textAlignVertical="top"
             />
             <TouchableOpacity
               onPress={handleSend}
@@ -431,7 +431,7 @@ const styles = StyleSheet.create({
   },
   inputBar: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     paddingHorizontal: spacing[4],
     paddingVertical: spacing[3],
     borderTopWidth: 1,
@@ -441,9 +441,13 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: borderRadius.xl,
     paddingHorizontal: spacing[4],
-    paddingVertical: spacing[3],
+    paddingTop: spacing[3],
+    paddingBottom: spacing[3],
     fontFamily: typography.fontFamily.regular,
     fontSize: 15,
+    lineHeight: 22,
+    minHeight: 46,  // 1 line: 22 + 12 + 12
+    maxHeight: 90,  // 3 lines: 22*3 + 12 + 12
   },
   sendButton: {
     width: 40,
