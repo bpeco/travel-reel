@@ -86,16 +86,28 @@ function twoOpt<T extends RoutableLocation>(route: T[]): T[] {
 /**
  * Optimize route order using nearest-neighbor greedy algorithm
  * followed by 2-opt improvement to uncross paths.
- * Starts from the first location and always visits the closest unvisited next,
+ * Starts from the location at startIndex (or first location if not specified)
+ * and always visits the closest unvisited next,
  * then iteratively swaps edges to reduce total distance.
  * Returns locations in optimized order.
+ *
+ * @param locations - Array of routable locations
+ * @param startIndex - Optional index of the starting location (defaults to 0)
  */
-export function optimizeRoute<T extends RoutableLocation>(locations: T[]): T[] {
+export function optimizeRoute<T extends RoutableLocation>(
+  locations: T[],
+  startIndex?: number
+): T[] {
   if (locations.length <= 1) return [...locations];
 
-  const result: T[] = [locations[0]];
+  const startIdx = startIndex ?? 0;
+  if (startIdx < 0 || startIdx >= locations.length) {
+    throw new Error(`startIndex ${startIdx} is out of bounds for array of length ${locations.length}`);
+  }
+
+  const result: T[] = [locations[startIdx]];
   const remaining = new Set<number>(
-    locations.map((_, i) => i).filter((i) => i !== 0)
+    locations.map((_, i) => i).filter((i) => i !== startIdx)
   );
 
   while (remaining.size > 0) {

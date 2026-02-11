@@ -8,11 +8,13 @@ jest.mock('../../src/services/supabase.service', () => ({
     id: 'reel-123',
     trip_id: 'trip-123',
     url: 'https://www.tiktok.com/@user/video/123',
+    reel_type: 'single-day',
   }),
   validateTripOwnership: jest.fn().mockResolvedValue(true),
   findCachedLocationByName: jest.fn().mockResolvedValue(null),
   upsertLocation: jest.fn().mockResolvedValue('loc-123'),
   saveLocationExtraction: jest.fn().mockResolvedValue(undefined),
+  getTripDestination: jest.fn().mockResolvedValue('Japan'),
   resetSupabaseClient: jest.fn(),
   // Unused mocks from other routes
   checkRejectedUrl: jest.fn().mockResolvedValue({ rejected: false }),

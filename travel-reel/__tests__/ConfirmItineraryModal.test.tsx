@@ -34,24 +34,33 @@ describe('ConfirmItineraryModal', () => {
     );
 
     expect(getByText('Itinerary name')).toBeTruthy();
-    expect(getByText('Planned date')).toBeTruthy();
     expect(getByText('Skip for now')).toBeTruthy();
     expect(getByText('Confirm Itinerary')).toBeTruthy();
   });
 
-  it('shows dayNumber as placeholder instead of pre-filling name', () => {
-    const { getByPlaceholderText, getByDisplayValue } = render(
+  it('shows defaultName as placeholder', () => {
+    const { getByPlaceholderText } = render(
       <ConfirmItineraryModal
         visible={true}
         onConfirm={mockOnConfirm}
         onSkip={mockOnSkip}
         defaultName="My Rome Trip"
-        dayNumber={3}
       />
     );
 
-    expect(getByPlaceholderText('Day 3')).toBeTruthy();
-    expect(getByDisplayValue('')).toBeTruthy();
+    expect(getByPlaceholderText('My Rome Trip')).toBeTruthy();
+  });
+
+  it('uses "My Itinerary" as default placeholder when no defaultName', () => {
+    const { getByPlaceholderText } = render(
+      <ConfirmItineraryModal
+        visible={true}
+        onConfirm={mockOnConfirm}
+        onSkip={mockOnSkip}
+      />
+    );
+
+    expect(getByPlaceholderText('My Itinerary')).toBeTruthy();
   });
 
   it('calls onConfirm with placeholder name when input is empty', () => {
@@ -60,19 +69,17 @@ describe('ConfirmItineraryModal', () => {
         visible={true}
         onConfirm={mockOnConfirm}
         onSkip={mockOnSkip}
-        dayNumber={2}
+        defaultName="Paris Trip"
       />
     );
 
     fireEvent.press(getByText('Confirm Itinerary'));
 
     expect(mockOnConfirm).toHaveBeenCalledTimes(1);
-    const [name, date] = mockOnConfirm.mock.calls[0];
-    expect(name).toBe('Day 2');
-    expect(date).toBeInstanceOf(Date);
+    expect(mockOnConfirm).toHaveBeenCalledWith('Paris Trip');
   });
 
-  it('calls onConfirm with "Day 1" placeholder when name is empty', () => {
+  it('calls onConfirm with "My Itinerary" when no defaultName and input is empty', () => {
     const { getByText } = render(
       <ConfirmItineraryModal
         visible={true}
@@ -84,8 +91,7 @@ describe('ConfirmItineraryModal', () => {
     fireEvent.press(getByText('Confirm Itinerary'));
 
     expect(mockOnConfirm).toHaveBeenCalledTimes(1);
-    const [name] = mockOnConfirm.mock.calls[0];
-    expect(name).toBe('Day 1');
+    expect(mockOnConfirm).toHaveBeenCalledWith('My Itinerary');
   });
 
   it('calls onSkip when Skip button pressed', () => {
@@ -110,13 +116,12 @@ describe('ConfirmItineraryModal', () => {
       />
     );
 
-    const input = getByPlaceholderText('Day 1');
+    const input = getByPlaceholderText('My Itinerary');
     fireEvent.changeText(input, 'Updated Name');
 
     fireEvent.press(getByText('Confirm Itinerary'));
 
     expect(mockOnConfirm).toHaveBeenCalledTimes(1);
-    const [name] = mockOnConfirm.mock.calls[0];
-    expect(name).toBe('Updated Name');
+    expect(mockOnConfirm).toHaveBeenCalledWith('Updated Name');
   });
 });

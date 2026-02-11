@@ -14,10 +14,14 @@ const schema = z.object({
 export const removeStopTool = (tool as any)(
   async ({ itineraryId, stopId, stopName }: z.infer<typeof schema>, config: any) => {
     const userId = config?.configurable?.userId;
-    if (!userId) return JSON.stringify({ error: "User not authenticated" });
+    if (!userId) {
+      console.error("[remove-stop tool] No userId in config", { configurable: config?.configurable });
+      return JSON.stringify({ error: "User not authenticated" });
+    }
 
     const rateResult = mutationRateLimiter.check(userId);
     if (!rateResult.allowed) {
+      console.warn("[remove-stop tool] Rate limited", { userId });
       return JSON.stringify({ error: "Too many actions. Please wait a moment before making more changes." });
     }
 
@@ -25,11 +29,13 @@ export const removeStopTool = (tool as any)(
     if (itineraryId !== DRAFT_ITINERARY_ID) {
       const itinValidation = await validateItineraryOwnership(itineraryId, userId);
       if (!itinValidation.valid) {
+        console.error("[remove-stop tool] Ownership validation failed", { itineraryId, userId, error: itinValidation.error });
         return JSON.stringify({ error: itinValidation.error });
       }
 
       const stopValidation = await validateStopInItinerary(stopId, itineraryId);
       if (!stopValidation.valid) {
+        console.error("[remove-stop tool] Stop validation failed", { stopId, itineraryId, error: stopValidation.error });
         return JSON.stringify({ error: stopValidation.error });
       }
     }

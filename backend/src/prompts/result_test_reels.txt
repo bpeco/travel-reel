@@ -1,0 +1,111 @@
+--- Transcript (first 200 chars) ---
+spend three days in Tokyo. First stop is Senso-ji, Tokyo's oldest temple in Asakusa. There is tons of rich history here with incense burning and a timeless feel. As you walk down the famous street you...
+
+--- Word count: 328 ---
+
+[Step 1] Classifying...
+{
+  "reelType": "multi-day",
+  "isTravelRelated": true,
+  "dayCount": 3,
+  "destinationCountry": "Japan"
+}
+
+[Step 2] Extracting locations (type: multi-day)...
+{
+  "isTravelRelated": true,
+  "locations": [
+    {
+      "name": "Senso-ji",
+      "category": "landmark",
+      "context": "Tokyo's oldest temple in Asakusa with rich history and incense burning.",
+      "dayNumber": 1
+    },
+    {
+      "name": "Hat Coffee",
+      "category": "cafe",
+      "context": "A small cozy cafe famous for 3D lattes; it's best to make a reservation.",
+      "dayNumber": 1
+    },
+    {
+      "name": "Shibuya crossing",
+      "category": "landmark",
+      "context": "The busiest intersection in the world that is a must-visit in Tokyo.",
+      "dayNumber": 1
+    },
+    {
+      "name": "Shibuya Sky",
+      "category": "landmark",
+      "context": "Offers 360 degree views of Tokyo and even Mount Fuji on a clear day; especially beautiful at sunset.",
+      "dayNumber": 1
+    },
+    {
+      "name": "Udon Shin",
+      "category": "restaurant",
+      "context": "Known for its handmade noodles that are highly recommended.",
+      "dayNumber": 1
+    },
+    {
+      "name": "Tokyo DisneySea",
+      "category": "landmark",
+      "context": "A unique Disney park experience that must be experienced by all.",
+      "dayNumber": 2
+    },
+    {
+      "name": "Ariel's castle",
+      "category": "landmark",
+      "context": "A photo spot in Tokyo DisneySea.",
+      "dayNumber": 2
+    },
+    {
+      "name": "Mike Wazowski melon bread",
+      "category": "food",
+      "context": "A sweet treat available in Tokyo DisneySea.",
+      "dayNumber": 2
+    },
+    {
+      "name": "Gyoza dog",
+      "category": "food",
+      "context": "A delicious park staple in Tokyo DisneySea.",
+      "dayNumber": 2
+    },
+    {
+      "name": "Team Lab Planets",
+      "category": "museum",
+      "context": "A place for a mesmerizing digital art experience with immersive rooms.",
+      "dayNumber": 3
+    },
+    {
+      "name": "He Shrine",
+      "category": "landmark",
+      "context": "A hidden gem known for its beautiful torii gate.",
+      "dayNumber": 3
+    },
+    {
+      "name": "Kitasando Garage",
+      "category": "cafe",
+      "context": "A unique coffee shop experience in Tokyo.",
+      "dayNumber": 3
+    },
+    {
+      "name": "Yoyogi Park",
+      "category": "park",
+      "context": "A natural place to stroll and relax.",
+      "dayNumber": 3
+    },
+    {
+      "name": "Meiji Jingu Shrine",
+      "category": "landmark",
+      "context": "A significant shrine to visit in Tokyo.",
+      "dayNumber": 3
+    },
+    {
+      "name": "3D cat billboard",
+      "category": "landmark",
+      "context": "A notable spot in Shinjuku perfect for enjoying nightlife.",
+      "dayNumber": 3
+    }
+  ]
+}
+
+--- Total locations: 15 ---

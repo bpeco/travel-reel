@@ -3,7 +3,9 @@ import { getEnv } from "../config/env";
 import { PendingAction } from "../types/chat.types";
 import { geocodeLocation } from "../services/places.service";
 import { upsertLocation } from "../services/supabase.service";
-import { validateItineraryOwnership } from "../services/itinerary.service";
+import { validateItineraryOwnership, getFirstDayId } from "../services/itinerary.service";
+
+const DRAFT_ITINERARY_ID = "00000000-0000-0000-0000-000000000000";
 
 let _supabase: SupabaseClient | null = null;
 
@@ -33,45 +35,71 @@ async function executeAddStop(
   action: PendingAction,
   userId: string
 ): Promise<string> {
-  const { itineraryId, placeName, placeId, position } = action.params;
+  const { itineraryId, dayId, placeName, placeId, position } = action.params;
 
   if (!placeName || !placeId) {
+    console.error("[actions:executeAddStop] Missing place info", { placeName, placeId, params: action.params });
     return "Missing place information. Please search for the place again.";
+  }
+
+  // Draft mode: client handles local state, just confirm success
+  if (itineraryId === DRAFT_ITINERARY_ID) {
+    console.log("[actions:executeAddStop] Draft mode — returning success for client-side handling", { placeName });
+    return `Successfully added "${placeName}" to your draft itinerary.`;
   }
 
   // Verify the itinerary belongs to the user
   const validation = await validateItineraryOwnership(itineraryId, userId);
   if (!validation.valid) {
+    console.error("[actions:executeAddStop] Itinerary ownership validation failed", { itineraryId, userId, error: validation.error });
     return "Itinerary not found. It may have been deleted. Please ask the assistant to look up your itineraries again.";
   }
 
-  // Geocode the place to get full details
-  const location = await geocodeLocation(placeName);
-  if (!location) {
-    return `Could not find location details for "${placeName}". Please try again.`;
+  // Resolve the day_id: use provided or default to first day
+  let resolvedDayId: string | undefined = dayId;
+  if (!resolvedDayId) {
+    const firstDayId = await getFirstDayId(itineraryId);
+    if (!firstDayId) {
+      console.error("[actions:executeAddStop] No days found for itinerary", { itineraryId });
+      return "No days found in this itinerary. Please try again.";
+    }
+    resolvedDayId = firstDayId;
   }
 
-  // Upsert into locations cache
-  const locationId = await upsertLocation({
-    name: location.name,
-    category: location.category,
-    lat: location.lat,
-    lng: location.lng,
-    city: location.city,
-    country: location.country,
-    google_place_id: location.placeId,
-  });
+  // Use pre-resolved locationId from tool if available (avoids redundant geocoding)
+  let locationId = action.params.locationId;
+  if (!locationId) {
+    // Fallback: geocode and upsert (should rarely happen since tool pre-resolves)
+    console.log("[actions:executeAddStop] No cached locationId, falling back to geocoding", { placeName });
+    const location = await geocodeLocation(placeName, action.params.category);
+    if (!location) {
+      console.error("[actions:executeAddStop] Geocoding failed for place", { placeName, category: action.params.category });
+      return `Could not find location details for "${placeName}". Please try again.`;
+    }
+
+    locationId = await upsertLocation({
+      name: location.name,
+      category: location.category,
+      lat: location.lat,
+      lng: location.lng,
+      city: location.city,
+      country: location.country,
+      google_place_id: location.placeId,
+    });
+  }
 
   const supabase = getSupabase();
   let insertIndex: number;
 
   if (position !== undefined) {
-    // Shift existing stops at or after the target position (desc order to avoid conflicts)
+    // Shift existing stops at or after the target position within the day
     const { data: stopsToShift } = await supabase
       .from("stops")
       .select("id, order_index")
       .eq("itinerary_id", itineraryId)
+      .eq("day_id", resolvedDayId)
       .is("deleted_at", null)
+      .is("removed_at", null)
       .gte("order_index", position)
       .order("order_index", { ascending: false });
 
@@ -84,12 +112,14 @@ async function executeAddStop(
 
     insertIndex = position;
   } else {
-    // Append to end (default behavior)
+    // Append to end of the day
     const { data: maxStop } = await supabase
       .from("stops")
       .select("order_index")
       .eq("itinerary_id", itineraryId)
+      .eq("day_id", resolvedDayId)
       .is("deleted_at", null)
+      .is("removed_at", null)
       .order("order_index", { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -97,18 +127,20 @@ async function executeAddStop(
     insertIndex = (maxStop?.order_index ?? -1) + 1;
   }
 
-  // Insert the new stop
+  // Insert the new stop with day_id
   const { error: stopError } = await supabase.from("stops").insert({
     itinerary_id: itineraryId,
+    day_id: resolvedDayId,
     location_id: locationId,
     order_index: insertIndex,
   });
 
   if (stopError) {
+    console.error("[actions:executeAddStop] Failed to insert stop", { stopError, itineraryId, locationId, resolvedDayId });
     return `Failed to add stop: ${stopError.message}`;
   }
 
-  return `Successfully added "${location.name}" to your itinerary at position ${insertIndex + 1}.`;
+  return `Successfully added "${placeName}" to your itinerary at position ${insertIndex + 1}.`;
 }
 
 async function executeRemoveStop(
@@ -118,24 +150,33 @@ async function executeRemoveStop(
   const { itineraryId, stopId, stopName } = action.params;
 
   if (!stopId) {
+    console.error("[actions:executeRemoveStop] Missing stopId", { params: action.params });
     return "Missing stop information. Please try again.";
+  }
+
+  // Draft mode: client handles local state, just confirm success
+  if (itineraryId === DRAFT_ITINERARY_ID) {
+    console.log("[actions:executeRemoveStop] Draft mode — returning success for client-side handling", { stopName });
+    return `Successfully removed "${stopName || "the stop"}" from your draft itinerary.`;
   }
 
   // Verify the itinerary belongs to the user
   const validation = await validateItineraryOwnership(itineraryId, userId);
   if (!validation.valid) {
+    console.error("[actions:executeRemoveStop] Itinerary ownership validation failed", { itineraryId, userId, error: validation.error });
     return "Itinerary not found. It may have been deleted. Please ask the assistant to look up your itineraries again.";
   }
 
-  // Soft delete the stop
+  // Soft delete the stop (using removed_at to match itinerary.service.ts queries)
   const supabase = getSupabase();
   const { error: deleteError } = await supabase
     .from("stops")
-    .update({ deleted_at: new Date().toISOString() })
+    .update({ removed_at: new Date().toISOString() })
     .eq("id", stopId)
     .eq("itinerary_id", itineraryId);
 
   if (deleteError) {
+    console.error("[actions:executeRemoveStop] Failed to soft-delete stop", { deleteError, stopId, itineraryId });
     return `Failed to remove stop: ${deleteError.message}`;
   }
 

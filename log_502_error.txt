@@ -1,0 +1,54 @@
+Feb 8 2026 18:24:53 POST /chat 502 287ms
+requestId:
+"CQzjOGrzTCG-7Ep-woOzXw"
+
+timestamp:
+"2026-02-08T21:24:53.782336424Z"
+
+method:
+"POST"
+
+path:
+"/chat"
+
+host:
+"travel-reel-production.up.railway.app"
+
+httpStatus:
+502
+
+upstreamProto:
+""
+
+downstreamProto:
+"HTTP/2.0"
+
+responseDetails:
+"Retried single replica"
+
+totalDuration:
+287
+
+upstreamAddress:
+""
+
+clientUa:
+"Expo/1017756 CFNetwork/3860.300.31 Darwin/25.2.0"
+
+upstreamRqDuration:
+227
+
+txBytes:
+109
+
+rxBytes:
+1304
+
+srcIp:
+"181.8.128.192"
+
+edgeRegion:
+"us-east4-eqdc4a"
+
+upstreamErrors:
+"[{"deploymentInstanceID":"e166ca2f-5d2f-464d-b6a0-a40f947b7155","duration":79,"error":"connection refused"},{"deploymentInstanceID":"e166ca2f-5d2f-464d-b6a0-a40f947b7155","duration":74,"error":"connection refused"},{"deploymentInstanceID":"e166ca2f-5d2f-464d-b6a0-a40f947b7155","duration":74,"error":"connection refused"}]"

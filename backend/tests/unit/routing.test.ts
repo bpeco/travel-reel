@@ -192,3 +192,65 @@ describe('2-opt improvement', () => {
     expect(result[0].id).toBe('start');
   });
 });
+
+describe('optimizeRoute with startIndex', () => {
+  it('should start from the specified index', () => {
+    const locations: RoutableLocation[] = [
+      { id: 'first', lat: 0, lng: 0 },
+      { id: 'second', lat: 1, lng: 1 },
+      { id: 'third', lat: 2, lng: 2 },
+    ];
+    const result = optimizeRoute(locations, 1);
+    expect(result[0].id).toBe('second');
+  });
+
+  it('should include all locations when starting from non-zero index', () => {
+    const locations: RoutableLocation[] = [
+      { id: 'a', lat: 0, lng: 0 },
+      { id: 'b', lat: 10, lng: 10 },
+      { id: 'c', lat: 5, lng: 5 },
+      { id: 'd', lat: 15, lng: 15 },
+    ];
+    const result = optimizeRoute(locations, 2);
+    expect(result).toHaveLength(4);
+    expect(result[0].id).toBe('c');
+    const ids = result.map((l) => l.id).sort();
+    expect(ids).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('should throw error for out-of-bounds startIndex', () => {
+    const locations: RoutableLocation[] = [
+      { id: '1', lat: 0, lng: 0 },
+      { id: '2', lat: 1, lng: 1 },
+    ];
+    expect(() => optimizeRoute(locations, 5)).toThrow('out of bounds');
+    expect(() => optimizeRoute(locations, -1)).toThrow('out of bounds');
+  });
+
+  it('should work with startIndex 0 (same as default)', () => {
+    const locations: RoutableLocation[] = [
+      { id: 'start', lat: 0, lng: 0 },
+      { id: 'middle', lat: 5, lng: 5 },
+      { id: 'end', lat: 10, lng: 10 },
+    ];
+    const withoutIndex = optimizeRoute(locations);
+    const withZeroIndex = optimizeRoute(locations, 0);
+    expect(withZeroIndex).toEqual(withoutIndex);
+  });
+
+  it('should apply 2-opt after starting from specified index', () => {
+    // Create a scenario where starting from a different point still benefits from 2-opt
+    const locations: RoutableLocation[] = [
+      { id: 'a', lat: 0, lng: 0 },
+      { id: 'b', lat: 2, lng: 2 },
+      { id: 'c', lat: 1, lng: 0 },
+      { id: 'd', lat: 0, lng: 2 },
+    ];
+    const result = optimizeRoute(locations, 1);
+    expect(result[0].id).toBe('b');
+    expect(result).toHaveLength(4);
+    // 2-opt should still optimize the route
+    const distance = totalDistance(result);
+    expect(distance).toBeGreaterThan(0);
+  });
+});

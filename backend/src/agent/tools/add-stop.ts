@@ -9,6 +9,7 @@ const DRAFT_ITINERARY_ID = "00000000-0000-0000-0000-000000000000";
 
 const schema = z.object({
   itineraryId: z.string().uuid().describe("The itinerary ID to add the stop to. Use 00000000-0000-0000-0000-000000000000 for draft/unsaved itineraries."),
+  dayId: z.string().uuid().optional().describe("The day ID within the itinerary to add the stop to. If omitted, adds to the first day. Use get_itinerary_details to see day IDs."),
   placeName: z.string().describe("The name of the place to add"),
   placeId: z.string().describe("The Google Place ID from search results"),
   position: z.number().int().min(0).optional()
@@ -21,12 +22,16 @@ const schema = z.object({
 });
 
 export const addStopTool = (tool as any)(
-  async ({ itineraryId, placeName, placeId, position, lat, lng, category, city, country }: z.infer<typeof schema>, config: any) => {
+  async ({ itineraryId, dayId, placeName, placeId, position, lat, lng, category, city, country }: z.infer<typeof schema>, config: any) => {
     const userId = config?.configurable?.userId;
-    if (!userId) return JSON.stringify({ error: "User not authenticated" });
+    if (!userId) {
+      console.error("[add-stop tool] No userId in config", { configurable: config?.configurable });
+      return JSON.stringify({ error: "User not authenticated" });
+    }
 
     const rateResult = mutationRateLimiter.check(userId);
     if (!rateResult.allowed) {
+      console.warn("[add-stop tool] Rate limited", { userId });
       return JSON.stringify({ error: "Too many actions. Please wait a moment before making more changes." });
     }
 
@@ -34,6 +39,7 @@ export const addStopTool = (tool as any)(
     if (itineraryId !== DRAFT_ITINERARY_ID) {
       const validation = await validateItineraryOwnership(itineraryId, userId);
       if (!validation.valid) {
+        console.error("[add-stop tool] Ownership validation failed", { itineraryId, userId, error: validation.error });
         return JSON.stringify({ error: validation.error });
       }
     }
@@ -48,6 +54,7 @@ export const addStopTool = (tool as any)(
     if (resolvedLat == null || resolvedLng == null) {
       const geocoded = await geocodeLocation(placeName, category);
       if (!geocoded) {
+        console.error("[add-stop tool] Geocoding failed", { placeName, category });
         return JSON.stringify({ error: `Could not resolve location for "${placeName}"` });
       }
       resolvedLat = geocoded.lat;
@@ -70,6 +77,7 @@ export const addStopTool = (tool as any)(
         google_place_id: placeId,
       });
     } catch (err) {
+      console.error("[add-stop tool] Failed to upsert location", { placeName, placeId, err });
       return JSON.stringify({ error: `Failed to cache location: ${err instanceof Error ? err.message : 'unknown error'}` });
     }
 
@@ -84,6 +92,7 @@ export const addStopTool = (tool as any)(
       description,
       params: {
         itineraryId,
+        dayId,
         placeName,
         placeId,
         locationId,

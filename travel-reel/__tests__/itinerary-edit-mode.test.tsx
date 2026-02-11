@@ -42,9 +42,10 @@ jest.mock('../hooks/useAuth', () => ({
 // Mock usePendingItinerary
 jest.mock('../contexts/PendingItineraryContext', () => ({
   usePendingItinerary: () => ({
-    pending: null,
-    setPending: jest.fn(),
+    pendingReel: null,
+    setPendingReel: jest.fn(),
     clearPending: jest.fn(),
+    updateDayStops: jest.fn(),
   }),
 }));
 
@@ -88,8 +89,15 @@ const mockItinerary: ItineraryResponse = {
   reelId: 'test-reel-id',
   tripId: 'test-trip-id',
   createdAt: '2024-01-01T00:00:00Z',
-  plannedDate: '2024-02-15',
-  stops: mockStops,
+  days: [
+    {
+      id: 'day-1',
+      dayNumber: 1,
+      name: null,
+      plannedDate: null,
+      stops: mockStops,
+    },
+  ],
 };
 
 describe('Itinerary Edit Mode', () => {
@@ -155,12 +163,10 @@ describe('Itinerary Edit Mode', () => {
     expect(mockFetchItinerary).toHaveBeenCalledWith('test-itinerary-id');
   });
 
-  it('renders hero section with title and meta', () => {
+  it('renders hero section with title', () => {
     const { getByText } = render(<ItineraryScreen />);
 
     expect(getByText('Test Itinerary')).toBeTruthy();
-    // Date is formatted as "Feb 15, 2024"
-    expect(getByText('Feb 15, 2024')).toBeTruthy();
   });
 
   it('renders view toggle', () => {

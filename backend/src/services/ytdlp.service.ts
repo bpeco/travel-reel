@@ -6,10 +6,14 @@ import * as os from 'os';
 
 const execFileAsync = promisify(execFile);
 
+export type SubtitleTier = 'manual' | 'auto' | 'none';
+
 // Internal types for Python script JSON output
 interface PythonSuccess {
   status: 'success';
-  audio_path: string;
+  subtitle_tier: SubtitleTier;
+  subtitle_text: string | null;
+  audio_path: string | null;
 }
 
 interface PythonError {
@@ -21,7 +25,9 @@ interface PythonError {
 type PythonResult = PythonSuccess | PythonError;
 
 export interface DownloadResult {
-  audioPath: string;
+  audioPath: string | null;
+  subtitleTier: SubtitleTier;
+  subtitleText: string | null;
   cleanup: () => Promise<void>;
 }
 
@@ -81,6 +87,8 @@ export async function downloadAudio(url: string): Promise<DownloadResult> {
 
     return {
       audioPath: result.audio_path,
+      subtitleTier: result.subtitle_tier,
+      subtitleText: result.subtitle_text,
       cleanup: async () => {
         try {
           await fs.promises.rm(tmpDir, { recursive: true, force: true });

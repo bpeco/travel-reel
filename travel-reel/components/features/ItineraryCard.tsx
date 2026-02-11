@@ -27,16 +27,6 @@ interface ItineraryCardProps {
   onEdit: () => void;
 }
 
-const formatPlannedDate = (dateString: string | null): string => {
-  if (!dateString) return 'Not scheduled yet';
-  const date = new Date(dateString + 'T00:00:00'); // Treat as local
-  return date.toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric'
-  });
-};
-
 export function ItineraryCard({
   itinerary,
   index,
@@ -74,8 +64,8 @@ export function ItineraryCard({
     outputRange: [20, 0],
   });
 
-  const hasPreviousDate = !!itinerary.plannedDate;
   const stopCount = itinerary.stopCount ?? 0;
+  const dayCount = itinerary.dayCount ?? 1;
 
   return (
     <Animated.View
@@ -125,21 +115,19 @@ export function ItineraryCard({
           </TouchableOpacity>
         </View>
 
-        {/* Bottom: Date + Category badges in one row */}
+        {/* Bottom: Day count + Category badges */}
         <View style={styles.dateAndCategoriesRow}>
           <Calendar
             size={16}
-            color={hasPreviousDate ? c.foreground : c.mutedForeground}
+            color={c.mutedForeground}
           />
           <Text
             style={[
               styles.dateText,
-              {
-                color: hasPreviousDate ? c.foreground : c.mutedForeground,
-              },
+              { color: c.mutedForeground },
             ]}
           >
-            {formatPlannedDate(itinerary.plannedDate)}
+            {dayCount} {dayCount === 1 ? 'day' : 'days'}
           </Text>
           {uniqueCategories.length > 0 && (
             <>

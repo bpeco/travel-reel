@@ -20,6 +20,7 @@ jest.mock('../../src/services/supabase.service', () => ({
     processing_status: 'pending',
   }),
   updateReelStatus: jest.fn().mockResolvedValue(undefined),
+  updateReelType: jest.fn().mockResolvedValue(undefined),
   incrementReelCount: jest.fn().mockResolvedValue(undefined),
   cacheRejectedUrl: jest.fn().mockResolvedValue(undefined),
   findCachedLocationByName: jest.fn().mockResolvedValue(null),
@@ -35,6 +36,8 @@ jest.mock('../../src/services/supabase.service', () => ({
 jest.mock('../../src/services/ytdlp.service', () => ({
   downloadAudio: jest.fn().mockResolvedValue({
     audioPath: '/tmp/test-audio.mp3',
+    subtitleTier: 'none',
+    subtitleText: null,
     cleanup: jest.fn().mockResolvedValue(undefined),
   }),
   checkYtdlpInstalled: jest.fn().mockResolvedValue(true),
@@ -45,6 +48,14 @@ jest.mock('../../src/services/whisper.service', () => ({
     'Check out this amazing restaurant in Tokyo called Ichiran Ramen'
   ),
   resetWhisperClient: jest.fn(),
+}));
+
+jest.mock('../../src/services/classification.service', () => ({
+  classifyReel: jest.fn().mockResolvedValue({
+    reelType: 'single-day',
+    isTravelRelated: true,
+  }),
+  resetClassificationClient: jest.fn(),
 }));
 
 jest.mock('../../src/services/location-extraction.service', () => ({
@@ -90,6 +101,20 @@ const supabaseService = jest.requireMock(
   findCompletedReelByUrl: jest.Mock;
   copyLocationExtractions: jest.Mock;
   getLocationsFromExtractions: jest.Mock;
+};
+
+const ytdlpService = jest.requireMock(
+  '../../src/services/ytdlp.service'
+) as {
+  downloadAudio: jest.Mock;
+  checkYtdlpInstalled: jest.Mock;
+};
+
+const whisperService = jest.requireMock(
+  '../../src/services/whisper.service'
+) as {
+  transcribeAudio: jest.Mock;
+  resetWhisperClient: jest.Mock;
 };
 
 const VALID_TIKTOK_URL = 'https://www.tiktok.com/@user/video/1234567890';
@@ -300,6 +325,76 @@ describe('API Routes', () => {
       expect(res.statusCode).toBe(400);
     });
 
+    it('should skip Whisper when manual subtitles are available (tier 1)', async () => {
+      // Mock downloadAudio to return tier 1 (manual subs, no audio)
+      ytdlpService.downloadAudio.mockResolvedValueOnce({
+        audioPath: null,
+        subtitleTier: 'manual',
+        subtitleText: 'Visit the Colosseum and Trevi Fountain in Rome',
+        cleanup: jest.fn().mockResolvedValue(undefined),
+      });
+
+      const res = await app.inject({
+        method: 'POST',
+        url: '/process-reel',
+        payload: {
+          url: VALID_TIKTOK_URL,
+          tripId: VALID_TRIP_ID,
+          userId: VALID_USER_ID,
+        },
+      });
+
+      expect(res.statusCode).toBe(202);
+      const { jobId } = res.json();
+
+      // Wait for async processing
+      await new Promise((r) => setTimeout(r, 300));
+
+      const jobRes = await app.inject({ method: 'GET', url: `/job/${jobId}` });
+      const body = jobRes.json();
+
+      expect(body.status).toBe('completed');
+      // Whisper should NOT have been called
+      expect(whisperService.transcribeAudio).not.toHaveBeenCalled();
+      // Transcript should be the subtitle text
+      expect(body.result.transcript).toBe('Visit the Colosseum and Trevi Fountain in Rome');
+      expect(body.result.subtitleTier).toBe('manual');
+    });
+
+    it('should combine Whisper + auto-subs for tier 2', async () => {
+      // Mock downloadAudio to return tier 2 (auto subs + audio)
+      ytdlpService.downloadAudio.mockResolvedValueOnce({
+        audioPath: '/tmp/test-audio.mp3',
+        subtitleTier: 'auto',
+        subtitleText: 'Auto generated: Colosseum Roma Trevi Fountain',
+        cleanup: jest.fn().mockResolvedValue(undefined),
+      });
+
+      const res = await app.inject({
+        method: 'POST',
+        url: '/process-reel',
+        payload: {
+          url: VALID_TIKTOK_URL,
+          tripId: VALID_TRIP_ID,
+          userId: VALID_USER_ID,
+        },
+      });
+
+      expect(res.statusCode).toBe(202);
+      const { jobId } = res.json();
+
+      // Wait for async processing
+      await new Promise((r) => setTimeout(r, 300));
+
+      const jobRes = await app.inject({ method: 'GET', url: `/job/${jobId}` });
+      const body = jobRes.json();
+
+      expect(body.status).toBe('completed');
+      // Whisper SHOULD have been called (tier 2 uses Whisper + subs as context)
+      expect(whisperService.transcribeAudio).toHaveBeenCalledWith('/tmp/test-audio.mp3');
+      expect(body.result.subtitleTier).toBe('auto');
+    });
+
     it('should reuse existing reel data when URL was already processed', async () => {
       // Mock findCompletedReelByUrl to return existing data
       const existingReelData = {
@@ -311,6 +406,7 @@ describe('API Routes', () => {
           is_travel_reel: true,
           processing_status: 'completed' as const,
           error_message: null,
+          reel_type: 'single-day',
         },
         locationExtractions: [
           {
@@ -368,7 +464,7 @@ describe('API Routes', () => {
       const { jobId } = res.json();
 
       // Wait for async processing
-      await new Promise((r) => setTimeout(r, 100));
+      await new Promise((r) => setTimeout(r, 200));
 
       const jobRes = await app.inject({ method: 'GET', url: `/job/${jobId}` });
       const body = jobRes.json();
@@ -439,11 +535,11 @@ describe('API Routes', () => {
     });
 
     it('should reject non-travel reel via OpenAI analysis', async () => {
-      // Mock extractLocations to return isTravelRelated: false
-      const extractionService = jest.requireMock('../../src/services/location-extraction.service');
-      extractionService.extractLocations.mockResolvedValueOnce({
+      // Mock classifyReel to return isTravelRelated: false
+      const classificationService = jest.requireMock('../../src/services/classification.service');
+      classificationService.classifyReel.mockResolvedValueOnce({
+        reelType: 'single-day',
         isTravelRelated: false,
-        locations: [],
       });
 
       const res = await app.inject({
@@ -460,7 +556,7 @@ describe('API Routes', () => {
       const { jobId } = res.json();
 
       // Wait a bit for async processing
-      await new Promise((r) => setTimeout(r, 100));
+      await new Promise((r) => setTimeout(r, 200));
 
       const jobRes = await app.inject({ method: 'GET', url: `/job/${jobId}` });
       const body = jobRes.json();
@@ -469,5 +565,6 @@ describe('API Routes', () => {
       expect(body.status).toBe('failed');
       expect(body.error).toContain('travel content');
     });
+
   });
 });

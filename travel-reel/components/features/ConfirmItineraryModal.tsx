@@ -9,8 +9,8 @@ import {
   StyleSheet,
   useColorScheme,
   Keyboard,
+  ActivityIndicator,
 } from 'react-native';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Sparkles } from 'lucide-react-native';
 import {
@@ -24,11 +24,10 @@ import {
 
 interface ConfirmItineraryModalProps {
   visible: boolean;
-  onConfirm: (name: string, date: Date) => void;
+  onConfirm: (name: string) => void;
   onSkip: () => void;
   defaultName?: string;
-  dayNumber?: number;
-  minimumDate?: Date;
+  loading?: boolean;
 }
 
 export function ConfirmItineraryModal({
@@ -36,33 +35,28 @@ export function ConfirmItineraryModal({
   onConfirm,
   onSkip,
   defaultName,
-  dayNumber = 1,
-  minimumDate,
+  loading = false,
 }: ConfirmItineraryModalProps) {
   const systemColorScheme = useColorScheme() ?? 'light';
-  const isDark = systemColorScheme === 'dark';
   const c = colors[systemColorScheme];
 
-  const placeholder = `e.g. Day ${dayNumber}, Day ${dayNumber+1}...`;
-  const minDate = minimumDate ?? new Date();
+  const placeholder = defaultName || 'My Itinerary';
 
   const [name, setName] = useState('');
-  const [selectedDate, setSelectedDate] = useState<Date>(minDate);
 
   useEffect(() => {
     if (visible) {
       setName('');
-      setSelectedDate(minDate > new Date() ? minDate : new Date());
     }
   }, [visible]);
 
   const handleConfirm = () => {
-    onConfirm(name || placeholder, selectedDate);
+    onConfirm(name || placeholder);
   };
 
   return (
     <Modal visible={visible} transparent animationType="fade">
-      <Pressable style={styles.overlay} onPress={onSkip}>
+      <Pressable style={styles.overlay} onPress={loading ? undefined : onSkip}>
         <Pressable
           style={[
             styles.card,
@@ -114,35 +108,13 @@ export function ConfirmItineraryModal({
             />
           </View>
 
-          {/* Date Picker */}
-          <View style={styles.dateSection}>
-            <Text
-              style={[
-                styles.label,
-                { color: c.mutedForeground },
-              ]}
-            >
-              Planned date
-            </Text>
-            <DateTimePicker
-              value={selectedDate}
-              mode="date"
-              display="spinner"
-              onChange={(_, date) => {
-                if (date) setSelectedDate(date);
-              }}
-              minimumDate={minDate}
-              textColor={c.foreground}
-              themeVariant={isDark ? 'dark' : 'light'}
-            />
-          </View>
-
           {/* Buttons */}
           <View style={styles.buttonsRow}>
             <TouchableOpacity
-              style={[styles.button, { backgroundColor: c.muted }]}
+              style={[styles.button, { backgroundColor: c.muted }, loading && { opacity: 0.5 }]}
               onPress={onSkip}
               activeOpacity={0.7}
+              disabled={loading}
             >
               <Text
                 style={[
@@ -158,6 +130,7 @@ export function ConfirmItineraryModal({
               onPress={handleConfirm}
               activeOpacity={0.8}
               style={{ flex: 1 }}
+              disabled={loading}
             >
               <LinearGradient
                 colors={gradientSunset.colors as [string, string, ...string[]]}
@@ -165,9 +138,13 @@ export function ConfirmItineraryModal({
                 end={gradientSunset.end}
                 style={[styles.button, styles.confirmButton]}
               >
-                <Text style={[styles.buttonText, { color: '#FFFFFF' }]}>
-                  Confirm Itinerary
-                </Text>
+                {loading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={[styles.buttonText, { color: '#FFFFFF' }]}>
+                    Confirm Itinerary
+                  </Text>
+                )}
               </LinearGradient>
             </TouchableOpacity>
           </View>
@@ -222,11 +199,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[3],
     fontSize: 16,
     fontFamily: typography.fontFamily.regular,
-  },
-  dateSection: {
-    paddingHorizontal: spacing[6],
-    paddingTop: spacing[4],
-    gap: spacing[2],
   },
   buttonsRow: {
     flexDirection: 'row',

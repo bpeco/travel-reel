@@ -1,0 +1,15 @@
+from __future__ import annotations
+
+from typing import Annotated, Sequence
+
+from langchain_core.messages import BaseMessage
+from langgraph.graph.message import add_messages
+from typing_extensions import TypedDict
+
+
+class AgentState(TypedDict):
+    messages: Annotated[Sequence[BaseMessage], add_messages]
+    user_id: str
+    active_trip_id: str | None
+    active_trip_name: str | None
+    is_draft_mode: bool

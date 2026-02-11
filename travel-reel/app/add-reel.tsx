@@ -82,6 +82,8 @@ export default function AddReelScreen() {
   }, []);
 
   const handleProcess = useCallback(async () => {
+    Keyboard.dismiss();
+
     const error = getUrlValidationError(url);
     if (error) {
       setValidationError(error);

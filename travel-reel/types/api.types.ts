@@ -1,5 +1,7 @@
 // Frontend types mirroring backend response shapes
 
+export type ReelType = 'single-day' | 'multi-day' | 'destination-guide';
+
 export interface ProcessReelResponse {
   jobId: string;
 }
@@ -22,14 +24,32 @@ export interface ResolvedLocation {
 
 export interface ExtractedLocation {
   rawText: string;
+  dayNumber?: number;
   resolvedLocation?: ResolvedLocation;
+}
+
+export interface ExtractedDestination {
+  rawText: string;
+  suggestedDays: number;
+  highlights: string[];
+  context: string;
+  resolvedLocation?: ResolvedLocation;
+}
+
+export interface DayGroup {
+  dayNumber: number;
+  locations: ExtractedLocation[];
 }
 
 export interface JobResult {
   reelId: string;
   transcript: string;
   isTravelReel?: boolean;
+  reelType: ReelType;
+  recommendedStartLocationName?: string;
   locations?: ExtractedLocation[];
+  dayGroups?: DayGroup[];
+  destinations?: ExtractedDestination[];
 }
 
 export interface JobStatusResponse {
@@ -58,6 +78,14 @@ export interface ItineraryStop {
   location: ItineraryStopLocation;
 }
 
+export interface ItineraryDay {
+  id: string;
+  dayNumber: number;
+  name: string | null;
+  plannedDate: string | null;
+  stops: ItineraryStop[];
+}
+
 export interface ItineraryResponse {
   id: string;
   name: string;
@@ -65,8 +93,7 @@ export interface ItineraryResponse {
   reelId: string | null;
   tripId: string;
   createdAt: string;
-  plannedDate: string | null;
-  stops: ItineraryStop[];
+  days: ItineraryDay[];
 }
 
 export interface ItinerarySummary {
@@ -75,9 +102,13 @@ export interface ItinerarySummary {
   status: string;
   createdAt: string;
   reelId: string | null;
-  plannedDate: string | null;
+  dayCount: number;
   categories: string[];
   stopCount: number;
+}
+
+export interface ItinerarySummaryWithStops extends ItinerarySummary {
+  days: ItineraryDay[];
 }
 
 export interface ConfirmItineraryRequest {
@@ -85,11 +116,15 @@ export interface ConfirmItineraryRequest {
   reelId: string;
   userId: string;
   itineraryName: string;
-  plannedDate: string | null;
-  stops: Array<{
-    locationId: string;
-    orderIndex: number;
-    userNotes: string | null;
+  days: Array<{
+    dayNumber: number;
+    name?: string | null;
+    plannedDate?: string | null;
+    stops: Array<{
+      locationId: string;
+      orderIndex: number;
+      userNotes?: string | null;
+    }>;
   }>;
 }
 

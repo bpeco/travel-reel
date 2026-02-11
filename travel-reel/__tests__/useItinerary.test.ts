@@ -30,6 +30,39 @@ jest.mock('../services/supabase', () => ({
 // Import after mocks are set up
 import { useItinerary } from '../hooks/useItinerary';
 
+const mockStops = [
+  {
+    id: 'stop-1',
+    orderIndex: 0,
+    distanceToNextKm: 3.5,
+    location: {
+      id: 'loc-1',
+      name: 'Senso-ji Temple',
+      lat: 35.7148,
+      lng: 139.7967,
+      placeId: 'ChIJ1',
+      category: 'cultura',
+      city: 'Tokyo',
+      country: 'Japan',
+    },
+  },
+  {
+    id: 'stop-2',
+    orderIndex: 1,
+    distanceToNextKm: null,
+    location: {
+      id: 'loc-2',
+      name: 'Ichiran Ramen',
+      lat: 35.6595,
+      lng: 139.7006,
+      placeId: 'ChIJ2',
+      category: 'gastronomia',
+      city: 'Tokyo',
+      country: 'Japan',
+    },
+  },
+];
+
 const mockItinerary = {
   id: 'itin-1',
   name: 'Tokyo Itinerary',
@@ -37,36 +70,13 @@ const mockItinerary = {
   reelId: 'reel-1',
   tripId: 'trip-1',
   createdAt: '2026-01-01T00:00:00.000Z',
-  stops: [
+  days: [
     {
-      id: 'stop-1',
-      orderIndex: 0,
-      distanceToNextKm: 3.5,
-      location: {
-        id: 'loc-1',
-        name: 'Senso-ji Temple',
-        lat: 35.7148,
-        lng: 139.7967,
-        placeId: 'ChIJ1',
-        category: 'cultura',
-        city: 'Tokyo',
-        country: 'Japan',
-      },
-    },
-    {
-      id: 'stop-2',
-      orderIndex: 1,
-      distanceToNextKm: null,
-      location: {
-        id: 'loc-2',
-        name: 'Ichiran Ramen',
-        lat: 35.6595,
-        lng: 139.7006,
-        placeId: 'ChIJ2',
-        category: 'gastronomia',
-        city: 'Tokyo',
-        country: 'Japan',
-      },
+      id: 'day-1',
+      dayNumber: 1,
+      name: null,
+      plannedDate: null,
+      stops: mockStops,
     },
   ],
 };
@@ -187,6 +197,7 @@ describe('useItinerary', () => {
       let addResult;
       await act(async () => {
         addResult = await result.current.addStop('itin-1', {
+          dayId: 'day-1',
           placeId: 'p3',
           name: 'Tokyo Skytree',
           lat: 35.7101,
@@ -241,12 +252,13 @@ describe('useItinerary', () => {
       });
 
       await waitFor(() => {
-        expect(result.current.itinerary?.stops).toHaveLength(2);
+        expect(result.current.itinerary?.days[0].stops).toHaveLength(2);
       });
 
       let addResult;
       await act(async () => {
         addResult = await result.current.addStop('itin-1', {
+          dayId: 'day-1',
           placeId: 'p3',
           name: 'Tokyo Skytree',
           lat: 35.7101,
@@ -264,6 +276,7 @@ describe('useItinerary', () => {
 
       expect(apiModule.api.addStop).toHaveBeenCalledWith('itin-1', {
         userId: 'test-user-id',
+        dayId: 'day-1',
         placeId: 'p3',
         name: 'Tokyo Skytree',
         lat: 35.7101,
@@ -275,10 +288,10 @@ describe('useItinerary', () => {
 
       // Check that local state was updated
       await waitFor(() => {
-        expect(result.current.itinerary?.stops).toHaveLength(3);
+        expect(result.current.itinerary?.days[0].stops).toHaveLength(3);
       });
 
-      expect(result.current.itinerary?.stops[2]).toEqual(mockNewStop);
+      expect(result.current.itinerary?.days[0].stops[2]).toEqual(mockNewStop);
     });
 
     it('should return error when API call fails', async () => {
@@ -301,11 +314,12 @@ describe('useItinerary', () => {
         await result.current.fetchItinerary('itin-1');
       });
 
-      const originalStopsCount = result.current.itinerary?.stops.length;
+      const originalStopsCount = result.current.itinerary?.days[0].stops.length;
 
       let addResult;
       await act(async () => {
         addResult = await result.current.addStop('itin-1', {
+          dayId: 'day-1',
           placeId: 'p3',
           name: 'Tokyo Skytree',
           lat: 35.7101,
@@ -320,7 +334,7 @@ describe('useItinerary', () => {
       });
 
       // Local state should not be updated
-      expect(result.current.itinerary?.stops).toHaveLength(originalStopsCount!);
+      expect(result.current.itinerary?.days[0].stops).toHaveLength(originalStopsCount!);
     });
 
     it('should handle API exception gracefully', async () => {
@@ -342,6 +356,7 @@ describe('useItinerary', () => {
       let addResult;
       await act(async () => {
         addResult = await result.current.addStop('itin-1', {
+          dayId: 'day-1',
           placeId: 'p3',
           name: 'Tokyo Skytree',
           lat: 35.7101,
@@ -396,7 +411,7 @@ describe('useItinerary', () => {
       });
 
       await waitFor(() => {
-        expect(result.current.itinerary?.stops).toHaveLength(2);
+        expect(result.current.itinerary?.days[0].stops).toHaveLength(2);
       });
 
       let removeResult;
@@ -412,11 +427,11 @@ describe('useItinerary', () => {
 
       // Check that local state was updated and reindexed
       await waitFor(() => {
-        expect(result.current.itinerary?.stops).toHaveLength(1);
+        expect(result.current.itinerary?.days[0].stops).toHaveLength(1);
       });
 
-      expect(result.current.itinerary?.stops[0].id).toBe('stop-2');
-      expect(result.current.itinerary?.stops[0].orderIndex).toBe(0); // Reindexed from 1 to 0
+      expect(result.current.itinerary?.days[0].stops[0].id).toBe('stop-2');
+      expect(result.current.itinerary?.days[0].stops[0].orderIndex).toBe(0); // Reindexed from 1 to 0
     });
 
     it('should return error when API call fails', async () => {
@@ -439,7 +454,7 @@ describe('useItinerary', () => {
         await result.current.fetchItinerary('itin-1');
       });
 
-      const originalStopsCount = result.current.itinerary?.stops.length;
+      const originalStopsCount = result.current.itinerary?.days[0].stops.length;
 
       let removeResult;
       await act(async () => {
@@ -451,7 +466,7 @@ describe('useItinerary', () => {
       });
 
       // Local state should not be updated
-      expect(result.current.itinerary?.stops).toHaveLength(originalStopsCount!);
+      expect(result.current.itinerary?.days[0].stops).toHaveLength(originalStopsCount!);
     });
 
     it('should handle API exception gracefully', async () => {
@@ -499,7 +514,12 @@ describe('useItinerary', () => {
 
       const threeStopItinerary = {
         ...mockItinerary,
-        stops: [...mockItinerary.stops, mockNewStop],
+        days: [
+          {
+            ...mockItinerary.days[0],
+            stops: [...mockItinerary.days[0].stops, mockNewStop],
+          },
+        ],
       };
 
       (apiModule.api.getItinerary as jest.Mock).mockResolvedValue({
@@ -522,7 +542,7 @@ describe('useItinerary', () => {
       });
 
       await waitFor(() => {
-        expect(result.current.itinerary?.stops).toHaveLength(3);
+        expect(result.current.itinerary?.days[0].stops).toHaveLength(3);
       });
 
       // Remove middle stop
@@ -531,14 +551,14 @@ describe('useItinerary', () => {
       });
 
       await waitFor(() => {
-        expect(result.current.itinerary?.stops).toHaveLength(2);
+        expect(result.current.itinerary?.days[0].stops).toHaveLength(2);
       });
 
       // Check that remaining stops are correctly reindexed
-      expect(result.current.itinerary?.stops[0].id).toBe('stop-1');
-      expect(result.current.itinerary?.stops[0].orderIndex).toBe(0);
-      expect(result.current.itinerary?.stops[1].id).toBe('stop-3');
-      expect(result.current.itinerary?.stops[1].orderIndex).toBe(1);
+      expect(result.current.itinerary?.days[0].stops[0].id).toBe('stop-1');
+      expect(result.current.itinerary?.days[0].stops[0].orderIndex).toBe(0);
+      expect(result.current.itinerary?.days[0].stops[1].id).toBe('stop-3');
+      expect(result.current.itinerary?.days[0].stops[1].orderIndex).toBe(1);
     });
   });
 
@@ -551,7 +571,7 @@ describe('useItinerary', () => {
 
       let reorderResult;
       await act(async () => {
-        reorderResult = await result.current.reorderStops('itin-1', ['stop-2', 'stop-1']);
+        reorderResult = await result.current.reorderStops('itin-1', 'day-1', ['stop-2', 'stop-1']);
       });
 
       expect(reorderResult).toEqual({
@@ -581,16 +601,16 @@ describe('useItinerary', () => {
       });
 
       await waitFor(() => {
-        expect(result.current.itinerary?.stops[0].id).toBe('stop-1');
+        expect(result.current.itinerary?.days[0].stops[0].id).toBe('stop-1');
       });
 
       // Initial order: stop-1 (index 0), stop-2 (index 1)
-      expect(result.current.itinerary?.stops[0].id).toBe('stop-1');
-      expect(result.current.itinerary?.stops[1].id).toBe('stop-2');
+      expect(result.current.itinerary?.days[0].stops[0].id).toBe('stop-1');
+      expect(result.current.itinerary?.days[0].stops[1].id).toBe('stop-2');
 
       let reorderResult;
       await act(async () => {
-        reorderResult = await result.current.reorderStops('itin-1', ['stop-2', 'stop-1']);
+        reorderResult = await result.current.reorderStops('itin-1', 'day-1', ['stop-2', 'stop-1']);
       });
 
       expect(reorderResult).toEqual({
@@ -599,17 +619,18 @@ describe('useItinerary', () => {
 
       expect(apiModule.api.reorderStops).toHaveBeenCalledWith('itin-1', {
         userId: 'test-user-id',
+        dayId: 'day-1',
         stopIds: ['stop-2', 'stop-1'],
       });
 
       // Check that local state was optimistically updated
       await waitFor(() => {
-        expect(result.current.itinerary?.stops[0].id).toBe('stop-2');
+        expect(result.current.itinerary?.days[0].stops[0].id).toBe('stop-2');
       });
 
-      expect(result.current.itinerary?.stops[0].orderIndex).toBe(0);
-      expect(result.current.itinerary?.stops[1].id).toBe('stop-1');
-      expect(result.current.itinerary?.stops[1].orderIndex).toBe(1);
+      expect(result.current.itinerary?.days[0].stops[0].orderIndex).toBe(0);
+      expect(result.current.itinerary?.days[0].stops[1].id).toBe('stop-1');
+      expect(result.current.itinerary?.days[0].stops[1].orderIndex).toBe(1);
     });
 
     it('should revert on API failure by calling fetchItinerary', async () => {
@@ -636,11 +657,11 @@ describe('useItinerary', () => {
         expect(result.current.itinerary).not.toBeNull();
       });
 
-      const originalOrder = result.current.itinerary?.stops.map((s) => s.id);
+      const originalOrder = result.current.itinerary?.days[0].stops.map((s) => s.id);
 
       let reorderResult;
       await act(async () => {
-        reorderResult = await result.current.reorderStops('itin-1', ['stop-2', 'stop-1']);
+        reorderResult = await result.current.reorderStops('itin-1', 'day-1', ['stop-2', 'stop-1']);
       });
 
       expect(reorderResult).toEqual({
@@ -653,7 +674,7 @@ describe('useItinerary', () => {
       });
 
       // State should be reverted to original order
-      expect(result.current.itinerary?.stops.map((s) => s.id)).toEqual(originalOrder);
+      expect(result.current.itinerary?.days[0].stops.map((s) => s.id)).toEqual(originalOrder);
     });
 
     it('should handle API exception gracefully', async () => {
@@ -678,7 +699,7 @@ describe('useItinerary', () => {
 
       let reorderResult;
       await act(async () => {
-        reorderResult = await result.current.reorderStops('itin-1', ['stop-2', 'stop-1']);
+        reorderResult = await result.current.reorderStops('itin-1', 'day-1', ['stop-2', 'stop-1']);
       });
 
       expect(reorderResult).toEqual({
@@ -712,16 +733,16 @@ describe('useItinerary', () => {
 
       // Try to reorder with invalid stop ID
       await act(async () => {
-        await result.current.reorderStops('itin-1', ['stop-2', 'invalid-stop-id', 'stop-1']);
+        await result.current.reorderStops('itin-1', 'day-1', ['stop-2', 'invalid-stop-id', 'stop-1']);
       });
 
       // Should only include valid stops in the reordered list
       await waitFor(() => {
-        expect(result.current.itinerary?.stops).toHaveLength(2);
+        expect(result.current.itinerary?.days[0].stops).toHaveLength(2);
       });
 
-      expect(result.current.itinerary?.stops[0].id).toBe('stop-2');
-      expect(result.current.itinerary?.stops[1].id).toBe('stop-1');
+      expect(result.current.itinerary?.days[0].stops[0].id).toBe('stop-2');
+      expect(result.current.itinerary?.days[0].stops[1].id).toBe('stop-1');
     });
   });
 

@@ -1,0 +1,331 @@
+"""Supabase client — only the queries used by Scout AI tools."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from supabase import Client, create_client
+
+from app.config import get_settings
+
+_client: Client | None = None
+
+
+def get_supabase() -> Client:
+    global _client
+    if _client is None:
+        settings = get_settings()
+        _client = create_client(settings.SUPABASE_URL, settings.SUPABASE_SERVICE_ROLE_KEY)
+    return _client
+
+
+async def get_user_trips(user_id: str) -> list[dict[str, Any]]:
+    """Get all trips for a user with itinerary counts."""
+    sb = get_supabase()
+
+    result = (
+        sb.table("trips")
+        .select("id, name, description, destination, created_at")
+        .eq("user_id", user_id)
+        .is_("deleted_at", "null")
+        .order("created_at", desc=True)
+        .execute()
+    )
+
+    trips = result.data or []
+
+    trips_with_counts = []
+    for trip in trips:
+        count_result = (
+            sb.table("itineraries")
+            .select("id", count="exact")
+            .eq("trip_id", trip["id"])
+            .is_("deleted_at", "null")
+            .execute()
+        )
+        trips_with_counts.append({
+            "id": trip["id"],
+            "name": trip["name"],
+            "description": trip.get("description"),
+            "destination": trip.get("destination"),
+            "itineraryCount": count_result.count or 0,
+            "createdAt": trip["created_at"],
+        })
+
+    return trips_with_counts
+
+
+async def get_trip_with_itineraries(trip_id: str, user_id: str) -> dict[str, Any]:
+    """Get trip details with itinerary summaries."""
+    sb = get_supabase()
+
+    # Validate ownership
+    trip_result = (
+        sb.table("trips")
+        .select("id, name")
+        .eq("id", trip_id)
+        .eq("user_id", user_id)
+        .is_("deleted_at", "null")
+        .single()
+        .execute()
+    )
+
+    if not trip_result.data:
+        raise ValueError("Trip not found or access denied")
+
+    # Fetch itineraries
+    itin_result = (
+        sb.table("itineraries")
+        .select("id, name, status, created_at, reel_id, planned_date, day_number")
+        .eq("trip_id", trip_id)
+        .is_("deleted_at", "null")
+        .order("created_at", desc=True)
+        .execute()
+    )
+
+    itineraries = itin_result.data or []
+    itin_ids = [i["id"] for i in itineraries]
+
+    # Fetch stop counts and categories
+    categories_map: dict[str, list[str]] = {}
+    stop_count_map: dict[str, int] = {}
+
+    if itin_ids:
+        stops_result = (
+            sb.table("stops")
+            .select("itinerary_id, locations:location_id (category)")
+            .in_("itinerary_id", itin_ids)
+            .is_("deleted_at", "null")
+            .execute()
+        )
+
+        for row in stops_result.data or []:
+            itin_id = row["itinerary_id"]
+            stop_count_map[itin_id] = stop_count_map.get(itin_id, 0) + 1
+            loc = row.get("locations")
+            if loc and loc.get("category"):
+                cats = categories_map.setdefault(itin_id, [])
+                if loc["category"] not in cats:
+                    cats.append(loc["category"])
+
+    return {
+        "tripId": trip_id,
+        "itineraries": [
+            {
+                "id": i["id"],
+                "name": i["name"],
+                "status": i["status"],
+                "createdAt": i["created_at"],
+                "reelId": i.get("reel_id"),
+                "plannedDate": i.get("planned_date"),
+                "dayNumber": i.get("day_number"),
+                "categories": categories_map.get(i["id"], []),
+                "stopCount": stop_count_map.get(i["id"], 0),
+            }
+            for i in itineraries
+        ],
+    }
+
+
+async def get_itinerary_with_stops(itinerary_id: str, user_id: str) -> dict[str, Any]:
+    """Get full itinerary with stops and location details."""
+    sb = get_supabase()
+
+    # Fetch itinerary with trip ownership check
+    itin_result = (
+        sb.table("itineraries")
+        .select("id, name, status, reel_id, trip_id, created_at, planned_date, day_number, trips!inner(user_id)")
+        .eq("id", itinerary_id)
+        .is_("deleted_at", "null")
+        .single()
+        .execute()
+    )
+
+    if not itin_result.data:
+        raise ValueError("Itinerary not found")
+
+    trip_data = itin_result.data.get("trips", {})
+    if trip_data.get("user_id") != user_id:
+        raise ValueError("Access denied")
+
+    itinerary = itin_result.data
+
+    # Fetch stops with locations
+    stops_result = (
+        sb.table("stops")
+        .select("id, order_index, user_notes, suggested_days, highlights, locations:location_id (id, name, lat, lng, google_place_id, category, city, country)")
+        .eq("itinerary_id", itinerary_id)
+        .is_("deleted_at", "null")
+        .order("order_index", desc=False)
+        .execute()
+    )
+
+    stops = []
+    stop_rows = stops_result.data or []
+    for i, s in enumerate(stop_rows):
+        loc = s.get("locations")
+        if not loc:
+            continue
+        stop_data = {
+            "id": s["id"],
+            "orderIndex": s["order_index"],
+            "userNotes": s.get("user_notes"),
+            "location": {
+                "id": loc["id"],
+                "name": loc["name"],
+                "lat": loc["lat"],
+                "lng": loc["lng"],
+                "placeId": loc["google_place_id"],
+                "category": loc["category"],
+                "city": loc.get("city"),
+                "country": loc.get("country"),
+            },
+        }
+        # Add destination-guide specific fields if present
+        if s.get("suggested_days") is not None:
+            stop_data["suggestedDays"] = s["suggested_days"]
+        if s.get("highlights"):
+            stop_data["highlights"] = s["highlights"]
+        stops.append(stop_data)
+
+    return {
+        "itinerary": {
+            "id": itinerary["id"],
+            "name": itinerary["name"],
+            "status": itinerary["status"],
+            "reelId": itinerary.get("reel_id"),
+            "tripId": itinerary["trip_id"],
+            "createdAt": itinerary["created_at"],
+            "plannedDate": itinerary.get("planned_date"),
+            "dayNumber": itinerary.get("day_number"),
+            "stops": stops,
+        }
+    }
+
+
+async def validate_itinerary_ownership(
+    itinerary_id: str, user_id: str
+) -> dict[str, Any]:
+    """Validate that an itinerary belongs to a given user."""
+    sb = get_supabase()
+
+    try:
+        result = (
+            sb.table("itineraries")
+            .select("id, trip_id, trips!inner(user_id)")
+            .eq("id", itinerary_id)
+            .is_("deleted_at", "null")
+            .single()
+            .execute()
+        )
+    except Exception:
+        return {
+            "valid": False,
+            "error": f'Itinerary not found for ID "{itinerary_id}". Use get_trip_details to find valid itinerary IDs.',
+        }
+
+    if not result.data:
+        return {
+            "valid": False,
+            "error": f'Itinerary not found for ID "{itinerary_id}". Use get_trip_details to find valid itinerary IDs.',
+        }
+
+    trip_data = result.data.get("trips", {})
+    if trip_data.get("user_id") != user_id:
+        return {"valid": False, "error": "You don't have access to this itinerary."}
+
+    return {"valid": True, "tripId": result.data["trip_id"]}
+
+
+async def validate_stop_in_itinerary(stop_id: str, itinerary_id: str) -> dict[str, Any]:
+    """Validate that a stop exists within a given itinerary."""
+    sb = get_supabase()
+
+    result = (
+        sb.table("stops")
+        .select("id")
+        .eq("id", stop_id)
+        .eq("itinerary_id", itinerary_id)
+        .is_("deleted_at", "null")
+        .maybe_single()
+        .execute()
+    )
+
+    if not result.data:
+        return {
+            "valid": False,
+            "error": f'Stop not found for ID "{stop_id}" in this itinerary. Use get_itinerary_details to find valid stop IDs.',
+        }
+
+    return {"valid": True}
+
+
+async def upsert_location(details: dict[str, Any]) -> str:
+    """Upsert a location into the cache and return its UUID."""
+    sb = get_supabase()
+    now = datetime.now(timezone.utc)
+    expires_at = now + timedelta(days=60)
+
+    result = (
+        sb.table("locations")
+        .upsert(
+            {
+                "name": details["name"],
+                "category": details["category"],
+                "lat": details["lat"],
+                "lng": details["lng"],
+                "city": details.get("city"),
+                "country": details.get("country"),
+                "google_place_id": details["google_place_id"],
+                "cached_at": now.isoformat(),
+                "expires_at": expires_at.isoformat(),
+            },
+            on_conflict="google_place_id",
+        )
+        .select("id")
+        .single()
+        .execute()
+    )
+
+    if not result.data:
+        raise ValueError("Failed to upsert location")
+
+    return result.data["id"]
+
+
+async def insert_stop(itinerary_id: str, location_id: str, order_index: int) -> str:
+    """Insert a new stop into an itinerary."""
+    sb = get_supabase()
+
+    result = (
+        sb.table("stops")
+        .insert({
+            "itinerary_id": itinerary_id,
+            "location_id": location_id,
+            "order_index": order_index,
+        })
+        .select("id")
+        .single()
+        .execute()
+    )
+
+    if not result.data:
+        raise ValueError("Failed to insert stop")
+
+    return result.data["id"]
+
+
+async def soft_delete_stop(stop_id: str, itinerary_id: str) -> None:
+    """Soft-delete a stop."""
+    sb = get_supabase()
+
+    sb.table("stops").update(
+        {"deleted_at": datetime.now(timezone.utc).isoformat()}
+    ).eq("id", stop_id).eq("itinerary_id", itinerary_id).execute()
+
+
+def reset_client() -> None:
+    """Reset cached client (for testing)."""
+    global _client
+    _client = None

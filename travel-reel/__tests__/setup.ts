@@ -226,6 +226,38 @@ jest.mock('@react-native-community/datetimepicker', () => {
   };
 });
 
+// Mock react-native-maps
+jest.mock('react-native-maps', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+
+  const MockMapView = React.forwardRef((props: any, ref: any) => {
+    React.useImperativeHandle(ref, () => ({
+      fitToCoordinates: jest.fn(),
+      animateToRegion: jest.fn(),
+    }));
+    return React.createElement(View, { testID: 'map-view', ...props }, props.children);
+  });
+
+  const MockMarker = (props: any) =>
+    React.createElement(View, { testID: 'map-marker', ...props }, props.children);
+
+  const MockCallout = (props: any) =>
+    React.createElement(View, { testID: 'map-callout', ...props }, props.children);
+
+  const MockPolyline = (props: any) =>
+    React.createElement(View, { testID: 'map-polyline', ...props });
+
+  return {
+    __esModule: true,
+    default: MockMapView,
+    Marker: MockMarker,
+    Callout: MockCallout,
+    Polyline: MockPolyline,
+    PROVIDER_GOOGLE: 'google',
+  };
+});
+
 // Mock react-native-draggable-flatlist
 jest.mock('react-native-draggable-flatlist', () => {
   const React = require('react');

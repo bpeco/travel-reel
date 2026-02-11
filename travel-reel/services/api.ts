@@ -6,7 +6,9 @@ import {
   ExtractedLocation,
   ItineraryResponse,
   ItineraryStop,
+  ItineraryDay,
   ItinerarySummary,
+  ItinerarySummaryWithStops,
   ConfirmItineraryRequest,
 } from '../types/api.types';
 import { TripContext, PendingAction, ChatResponse } from '../types/chat.types';
@@ -131,27 +133,25 @@ export const api = {
     );
   },
 
-  updateItinerary(
-    itineraryId: string,
-    userId: string,
-    updates: { plannedDate?: string | null; name?: string }
-  ): Promise<ApiResponse<{ itinerary: { id: string; plannedDate: string | null; name: string } }>> {
-    return request<{ itinerary: { id: string; plannedDate: string | null; name: string } }>(
-      'PATCH',
-      `/itineraries/${itineraryId}`,
-      { userId, ...updates }
+  getItinerariesWithStops(
+    tripId: string,
+    userId: string
+  ): Promise<ApiResponse<{ itineraries: ItinerarySummaryWithStops[] }>> {
+    return request<{ itineraries: ItinerarySummaryWithStops[] }>(
+      'GET',
+      `/itineraries?tripId=${tripId}&userId=${userId}&includeStops=true`
     );
   },
 
-  updateItineraryDate(
+  updateItinerary(
     itineraryId: string,
     userId: string,
-    plannedDate: string | null
-  ): Promise<ApiResponse<{ itinerary: { id: string; plannedDate: string | null; name: string } }>> {
-    return request<{ itinerary: { id: string; plannedDate: string | null; name: string } }>(
+    updates: { name?: string }
+  ): Promise<ApiResponse<{ itinerary: { id: string; name: string } }>> {
+    return request<{ itinerary: { id: string; name: string } }>(
       'PATCH',
       `/itineraries/${itineraryId}`,
-      { userId, plannedDate }
+      { userId, ...updates }
     );
   },
 
@@ -159,6 +159,7 @@ export const api = {
     itineraryId: string,
     params: {
       userId: string;
+      dayId: string;
       placeId: string;
       name: string;
       lat: number;
@@ -188,11 +189,69 @@ export const api = {
 
   reorderStops(
     itineraryId: string,
-    params: { userId: string; stopIds: string[] }
+    params: { userId: string; dayId: string; stopIds: string[] }
   ): Promise<ApiResponse<{ success: boolean }>> {
     return request<{ success: boolean }>(
       'PATCH',
       `/itineraries/${itineraryId}/stops/reorder`,
+      params
+    );
+  },
+
+  // Day management
+  addDay(
+    itineraryId: string,
+    params: { userId: string; name?: string | null; plannedDate?: string | null }
+  ): Promise<ApiResponse<{ day: ItineraryDay }>> {
+    return request<{ day: ItineraryDay }>(
+      'POST',
+      `/itineraries/${itineraryId}/days`,
+      params
+    );
+  },
+
+  removeDay(
+    itineraryId: string,
+    dayId: string,
+    userId: string
+  ): Promise<ApiResponse<{ success: boolean }>> {
+    return request<{ success: boolean }>(
+      'DELETE',
+      `/itineraries/${itineraryId}/days/${dayId}?userId=${userId}`
+    );
+  },
+
+  updateDay(
+    itineraryId: string,
+    dayId: string,
+    params: { userId: string; name?: string | null; plannedDate?: string | null }
+  ): Promise<ApiResponse<{ day: ItineraryDay }>> {
+    return request<{ day: ItineraryDay }>(
+      'PATCH',
+      `/itineraries/${itineraryId}/days/${dayId}`,
+      params
+    );
+  },
+
+  reorderDays(
+    itineraryId: string,
+    params: { userId: string; dayIds: string[] }
+  ): Promise<ApiResponse<{ success: boolean }>> {
+    return request<{ success: boolean }>(
+      'PATCH',
+      `/itineraries/${itineraryId}/days/reorder`,
+      params
+    );
+  },
+
+  moveStop(
+    itineraryId: string,
+    stopId: string,
+    params: { userId: string; targetDayId: string; targetOrderIndex?: number }
+  ): Promise<ApiResponse<{ success: boolean }>> {
+    return request<{ success: boolean }>(
+      'PATCH',
+      `/itineraries/${itineraryId}/stops/${stopId}/move`,
       params
     );
   },

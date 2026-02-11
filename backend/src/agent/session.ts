@@ -123,7 +123,7 @@ export function setPendingAction(
 
 async function summarizeMessages(messages: BaseMessage[]): Promise<string> {
   const llm = new ChatOpenAI({
-    model: 'gpt-4o-mini',
+    model: 'gpt-4.1-mini',
     temperature: 0,
     maxTokens: 200,
   });

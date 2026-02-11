@@ -11,6 +11,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     logger: {
       level: process.env.NODE_ENV === 'test' ? 'silent' : 'info',
     },
+    disableRequestLogging: true,
   });
 
   // CORS

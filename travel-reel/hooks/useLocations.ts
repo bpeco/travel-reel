@@ -8,6 +8,9 @@ export interface LocationExtractionWithLocation {
   rawText: string;
   userConfirmed: boolean;
   userRemoved: boolean;
+  dayNumber?: number;
+  suggestedDays?: number;
+  highlights?: string[];
   resolvedLocation?: {
     locationId: string;
     name: string;
@@ -50,6 +53,9 @@ export function useLocations(): UseLocationsReturn {
           raw_text,
           user_confirmed,
           user_removed,
+          day_number,
+          suggested_days,
+          highlights,
           locations:resolved_location_id (
             id,
             name,
@@ -70,6 +76,9 @@ export function useLocations(): UseLocationsReturn {
         rawText: row.raw_text,
         userConfirmed: row.user_confirmed ?? false,
         userRemoved: row.user_removed ?? false,
+        dayNumber: row.day_number ?? undefined,
+        suggestedDays: row.suggested_days ?? undefined,
+        highlights: row.highlights ?? undefined,
         resolvedLocation: row.locations
           ? {
               locationId: row.locations.id,
@@ -208,6 +217,9 @@ export function useLocations(): UseLocationsReturn {
             raw_text,
             user_confirmed,
             user_removed,
+            day_number,
+            suggested_days,
+            highlights,
             locations:resolved_location_id (
               id, name, lat, lng, google_place_id, category, city, country
             )
@@ -238,6 +250,9 @@ export function useLocations(): UseLocationsReturn {
             rawText: row.raw_text,
             userConfirmed: true,
             userRemoved: false,
+            dayNumber: row.day_number ?? undefined,
+            suggestedDays: row.suggested_days ?? undefined,
+            highlights: row.highlights ?? undefined,
             resolvedLocation: {
               locationId: row.locations.id,
               name: row.locations.name,

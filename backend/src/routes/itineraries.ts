@@ -1,14 +1,27 @@
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
+  ConfirmItineraryWithDaysSchema,
+  AddDaySchema,
+  UpdateDaySchema,
+  ReorderDaysSchema,
+  MoveStopSchema,
+} from '../types/api.types';
+import {
   createItinerary,
   createConfirmedItinerary,
   getItinerary,
   getItinerariesForTrip,
+  getItinerariesWithStopsForTrip,
   updateItinerary,
   addStop,
   removeStop,
   reorderStops,
+  addDay,
+  removeDay,
+  updateDay,
+  reorderDays,
+  moveStopBetweenDays,
 } from '../services/itinerary.service';
 
 const CreateItinerarySchema = z.object({
@@ -48,22 +61,9 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
     }
   });
 
-  // POST /itineraries/confirm — Create a confirmed itinerary with explicit stops
-  const ConfirmItinerarySchema = z.object({
-    tripId: z.string().uuid('tripId must be a valid UUID'),
-    reelId: z.string().uuid('reelId must be a valid UUID'),
-    userId: z.string().uuid('userId must be a valid UUID'),
-    itineraryName: z.string().min(1).max(200),
-    plannedDate: z.string().nullish(),
-    stops: z.array(z.object({
-      locationId: z.string().uuid('locationId must be a valid UUID'),
-      orderIndex: z.number().int().min(0),
-      userNotes: z.string().nullish(),
-    })).min(1, 'At least one stop is required'),
-  });
-
+  // POST /itineraries/confirm — Create a confirmed itinerary with days and stops
   app.post('/itineraries/confirm', async (request, reply) => {
-    const parseResult = ConfirmItinerarySchema.safeParse(request.body);
+    const parseResult = ConfirmItineraryWithDaysSchema.safeParse(request.body);
     if (!parseResult.success) {
       const fieldErrors = parseResult.error.flatten().fieldErrors;
       const fieldSummary = Object.entries(fieldErrors)
@@ -95,7 +95,7 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
     }
   });
 
-  // GET /itineraries/:id — Fetch itinerary with stops
+  // GET /itineraries/:id — Fetch itinerary with days and stops
   app.get('/itineraries/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
     const { userId } = request.query as { userId?: string };
@@ -124,7 +124,11 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
 
   // GET /itineraries — List itineraries for a trip
   app.get('/itineraries', async (request, reply) => {
-    const { tripId, userId } = request.query as { tripId?: string; userId?: string };
+    const { tripId, userId, includeStops } = request.query as {
+      tripId?: string;
+      userId?: string;
+      includeStops?: string;
+    };
 
     if (!tripId || !z.string().uuid().safeParse(tripId).success) {
       return reply.status(400).send({ error: 'tripId query parameter is required and must be a valid UUID' });
@@ -134,7 +138,10 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
     }
 
     try {
-      const itineraries = await getItinerariesForTrip(tripId, userId);
+      const withStops = includeStops === 'true';
+      const itineraries = withStops
+        ? await getItinerariesWithStopsForTrip(tripId, userId)
+        : await getItinerariesForTrip(tripId, userId);
       return reply.send({ itineraries });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
@@ -148,7 +155,7 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
     }
   });
 
-  // PATCH /itineraries/:id — Update itinerary (name and/or planned_date)
+  // PATCH /itineraries/:id — Update itinerary name
   app.patch('/itineraries/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
 
@@ -158,11 +165,10 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
 
     const bodySchema = z.object({
       userId: z.string().uuid('userId must be a valid UUID'),
-      plannedDate: z.string().nullable().optional(),
       name: z.string().min(1).max(100).optional(),
     }).refine(
-      (data) => data.plannedDate !== undefined || data.name !== undefined,
-      { message: 'At least one of plannedDate or name must be provided' }
+      (data) => data.name !== undefined,
+      { message: 'name must be provided' }
     );
 
     const parseResult = bodySchema.safeParse(request.body);
@@ -173,11 +179,10 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
       });
     }
 
-    const { userId, plannedDate, name } = parseResult.data;
+    const { userId, name } = parseResult.data;
 
     try {
-      const updates: { plannedDate?: string | null; name?: string } = {};
-      if (plannedDate !== undefined) updates.plannedDate = plannedDate;
+      const updates: { name?: string } = {};
       if (name !== undefined) updates.name = name;
 
       const result = await updateItinerary(id, userId, updates);
@@ -197,7 +202,7 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
     }
   });
 
-  // POST /itineraries/:id/stops — Add a stop to an itinerary
+  // POST /itineraries/:id/stops — Add a stop to a day of an itinerary
   app.post('/itineraries/:id/stops', async (request, reply) => {
     const { id } = request.params as { id: string };
 
@@ -207,6 +212,7 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
 
     const bodySchema = z.object({
       userId: z.string().uuid('userId must be a valid UUID'),
+      dayId: z.string().uuid('dayId must be a valid UUID'),
       placeId: z.string(),
       name: z.string(),
       lat: z.number(),
@@ -224,11 +230,12 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
       });
     }
 
-    const { userId, placeId, name, lat, lng, category, city, country } = parseResult.data;
+    const { userId, dayId, placeId, name, lat, lng, category, city, country } = parseResult.data;
 
     try {
       const stop = await addStop({
         itineraryId: id,
+        dayId,
         userId,
         placeId,
         name,
@@ -285,7 +292,7 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
     }
   });
 
-  // PATCH /itineraries/:id/stops/reorder — Reorder stops in an itinerary
+  // PATCH /itineraries/:id/stops/reorder — Reorder stops within a day
   app.patch('/itineraries/:id/stops/reorder', async (request, reply) => {
     const { id } = request.params as { id: string };
 
@@ -295,6 +302,7 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
 
     const bodySchema = z.object({
       userId: z.string().uuid('userId must be a valid UUID'),
+      dayId: z.string().uuid('dayId must be a valid UUID'),
       stopIds: z.array(z.string()),
     });
 
@@ -306,11 +314,12 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
       });
     }
 
-    const { userId, stopIds } = parseResult.data;
+    const { userId, dayId, stopIds } = parseResult.data;
 
     try {
       await reorderStops({
         itineraryId: id,
+        dayId,
         userId,
         stopIds,
       });
@@ -323,6 +332,179 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
       }
 
       app.log.error({ error, id }, 'Failed to reorder stops');
+      return reply.status(500).send({ error: message });
+    }
+  });
+
+  // ── Day Management Endpoints ──
+
+  // POST /itineraries/:id/days — Add a day to an itinerary
+  app.post('/itineraries/:id/days', async (request, reply) => {
+    const { id } = request.params as { id: string };
+
+    if (!z.string().uuid().safeParse(id).success) {
+      return reply.status(400).send({ error: 'id must be a valid UUID' });
+    }
+
+    const parseResult = AddDaySchema.safeParse(request.body);
+    if (!parseResult.success) {
+      return reply.status(400).send({
+        error: 'Validation failed',
+        details: parseResult.error.flatten().fieldErrors,
+      });
+    }
+
+    try {
+      const day = await addDay({
+        itineraryId: id,
+        userId: parseResult.data.userId,
+        name: parseResult.data.name,
+        plannedDate: parseResult.data.plannedDate,
+      });
+      return reply.status(201).send({ day });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      if (message.includes('not found') || message.includes('access denied')) {
+        return reply.status(404).send({ error: message });
+      }
+      app.log.error({ error, id }, 'Failed to add day');
+      return reply.status(500).send({ error: message });
+    }
+  });
+
+  // DELETE /itineraries/:id/days/:dayId — Remove a day
+  app.delete('/itineraries/:id/days/:dayId', async (request, reply) => {
+    const { id, dayId } = request.params as { id: string; dayId: string };
+    const { userId } = request.query as { userId?: string };
+
+    if (!z.string().uuid().safeParse(id).success) {
+      return reply.status(400).send({ error: 'id must be a valid UUID' });
+    }
+    if (!z.string().uuid().safeParse(dayId).success) {
+      return reply.status(400).send({ error: 'dayId must be a valid UUID' });
+    }
+    if (!userId || !z.string().uuid().safeParse(userId).success) {
+      return reply.status(400).send({ error: 'userId query parameter is required' });
+    }
+
+    try {
+      await removeDay({ itineraryId: id, dayId, userId });
+      return reply.send({ success: true });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      if (message.includes('not found') || message.includes('access denied')) {
+        return reply.status(404).send({ error: message });
+      }
+      app.log.error({ error, id, dayId }, 'Failed to remove day');
+      return reply.status(500).send({ error: message });
+    }
+  });
+
+  // PATCH /itineraries/:id/days/:dayId — Update a day
+  app.patch('/itineraries/:id/days/:dayId', async (request, reply) => {
+    const { id, dayId } = request.params as { id: string; dayId: string };
+
+    if (!z.string().uuid().safeParse(id).success) {
+      return reply.status(400).send({ error: 'id must be a valid UUID' });
+    }
+    if (!z.string().uuid().safeParse(dayId).success) {
+      return reply.status(400).send({ error: 'dayId must be a valid UUID' });
+    }
+
+    const parseResult = UpdateDaySchema.safeParse(request.body);
+    if (!parseResult.success) {
+      return reply.status(400).send({
+        error: 'Validation failed',
+        details: parseResult.error.flatten().fieldErrors,
+      });
+    }
+
+    try {
+      const day = await updateDay({
+        itineraryId: id,
+        dayId,
+        userId: parseResult.data.userId,
+        name: parseResult.data.name,
+        plannedDate: parseResult.data.plannedDate,
+      });
+      return reply.send({ day });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      if (message.includes('not found') || message.includes('access denied')) {
+        return reply.status(404).send({ error: message });
+      }
+      app.log.error({ error, id, dayId }, 'Failed to update day');
+      return reply.status(500).send({ error: message });
+    }
+  });
+
+  // PATCH /itineraries/:id/days/reorder — Reorder days
+  app.patch('/itineraries/:id/days/reorder', async (request, reply) => {
+    const { id } = request.params as { id: string };
+
+    if (!z.string().uuid().safeParse(id).success) {
+      return reply.status(400).send({ error: 'id must be a valid UUID' });
+    }
+
+    const parseResult = ReorderDaysSchema.safeParse(request.body);
+    if (!parseResult.success) {
+      return reply.status(400).send({
+        error: 'Validation failed',
+        details: parseResult.error.flatten().fieldErrors,
+      });
+    }
+
+    try {
+      await reorderDays({
+        itineraryId: id,
+        userId: parseResult.data.userId,
+        dayIds: parseResult.data.dayIds,
+      });
+      return reply.send({ success: true });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      if (message.includes('not found') || message.includes('access denied')) {
+        return reply.status(404).send({ error: message });
+      }
+      app.log.error({ error, id }, 'Failed to reorder days');
+      return reply.status(500).send({ error: message });
+    }
+  });
+
+  // PATCH /itineraries/:id/stops/:stopId/move — Move stop between days
+  app.patch('/itineraries/:id/stops/:stopId/move', async (request, reply) => {
+    const { id, stopId } = request.params as { id: string; stopId: string };
+
+    if (!z.string().uuid().safeParse(id).success) {
+      return reply.status(400).send({ error: 'id must be a valid UUID' });
+    }
+    if (!z.string().uuid().safeParse(stopId).success) {
+      return reply.status(400).send({ error: 'stopId must be a valid UUID' });
+    }
+
+    const parseResult = MoveStopSchema.safeParse(request.body);
+    if (!parseResult.success) {
+      return reply.status(400).send({
+        error: 'Validation failed',
+        details: parseResult.error.flatten().fieldErrors,
+      });
+    }
+
+    try {
+      await moveStopBetweenDays({
+        itineraryId: id,
+        stopId,
+        targetDayId: parseResult.data.targetDayId,
+        userId: parseResult.data.userId,
+        targetOrderIndex: parseResult.data.targetOrderIndex,
+      });
+      return reply.send({ success: true });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      if (message.includes('not found') || message.includes('access denied')) {
+        return reply.status(404).send({ error: message });
+      }
+      app.log.error({ error, id, stopId }, 'Failed to move stop');
       return reply.status(500).send({ error: message });
     }
   });

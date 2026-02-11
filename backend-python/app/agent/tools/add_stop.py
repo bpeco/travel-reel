@@ -1,0 +1,117 @@
+from __future__ import annotations
+
+import json
+from typing import Optional
+
+from langchain_core.runnables import RunnableConfig
+from langchain_core.tools import tool
+
+from app.agent.rate_limiter import mutation_rate_limiter
+from app.services import places_service, supabase_service
+
+DRAFT_ITINERARY_ID = "00000000-0000-0000-0000-000000000000"
+
+
+@tool
+async def add_stop_to_itinerary(
+    itinerary_id: str,
+    place_name: str,
+    place_id: str,
+    position: Optional[int] = None,
+    lat: Optional[float] = None,
+    lng: Optional[float] = None,
+    category: Optional[str] = None,
+    city: Optional[str] = None,
+    country: Optional[str] = None,
+    config: RunnableConfig = {},  # noqa: B006
+) -> str:
+    """Propose adding a new stop to an itinerary. This will require user confirmation before executing. You must have the place name and Google Place ID from a previous search_nearby_places call. Include lat, lng, category, city, and country from the search results.
+
+    Args:
+        itinerary_id: The itinerary ID to add the stop to. Use 00000000-0000-0000-0000-000000000000 for draft/unsaved itineraries.
+        place_name: The name of the place to add
+        place_id: The Google Place ID from search results
+        position: 0-based index where to insert the stop. If omitted, appends to end.
+        lat: Latitude from search_nearby_places results
+        lng: Longitude from search_nearby_places results
+        category: Category from search_nearby_places results
+        city: City from search_nearby_places results
+        country: Country from search_nearby_places results
+    """
+    user_id = config.get("configurable", {}).get("user_id")
+    if not user_id:
+        return json.dumps({"error": "User not authenticated"})
+
+    rate_result = mutation_rate_limiter.check(user_id)
+    if not rate_result.allowed:
+        return json.dumps({
+            "error": "Too many actions. Please wait a moment before making more changes."
+        })
+
+    # Skip DB validation for draft itineraries
+    if itinerary_id != DRAFT_ITINERARY_ID:
+        validation = await supabase_service.validate_itinerary_ownership(
+            itinerary_id, user_id
+        )
+        if not validation.get("valid"):
+            return json.dumps({"error": validation.get("error")})
+
+    # Resolve full location data
+    resolved_lat = lat
+    resolved_lng = lng
+    resolved_category = category or "attraction"
+    resolved_city = city
+    resolved_country = country
+
+    if resolved_lat is None or resolved_lng is None:
+        geocoded = await places_service.geocode_location(place_name, category)
+        if not geocoded:
+            return json.dumps({
+                "error": f'Could not resolve location for "{place_name}"'
+            })
+        resolved_lat = geocoded["lat"]
+        resolved_lng = geocoded["lng"]
+        resolved_category = geocoded.get("category", resolved_category)
+        resolved_city = geocoded.get("city", resolved_city)
+        resolved_country = geocoded.get("country", resolved_country)
+
+    # Upsert into locations cache
+    try:
+        location_id = await supabase_service.upsert_location({
+            "name": place_name,
+            "category": resolved_category,
+            "lat": resolved_lat,
+            "lng": resolved_lng,
+            "city": resolved_city,
+            "country": resolved_country,
+            "google_place_id": place_id,
+        })
+    except Exception as e:
+        return json.dumps({"error": f"Failed to cache location: {e}"})
+
+    description = (
+        f'Add "{place_name}" to the itinerary at position {position + 1}'
+        if position is not None
+        else f'Add "{place_name}" to the end of the itinerary'
+    )
+
+    params: dict = {
+        "itineraryId": itinerary_id,
+        "placeName": place_name,
+        "placeId": place_id,
+        "locationId": location_id,
+        "lat": resolved_lat,
+        "lng": resolved_lng,
+        "category": resolved_category,
+        "city": resolved_city,
+        "country": resolved_country,
+    }
+    if position is not None:
+        params["position"] = position
+
+    return json.dumps({
+        "__pending_action__": True,
+        "type": "add_stop",
+        "description": description,
+        "params": params,
+    })

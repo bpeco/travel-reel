@@ -12,9 +12,44 @@ import { executeConfirmedAction } from '../agent/actions';
 import { chatRateLimiter } from '../agent/rate-limiter';
 import { runInputGuardrails, logAudit } from '../agent/guardrails';
 
+const ENABLE_PYTHON_SCOUT = process.env.ENABLE_PYTHON_SCOUT === 'true';
+const PYTHON_SERVICE_URL = process.env.PYTHON_SERVICE_URL || 'http://localhost:3001';
+
+function stripMarkdown(text: string): string {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/\*(.+?)\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/_(.+?)_/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/```[\s\S]*?```/g, '')
+    .replace(/`(.+?)`/g, '$1');
+}
+
 export async function chatRoute(app: FastifyInstance): Promise<void> {
   app.post('/chat', { preHandler: authMiddleware }, async (request, reply) => {
     const userId = (request as any).userId as string;
+
+    // --- Python Scout proxy ---
+    if (ENABLE_PYTHON_SCOUT) {
+      try {
+        const proxyResponse = await fetch(`${PYTHON_SERVICE_URL}/chat`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': request.headers.authorization || '',
+            'X-User-Id': (request as any).userId,
+          },
+          body: JSON.stringify(request.body),
+        });
+
+        const proxyData = await proxyResponse.json();
+        return reply.status(proxyResponse.status).send(proxyData);
+      } catch (proxyError) {
+        app.log.warn({ proxyError }, 'Python Scout proxy failed, falling back to JS agent');
+        // Fall through to JS agent
+      }
+    }
 
     // Validate request body
     const parseResult = ChatRequestSchema.safeParse(request.body);
@@ -139,12 +174,14 @@ export async function chatRoute(app: FastifyInstance): Promise<void> {
       // Build context hint if trip context provided
       let contextHint = '';
       if (tripContext) {
-        if (tripContext.isCreationMode && tripContext.stopsContext) {
+        if (tripContext.isCreationMode) {
           // Draft mode: itinerary not yet in database
           contextHint = `\n[DRAFT MODE — This itinerary does NOT exist in the database yet. The user is previewing stops extracted from a reel before confirming.`
             + `\nTrip ID: ${tripContext.tripId}`
             + `\nItinerary name: "${tripContext.itineraryName || 'Untitled'}"`
-            + `\nCurrent draft stops:\n${tripContext.stopsContext}`
+            + (tripContext.stopsContext
+                ? `\nCurrent draft stops:\n${tripContext.stopsContext}`
+                : `\nNo stops confirmed yet.`)
             + `\n\nIMPORTANT: Do NOT call get_itinerary_details, get_trip_details, or get_user_trips — the data above IS the current state.`
             + `\nTo add a stop: use search_nearby_places to find it, then call add_stop_to_itinerary with itineraryId="00000000-0000-0000-0000-000000000000".`
             + `\nTo remove a stop: call remove_stop_from_itinerary with itineraryId="00000000-0000-0000-0000-000000000000" and stopId="00000000-0000-0000-0000-000000000000" plus the stop name.]`;
@@ -183,10 +220,11 @@ export async function chatRoute(app: FastifyInstance): Promise<void> {
         .reverse()
         .find((m: any) => m instanceof AIMessage);
 
-      const responseText =
+      const responseText = stripMarkdown(
         typeof lastAIMessage?.content === 'string'
           ? lastAIMessage.content
-          : 'I apologize, but I had trouble processing that. Could you try again?';
+          : 'I apologize, but I had trouble processing that. Could you try again?'
+      );
 
       // Check for pending actions in tool messages
       let pendingAction: PendingAction | undefined;

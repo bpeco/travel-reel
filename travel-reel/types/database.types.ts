@@ -20,7 +20,6 @@ export type Database = {
           deleted_at: string | null
           id: string
           name: string
-          planned_date: string | null
           reel_id: string | null
           status: Database["public"]["Enums"]["itinerary_status"]
           trip_id: string
@@ -31,7 +30,6 @@ export type Database = {
           deleted_at?: string | null
           id?: string
           name: string
-          planned_date?: string | null
           reel_id?: string | null
           status?: Database["public"]["Enums"]["itinerary_status"]
           trip_id: string
@@ -42,7 +40,6 @@ export type Database = {
           deleted_at?: string | null
           id?: string
           name?: string
-          planned_date?: string | null
           reel_id?: string | null
           status?: Database["public"]["Enums"]["itinerary_status"]
           trip_id?: string
@@ -65,31 +62,81 @@ export type Database = {
           },
         ]
       }
+      itinerary_days: {
+        Row: {
+          created_at: string
+          day_number: number
+          deleted_at: string | null
+          id: string
+          itinerary_id: string
+          name: string | null
+          planned_date: string | null
+        }
+        Insert: {
+          created_at?: string
+          day_number: number
+          deleted_at?: string | null
+          id?: string
+          itinerary_id: string
+          name?: string | null
+          planned_date?: string | null
+        }
+        Update: {
+          created_at?: string
+          day_number?: number
+          deleted_at?: string | null
+          id?: string
+          itinerary_id?: string
+          name?: string | null
+          planned_date?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "itinerary_days_itinerary_id_fkey"
+            columns: ["itinerary_id"]
+            isOneToOne: false
+            referencedRelation: "itineraries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       location_extractions: {
         Row: {
+          context: string | null
           created_at: string | null
+          day_number: number | null
+          highlights: string[] | null
           id: string
           raw_text: string
           reel_id: string
           resolved_location_id: string | null
+          suggested_days: number | null
           user_confirmed: boolean | null
           user_removed: boolean | null
         }
         Insert: {
+          context?: string | null
           created_at?: string | null
+          day_number?: number | null
+          highlights?: string[] | null
           id?: string
           raw_text: string
           reel_id: string
           resolved_location_id?: string | null
+          suggested_days?: number | null
           user_confirmed?: boolean | null
           user_removed?: boolean | null
         }
         Update: {
+          context?: string | null
           created_at?: string | null
+          day_number?: number | null
+          highlights?: string[] | null
           id?: string
           raw_text?: string
           reel_id?: string
           resolved_location_id?: string | null
+          suggested_days?: number | null
           user_confirmed?: boolean | null
           user_removed?: boolean | null
         }
@@ -199,6 +246,8 @@ export type Database = {
           id: string
           is_travel_reel: boolean | null
           processing_status: Database["public"]["Enums"]["processing_status"]
+          recommended_start_location: string | null
+          reel_type: string | null
           transcript: string | null
           trip_id: string
           updated_at: string
@@ -211,6 +260,8 @@ export type Database = {
           id?: string
           is_travel_reel?: boolean | null
           processing_status?: Database["public"]["Enums"]["processing_status"]
+          recommended_start_location?: string | null
+          reel_type?: string | null
           transcript?: string | null
           trip_id: string
           updated_at?: string
@@ -223,6 +274,8 @@ export type Database = {
           id?: string
           is_travel_reel?: boolean | null
           processing_status?: Database["public"]["Enums"]["processing_status"]
+          recommended_start_location?: string | null
+          reel_type?: string | null
           transcript?: string | null
           trip_id?: string
           updated_at?: string
@@ -259,32 +312,45 @@ export type Database = {
       stops: {
         Row: {
           created_at: string
+          day_id: string | null
           deleted_at: string | null
           id: string
           itinerary_id: string
           location_id: string
           order_index: number
+          removed_at: string | null
           user_notes: string | null
         }
         Insert: {
           created_at?: string
+          day_id?: string | null
           deleted_at?: string | null
           id?: string
           itinerary_id: string
           location_id: string
           order_index: number
+          removed_at?: string | null
           user_notes?: string | null
         }
         Update: {
           created_at?: string
+          day_id?: string | null
           deleted_at?: string | null
           id?: string
           itinerary_id?: string
           location_id?: string
           order_index?: number
+          removed_at?: string | null
           user_notes?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "stops_day_id_fkey"
+            columns: ["day_id"]
+            isOneToOne: false
+            referencedRelation: "itinerary_days"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "stops_itinerary_id_fkey"
             columns: ["itinerary_id"]
@@ -520,6 +586,10 @@ export type ReelUpdate = Database["public"]["Tables"]["reels"]["Update"];
 export type Itinerary = Database["public"]["Tables"]["itineraries"]["Row"];
 export type ItineraryInsert = Database["public"]["Tables"]["itineraries"]["Insert"];
 export type ItineraryUpdate = Database["public"]["Tables"]["itineraries"]["Update"];
+
+export type ItineraryDayRow = Database["public"]["Tables"]["itinerary_days"]["Row"];
+export type ItineraryDayInsert = Database["public"]["Tables"]["itinerary_days"]["Insert"];
+export type ItineraryDayUpdate = Database["public"]["Tables"]["itinerary_days"]["Update"];
 
 export type Stop = Database["public"]["Tables"]["stops"]["Row"];
 export type StopInsert = Database["public"]["Tables"]["stops"]["Insert"];

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
-import { ItineraryStopLocation } from '../types/api.types';
+import { ItineraryStopLocation, ReelType } from '../types/api.types';
 
 export interface PendingStop {
   tempId: string;
@@ -8,42 +8,66 @@ export interface PendingStop {
   userNotes: string | null;
   location: ItineraryStopLocation;
   locationId: string;
+  // Destination-guide extra metadata
+  suggestedDays?: number;
+  highlights?: string[];
 }
 
-export interface PendingItineraryData {
-  tripId: string;
-  reelId: string;
-  itineraryName: string;
+export interface PendingDay {
+  dayNumber: number;
+  name: string | null;
   plannedDate: string | null;
   stops: PendingStop[];
 }
 
+export interface PendingReelData {
+  reelType: ReelType;
+  tripId: string;
+  reelId: string;
+  tripName: string;
+  itineraryName: string;
+  days: PendingDay[]; // ALWAYS array, 1 element for single-day
+}
+
 interface PendingItineraryContextType {
-  pending: PendingItineraryData | null;
-  setPending: (data: PendingItineraryData) => void;
+  pendingReel: PendingReelData | null;
+  setPendingReel: (data: PendingReelData) => void;
   clearPending: () => void;
-  updateStops: (stops: PendingStop[]) => void;
+  updateDayStops: (dayNumber: number, stops: PendingStop[]) => void;
 }
 
 const PendingItineraryContext = createContext<PendingItineraryContextType | null>(null);
 
 export function PendingItineraryProvider({ children }: { children: React.ReactNode }) {
-  const [pending, setPendingState] = useState<PendingItineraryData | null>(null);
+  const [pendingReel, setPendingReelState] = useState<PendingReelData | null>(null);
 
-  const setPending = useCallback((data: PendingItineraryData) => {
-    setPendingState(data);
+  const setPendingReel = useCallback((data: PendingReelData) => {
+    setPendingReelState(data);
   }, []);
 
   const clearPending = useCallback(() => {
-    setPendingState(null);
+    setPendingReelState(null);
   }, []);
 
-  const updateStops = useCallback((stops: PendingStop[]) => {
-    setPendingState((prev) => (prev ? { ...prev, stops } : null));
+  const updateDayStops = useCallback((dayNumber: number, stops: PendingStop[]) => {
+    setPendingReelState((prev) => {
+      if (!prev) return prev;
+      const updatedDays = prev.days.map((day) =>
+        day.dayNumber === dayNumber ? { ...day, stops } : day
+      );
+      return { ...prev, days: updatedDays };
+    });
   }, []);
 
   return (
-    <PendingItineraryContext.Provider value={{ pending, setPending, clearPending, updateStops }}>
+    <PendingItineraryContext.Provider
+      value={{
+        pendingReel,
+        setPendingReel,
+        clearPending,
+        updateDayStops,
+      }}
+    >
       {children}
     </PendingItineraryContext.Provider>
   );

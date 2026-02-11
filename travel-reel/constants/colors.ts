@@ -125,6 +125,20 @@ export const colors = {
     },
   },
 
+  // ===== ITINERARY MAP PALETTE (10 distinct colors for trip map) =====
+  itineraryPalette: [
+    '#E85D3F', // Coral (primary)
+    '#3399CC', // Ocean blue
+    '#34B759', // Green
+    '#A855F7', // Purple
+    '#F97316', // Orange
+    '#29A3D1', // Sky blue
+    '#EC4899', // Pink
+    '#FAAD14', // Gold
+    '#14B8A6', // Teal
+    '#8B5CF6', // Violet
+  ] as const,
+
   // ===== SIDEBAR COLORS (for future use) =====
   sidebar: {
     light: {

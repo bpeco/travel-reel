@@ -9,7 +9,7 @@ const mockItinerary: ItinerarySummary = {
   status: 'draft',
   createdAt: '2026-01-15T10:00:00Z',
   reelId: 'reel-1',
-  plannedDate: '2026-03-15',
+  dayCount: 1,
   categories: ['cultura', 'gastronomia', 'naturaleza'],
   stopCount: 5,
 };
@@ -35,7 +35,7 @@ describe('ItineraryCard', () => {
     expect(getByText('Barcelona Day Trip')).toBeTruthy();
   });
 
-  it('renders formatted planned date when set', () => {
+  it('renders day count', () => {
     const { getByText } = render(
       <ItineraryCard
         itinerary={mockItinerary}
@@ -45,27 +45,25 @@ describe('ItineraryCard', () => {
       />
     );
 
-    // Date format: "Sun, Mar 15"
-    expect(getByText(/Mar/)).toBeTruthy();
-    expect(getByText(/15/)).toBeTruthy();
+    expect(getByText('1 day')).toBeTruthy();
   });
 
-  it('renders "Not scheduled yet" when no planned date', () => {
-    const noPlanDate: ItinerarySummary = {
+  it('renders plural days when dayCount > 1', () => {
+    const multiDay: ItinerarySummary = {
       ...mockItinerary,
-      plannedDate: null,
+      dayCount: 3,
     };
 
     const { getByText } = render(
       <ItineraryCard
-        itinerary={noPlanDate}
+        itinerary={multiDay}
         index={0}
         onPress={mockOnPress}
         onEdit={mockOnEdit}
       />
     );
 
-    expect(getByText('Not scheduled yet')).toBeTruthy();
+    expect(getByText('3 days')).toBeTruthy();
   });
 
   it('renders category badge icons for valid categories', () => {

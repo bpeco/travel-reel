@@ -8,11 +8,60 @@ import { Button } from '../components/common/Button';
 import { ProcessingAnimation, ProcessingStage } from '../components/features';
 import { useProcessReel } from '../hooks/useProcessReel';
 import { useLocations, LocationExtractionWithLocation } from '../hooks/useLocations';
-import { usePendingItinerary, PendingStop } from '../contexts/PendingItineraryContext';
+import { usePendingItinerary, PendingStop, PendingDay } from '../contexts/PendingItineraryContext';
 import { optimizeRoute, haversineDistance, RoutableLocation } from '../utils/routing';
 import { useAuth } from '../hooks/useAuth';
+import { ReelType, JobResult, DayGroup, ExtractedDestination } from '../types/api.types';
 
 type SubmitPhase = 'idle' | 'submitting' | 'submitted' | 'failed';
+
+/**
+ * Build optimized PendingStop[] from confirmed locations.
+ */
+function buildPendingStops(
+  locations: LocationExtractionWithLocation[],
+  options?: { suggestedDays?: Record<string, number>; highlights?: Record<string, string[]> }
+): PendingStop[] {
+  const routable: (RoutableLocation & { loc: LocationExtractionWithLocation })[] = locations
+    .filter((l) => l.resolvedLocation)
+    .map((l) => ({
+      id: l.resolvedLocation!.locationId,
+      lat: l.resolvedLocation!.lat,
+      lng: l.resolvedLocation!.lng,
+      loc: l,
+    }));
+
+  const optimized = optimizeRoute(routable);
+
+  return optimized.map((r, i) => {
+    const distanceToNext =
+      i < optimized.length - 1
+        ? Math.round(haversineDistance(r, optimized[i + 1]) * 100) / 100
+        : null;
+
+    const locId = r.loc.resolvedLocation!.locationId;
+
+    return {
+      tempId: `pending-${r.loc.id}-${i}`,
+      orderIndex: i,
+      distanceToNextKm: distanceToNext,
+      userNotes: null,
+      locationId: locId,
+      location: {
+        id: locId,
+        name: r.loc.resolvedLocation!.name,
+        lat: r.loc.resolvedLocation!.lat,
+        lng: r.loc.resolvedLocation!.lng,
+        placeId: r.loc.resolvedLocation!.placeId,
+        category: r.loc.resolvedLocation!.category,
+        city: r.loc.resolvedLocation!.city ?? null,
+        country: r.loc.resolvedLocation!.country ?? null,
+      },
+      suggestedDays: r.loc.suggestedDays ?? options?.suggestedDays?.[locId],
+      highlights: r.loc.highlights ?? options?.highlights?.[locId],
+    };
+  });
+}
 
 export default function ProcessingScreen() {
   const { jobId, tripId, tripName, url } = useLocalSearchParams<{
@@ -26,7 +75,7 @@ export default function ProcessingScreen() {
   const { user } = useAuth();
   const { jobStatus, submitReel, submitError, startPolling, stopPolling } = useProcessReel();
   const { fetchLocations, confirmAll } = useLocations();
-  const { setPending } = usePendingItinerary();
+  const { setPendingReel } = usePendingItinerary();
   const [isCreatingItinerary, setIsCreatingItinerary] = useState(false);
   const [submitPhase, setSubmitPhase] = useState<SubmitPhase>('idle');
   const [activeJobId, setActiveJobId] = useState<string | null>(jobId ?? null);
@@ -75,77 +124,166 @@ export default function ProcessingScreen() {
     if (status !== 'completed' || autoNavigateRef.current || !jobStatus?.result) return;
     autoNavigateRef.current = true;
 
-    const reelId = jobStatus.result.reelId;
+    const result = jobStatus.result as JobResult;
+    const reelId = result.reelId;
+    const reelType: ReelType = result.reelType || 'single-day';
     setIsCreatingItinerary(true);
 
     (async () => {
       try {
         await fetchLocations(reelId);
-        const result = await confirmAll(reelId, tripId);
+        const confirmResult = await confirmAll(reelId, tripId);
 
-        if (result.error || !result.confirmedLocations || result.confirmedLocations.length === 0) {
-          Alert.alert('Error', result.error || 'No confirmed locations found');
+        if (confirmResult.error || !confirmResult.confirmedLocations || confirmResult.confirmedLocations.length === 0) {
+          Alert.alert('Error', confirmResult.error || 'No confirmed locations found');
           autoNavigateRef.current = false;
           setIsCreatingItinerary(false);
           return;
         }
 
-        // Build optimized pending stops locally
-        const routable: (RoutableLocation & { loc: LocationExtractionWithLocation })[] = result.confirmedLocations
-          .filter((l) => l.resolvedLocation)
-          .map((l) => ({
-            id: l.resolvedLocation!.locationId,
-            lat: l.resolvedLocation!.lat,
-            lng: l.resolvedLocation!.lng,
-            loc: l,
-          }));
-
-        const optimized = optimizeRoute(routable);
-
-        const pendingStops: PendingStop[] = optimized.map((r, i) => {
-          const distanceToNext =
-            i < optimized.length - 1
-              ? Math.round(haversineDistance(r, optimized[i + 1]) * 100) / 100
-              : null;
-
-          return {
-            tempId: `pending-${r.loc.id}-${i}`,
-            orderIndex: i,
-            distanceToNextKm: distanceToNext,
-            userNotes: null,
-            locationId: r.loc.resolvedLocation!.locationId,
-            location: {
-              id: r.loc.resolvedLocation!.locationId,
-              name: r.loc.resolvedLocation!.name,
-              lat: r.loc.resolvedLocation!.lat,
-              lng: r.loc.resolvedLocation!.lng,
-              placeId: r.loc.resolvedLocation!.placeId,
-              category: r.loc.resolvedLocation!.category,
-              city: r.loc.resolvedLocation!.city ?? null,
-              country: r.loc.resolvedLocation!.country ?? null,
-            },
-          };
-        });
-
-        setPending({
-          tripId,
-          reelId,
-          itineraryName: `${tripName || 'Trip'} Itinerary`,
-          plannedDate: null,
-          stops: pendingStops,
-        });
-
-        router.replace({
-          pathname: '/itinerary/[id]',
-          params: { id: 'new', tripId },
-        });
+        if (reelType === 'multi-day' && result.dayGroups) {
+          handleMultiDay(reelId, reelType, result.dayGroups, confirmResult.confirmedLocations);
+        } else if (reelType === 'destination-guide' && result.destinations) {
+          handleDestinationGuide(reelId, reelType, result.destinations, confirmResult.confirmedLocations);
+        } else {
+          handleSingleDay(reelId, confirmResult.confirmedLocations);
+        }
       } catch {
         Alert.alert('Error', 'Something went wrong creating the itinerary');
         autoNavigateRef.current = false;
         setIsCreatingItinerary(false);
       }
     })();
-  }, [status, jobStatus?.result, tripId, tripName, fetchLocations, confirmAll, setPending, router]);
+  }, [status, jobStatus?.result, tripId, tripName, fetchLocations, confirmAll, setPendingReel, router]);
+
+  /**
+   * Single-day: wrap stops in days: [{ dayNumber: 1, stops }]
+   */
+  function handleSingleDay(
+    reelId: string,
+    confirmedLocations: LocationExtractionWithLocation[]
+  ) {
+    const pendingStops = buildPendingStops(confirmedLocations);
+
+    setPendingReel({
+      reelType: 'single-day',
+      tripId,
+      reelId,
+      tripName: tripName || 'Trip',
+      itineraryName: `${tripName || 'Trip'} Itinerary`,
+      days: [{
+        dayNumber: 1,
+        name: null,
+        plannedDate: null,
+        stops: pendingStops,
+      }],
+    });
+
+    router.replace({
+      pathname: '/itinerary/[id]',
+      params: { id: 'new', tripId },
+    });
+  }
+
+  /**
+   * Multi-day: group by day, optimize per group, build days[]
+   */
+  function handleMultiDay(
+    reelId: string,
+    reelType: ReelType,
+    dayGroups: DayGroup[],
+    confirmedLocations: LocationExtractionWithLocation[]
+  ) {
+    // Build a map of location extraction by rawText for lookup
+    const locByRawText = new Map<string, LocationExtractionWithLocation>();
+    for (const loc of confirmedLocations) {
+      locByRawText.set(loc.rawText, loc);
+    }
+
+    const days: PendingDay[] = dayGroups.map((group) => {
+      // Match day group locations to confirmed extractions
+      const dayLocations: LocationExtractionWithLocation[] = [];
+      for (const loc of group.locations) {
+        const matched = locByRawText.get(loc.rawText);
+        if (matched) {
+          dayLocations.push(matched);
+        }
+      }
+
+      const pendingStops = buildPendingStops(dayLocations);
+
+      return {
+        dayNumber: group.dayNumber,
+        name: `Day ${group.dayNumber}`,
+        plannedDate: null,
+        stops: pendingStops,
+      };
+    });
+
+    setPendingReel({
+      reelType,
+      tripId,
+      reelId,
+      tripName: tripName || 'Trip',
+      itineraryName: `${tripName || 'Trip'} Itinerary`,
+      days,
+    });
+
+    router.replace({
+      pathname: '/itinerary/[id]',
+      params: { id: 'new', tripId },
+    });
+  }
+
+  /**
+   * Destination-guide: build stops with extra metadata, wrap in 1 day
+   */
+  function handleDestinationGuide(
+    reelId: string,
+    reelType: ReelType,
+    destinations: ExtractedDestination[],
+    confirmedLocations: LocationExtractionWithLocation[]
+  ) {
+    // Build suggestedDays and highlights maps from destinations
+    const suggestedDaysMap: Record<string, number> = {};
+    const highlightsMap: Record<string, string[]> = {};
+    for (const dest of destinations) {
+      if (dest.resolvedLocation) {
+        // Match by placeId
+        const matched = confirmedLocations.find(
+          (l) => l.resolvedLocation?.placeId === dest.resolvedLocation?.placeId
+        );
+        if (matched?.resolvedLocation) {
+          suggestedDaysMap[matched.resolvedLocation.locationId] = dest.suggestedDays;
+          highlightsMap[matched.resolvedLocation.locationId] = dest.highlights;
+        }
+      }
+    }
+
+    const pendingStops = buildPendingStops(confirmedLocations, {
+      suggestedDays: suggestedDaysMap,
+      highlights: highlightsMap,
+    });
+
+    setPendingReel({
+      reelType,
+      tripId,
+      reelId,
+      tripName: tripName || 'Trip',
+      itineraryName: `${tripName || 'Trip'} Guide`,
+      days: [{
+        dayNumber: 1,
+        name: null,
+        plannedDate: null,
+        stops: pendingStops,
+      }],
+    });
+
+    router.replace({
+      pathname: '/itinerary/[id]',
+      params: { id: 'new', tripId },
+    });
+  }
 
   const handleTryAgain = () => {
     if (url) {

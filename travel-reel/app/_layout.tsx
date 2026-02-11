@@ -189,15 +189,6 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
-                name="locations"
-                options={{
-                  headerShown: true,
-                  headerStyle: { backgroundColor: colors.light.background },
-                  headerTintColor: colors.light.primary,
-                  headerShadowVisible: false,
-                }}
-              />
-              <Stack.Screen
                 name="itinerary/[id]"
                 options={{
                   headerShown: true,

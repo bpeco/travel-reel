@@ -1,9 +1,14 @@
 import OpenAI from 'openai';
 import { getEnv } from '../config/env';
 import { withRetry } from '../utils/retry';
+import { ReelType } from './classification.service';
 import {
   LOCATION_EXTRACTION_SYSTEM_PROMPT,
   buildLocationExtractionUserPrompt,
+  MULTI_DAY_EXTRACTION_SYSTEM_PROMPT,
+  buildMultiDayExtractionUserPrompt,
+  DESTINATION_GUIDE_EXTRACTION_SYSTEM_PROMPT,
+  buildDestinationGuideExtractionUserPrompt,
 } from '../prompts/location-extraction';
 
 let _openai: OpenAI | null = null;
@@ -15,84 +20,229 @@ function getOpenAI(): OpenAI {
   return _openai;
 }
 
+export interface ExtractedLocationItem {
+  name: string;
+  category: string;
+  context: string;
+  dayNumber?: number;
+}
+
+export interface ExtractedDestinationItem {
+  name: string;
+  country: string;
+  suggestedDays: number;
+  highlights: string[];
+  context: string;
+}
+
 export interface ExtractionResult {
   isTravelRelated: boolean;
-  locations: Array<{
-    name: string;
-    category: string;
-    context: string;
-  }>;
+  locations: ExtractedLocationItem[];
+  destinations?: ExtractedDestinationItem[];
+  recommendedStartLocationName?: string;
 }
+
+// --- Single-day extraction (existing behavior) ---
+
+const SINGLE_DAY_TOOL: OpenAI.Chat.Completions.ChatCompletionTool = {
+  type: 'function',
+  function: {
+    name: 'extract_locations',
+    description: 'Extract travel locations from a video transcript',
+    parameters: {
+      type: 'object',
+      properties: {
+        is_travel_related: {
+          type: 'boolean',
+          description: 'Whether the transcript is about travel',
+        },
+        locations: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              name: {
+                type: 'string',
+                description: 'Exact name of the location',
+              },
+              category: {
+                type: 'string',
+                description:
+                  'Category: restaurant, hotel, landmark, beach, park, museum, cafe, bar, shop, or other',
+              },
+              context: {
+                type: 'string',
+                description:
+                  'A concise tip or recommendation the video creator mentioned about this place. Empty string if nothing specific was said.',
+              },
+            },
+            required: ['name', 'category', 'context'],
+          },
+        },
+        recommended_start: {
+          type: 'string',
+          description:
+            'The name of the location that should be the recommended starting point - the most iconic or must-see attraction. Must match exactly one of the location names in the locations array. Null if no locations or unclear.',
+        },
+      },
+      required: ['is_travel_related', 'locations'],
+    },
+  },
+};
+
+// --- Multi-day extraction tool ---
+
+const MULTI_DAY_TOOL: OpenAI.Chat.Completions.ChatCompletionTool = {
+  type: 'function',
+  function: {
+    name: 'extract_locations',
+    description: 'Extract travel locations from a multi-day trip transcript, grouped by day',
+    parameters: {
+      type: 'object',
+      properties: {
+        is_travel_related: {
+          type: 'boolean',
+          description: 'Whether the transcript is about travel',
+        },
+        locations: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              name: {
+                type: 'string',
+                description: 'Exact name of the location',
+              },
+              category: {
+                type: 'string',
+                description:
+                  'Category: restaurant, hotel, landmark, beach, park, museum, cafe, bar, shop, or other',
+              },
+              context: {
+                type: 'string',
+                description:
+                  'A concise tip or recommendation about this place. Empty string if nothing specific was said.',
+              },
+              day_number: {
+                type: 'integer',
+                description: 'The day number this location belongs to (1-based)',
+              },
+            },
+            required: ['name', 'category', 'context', 'day_number'],
+          },
+        },
+        recommended_starts_by_day: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              day_number: {
+                type: 'integer',
+                description: 'The day number (1-based)',
+              },
+              location_name: {
+                type: 'string',
+                description:
+                  'The name of the location that should be the recommended starting point for this day - the most iconic or must-see attraction. Must match exactly one of the location names for this day. Null if no locations or unclear.',
+              },
+            },
+            required: ['day_number', 'location_name'],
+          },
+          description: 'Recommended starting location for each day',
+        },
+      },
+      required: ['is_travel_related', 'locations'],
+    },
+  },
+};
+
+// --- Destination-guide extraction tool ---
+
+const DESTINATION_GUIDE_TOOL: OpenAI.Chat.Completions.ChatCompletionTool = {
+  type: 'function',
+  function: {
+    name: 'extract_destinations',
+    description: 'Extract destination cities/towns/regions from a travel guide transcript',
+    parameters: {
+      type: 'object',
+      properties: {
+        is_travel_related: {
+          type: 'boolean',
+          description: 'Whether the transcript is about travel',
+        },
+        destinations: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              name: {
+                type: 'string',
+                description: 'City/town/region name (include country for disambiguation)',
+              },
+              country: {
+                type: 'string',
+                description: 'The country this destination belongs to',
+              },
+              suggested_days: {
+                type: 'integer',
+                description: 'How many days the creator suggests spending (default 1)',
+              },
+              highlights: {
+                type: 'array',
+                items: { type: 'string' },
+                description: 'Key attractions or activities mentioned for this destination',
+              },
+              context: {
+                type: 'string',
+                description: 'Concise tip or recommendation about this destination',
+              },
+            },
+            required: ['name', 'country', 'suggested_days', 'highlights', 'context'],
+          },
+        },
+      },
+      required: ['is_travel_related', 'destinations'],
+    },
+  },
+};
 
 export async function extractLocations(
   transcript: string,
-  country?: string
+  reelType: ReelType = 'single-day',
+  country?: string,
+  dayCount?: number,
+  subtitleText?: string
 ): Promise<ExtractionResult> {
+  if (reelType === 'destination-guide') {
+    return extractDestinations(transcript, country, subtitleText);
+  }
+
+  const isMultiDay = reelType === 'multi-day';
+  const systemPrompt = isMultiDay
+    ? MULTI_DAY_EXTRACTION_SYSTEM_PROMPT
+    : LOCATION_EXTRACTION_SYSTEM_PROMPT;
+  const userPrompt = isMultiDay
+    ? buildMultiDayExtractionUserPrompt(transcript, country, dayCount, subtitleText)
+    : buildLocationExtractionUserPrompt(transcript, country, subtitleText);
+  const tool = isMultiDay ? MULTI_DAY_TOOL : SINGLE_DAY_TOOL;
+
   const result = await withRetry(
     async () => {
       const response = await getOpenAI().chat.completions.create({
-        model: 'gpt-4o-mini',
+        model: 'gpt-4.1-mini',
+        temperature: 0,
         messages: [
-          {
-            role: 'system',
-            content: LOCATION_EXTRACTION_SYSTEM_PROMPT,
-          },
-          {
-            role: 'user',
-            content: buildLocationExtractionUserPrompt(transcript, country),
-          },
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
         ],
-        tools: [
-          {
-            type: 'function',
-            function: {
-              name: 'extract_locations',
-              description: 'Extract travel locations from a video transcript',
-              parameters: {
-                type: 'object',
-                properties: {
-                  is_travel_related: {
-                    type: 'boolean',
-                    description: 'Whether the transcript is about travel',
-                  },
-                  locations: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        name: {
-                          type: 'string',
-                          description: 'Exact name of the location',
-                        },
-                        category: {
-                          type: 'string',
-                          description:
-                            'Category: restaurant, hotel, landmark, beach, park, museum, cafe, bar, shop, or other',
-                        },
-                        context: {
-                          type: 'string',
-                          description:
-                            'A concise tip or recommendation the video creator mentioned about this place. Empty string if nothing specific was said.',
-                        },
-                      },
-                      required: ['name', 'category', 'context'],
-                    },
-                  },
-                },
-                required: ['is_travel_related', 'locations'],
-              },
-            },
-          },
-        ],
+        tools: [tool],
         tool_choice: {
           type: 'function',
           function: { name: 'extract_locations' },
         },
       });
 
-      // Extract function call result
       const toolCalls = response.choices[0]?.message?.tool_calls;
-
       if (!toolCalls || toolCalls.length === 0) {
         throw new Error('No function call response from OpenAI');
       }
@@ -104,19 +254,165 @@ export async function extractLocations(
         );
       }
 
-      // Parse the JSON arguments
       const args = JSON.parse(functionCall.function.arguments) as {
         is_travel_related: boolean;
         locations: Array<{
           name: string;
           category: string;
           context: string;
+          day_number?: number;
+        }>;
+        recommended_start?: string | null;
+        recommended_starts_by_day?: Array<{
+          day_number: number;
+          location_name: string | null;
         }>;
       };
 
+      // Validate recommended_start (single-day) or recommended_starts_by_day (multi-day)
+      let validatedRecommendedStart: string | undefined;
+
+      if (isMultiDay && args.recommended_starts_by_day && args.recommended_starts_by_day.length > 0) {
+        // Multi-day validation: validate each day's recommended start
+        // For now, just validate and log - the current return structure doesn't support per-day recommendations
+        args.recommended_starts_by_day.forEach((dayRec) => {
+          const dayLocations = args.locations.filter((loc) => loc.day_number === dayRec.day_number);
+          const dayLocationNames = dayLocations.map((loc) => loc.name);
+
+          if (dayRec.location_name && !dayLocationNames.includes(dayRec.location_name)) {
+            console.warn(
+              `[Location Extraction] Multi-day: LLM returned recommended_start="${dayRec.location_name}" for day ${dayRec.day_number} which does not match any extracted location for that day.`
+            );
+          }
+        });
+
+        // Use the first day's recommendation as the overall recommended start (if valid)
+        const firstDayRec = args.recommended_starts_by_day[0];
+        const firstDayLocations = args.locations.filter((loc) => loc.day_number === firstDayRec.day_number);
+        const firstDayLocationNames = firstDayLocations.map((loc) => loc.name);
+
+        if (firstDayRec.location_name && firstDayLocationNames.includes(firstDayRec.location_name)) {
+          validatedRecommendedStart = firstDayRec.location_name;
+        }
+      } else if (args.recommended_start && args.locations.length > 0) {
+        // Single-day validation
+        const locationNames = args.locations.map((loc) => loc.name);
+        if (locationNames.includes(args.recommended_start)) {
+          // Valid match
+          validatedRecommendedStart = args.recommended_start;
+        } else {
+          // No match - apply fallback logic
+          console.warn(
+            `[Location Extraction] LLM returned recommended_start="${args.recommended_start}" which does not match any extracted location. Applying fallback.`
+          );
+
+          // Priority categories for tourist attractions
+          const priorityCategories = ['landmark', 'museum', 'monument', 'beach', 'park'];
+
+          // Try to find a location with a priority category
+          const priorityLocation = args.locations.find((loc) =>
+            priorityCategories.includes(loc.category.toLowerCase())
+          );
+
+          if (priorityLocation) {
+            validatedRecommendedStart = priorityLocation.name;
+            console.warn(
+              `[Location Extraction] Fallback: using first priority category location "${validatedRecommendedStart}"`
+            );
+          } else if (args.locations.length > 0) {
+            // Fallback to first location
+            validatedRecommendedStart = args.locations[0].name;
+            console.warn(
+              `[Location Extraction] Fallback: using first location "${validatedRecommendedStart}"`
+            );
+          } else {
+            // No locations available
+            validatedRecommendedStart = undefined;
+          }
+        }
+      }
+
       return {
         isTravelRelated: args.is_travel_related,
-        locations: args.locations,
+        locations: args.locations.map((loc) => ({
+          name: loc.name,
+          category: loc.category,
+          context: loc.context,
+          dayNumber: loc.day_number,
+        })),
+        recommendedStartLocationName: validatedRecommendedStart,
+      };
+    },
+    { maxAttempts: 3, baseDelayMs: 2000 }
+  );
+
+  return result;
+}
+
+async function extractDestinations(
+  transcript: string,
+  country?: string,
+  subtitleText?: string
+): Promise<ExtractionResult> {
+  const result = await withRetry(
+    async () => {
+      const response = await getOpenAI().chat.completions.create({
+        model: 'gpt-4.1-mini',
+        temperature: 0,
+        messages: [
+          { role: 'system', content: DESTINATION_GUIDE_EXTRACTION_SYSTEM_PROMPT },
+          { role: 'user', content: buildDestinationGuideExtractionUserPrompt(transcript, country, subtitleText) },
+        ],
+        tools: [DESTINATION_GUIDE_TOOL],
+        tool_choice: {
+          type: 'function',
+          function: { name: 'extract_destinations' },
+        },
+      });
+
+      const toolCalls = response.choices[0]?.message?.tool_calls;
+      if (!toolCalls || toolCalls.length === 0) {
+        throw new Error('No function call response from OpenAI');
+      }
+
+      const functionCall = toolCalls[0];
+      if (functionCall.function.name !== 'extract_destinations') {
+        throw new Error(
+          `Unexpected function called: ${functionCall.function.name}`
+        );
+      }
+
+      const args = JSON.parse(functionCall.function.arguments) as {
+        is_travel_related: boolean;
+        destinations: Array<{
+          name: string;
+          country: string;
+          suggested_days: number;
+          highlights: string[];
+          context: string;
+        }>;
+      };
+
+      // Map destinations into the locations array format for geocoding,
+      // and also return them as destinations for metadata
+      const destinations: ExtractedDestinationItem[] = args.destinations.map((d) => ({
+        name: d.name,
+        country: d.country,
+        suggestedDays: d.suggested_days,
+        highlights: d.highlights,
+        context: d.context,
+      }));
+
+      const locations: ExtractedLocationItem[] = args.destinations.map((d) => ({
+        name: d.name,
+        category: 'landmark', // cities geocode best as landmarks
+        context: d.context,
+      }));
+
+      return {
+        isTravelRelated: args.is_travel_related,
+        locations,
+        destinations,
       };
     },
     { maxAttempts: 3, baseDelayMs: 2000 }

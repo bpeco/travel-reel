@@ -159,6 +159,7 @@ describe('useProcessReel', () => {
             reelId: 'reel-1',
             transcript: 'test',
             isTravelReel: true,
+            reelType: 'single-day',
             locations: [],
           },
         },
@@ -203,7 +204,7 @@ describe('useProcessReel', () => {
         callCount++;
         if (callCount >= 3) {
           return {
-            data: { status: 'completed' as const, result: { reelId: 'r1', transcript: 't', locations: [] } },
+            data: { status: 'completed' as const, result: { reelId: 'r1', transcript: 't', reelType: 'single-day', locations: [] } },
             error: null,
             status: 200,
           };
@@ -267,6 +268,7 @@ describe('useProcessReel', () => {
       // No more calls after stopping
       expect(mockApi.getJobStatus.mock.calls.length).toBe(callsBefore);
     });
+
   });
 
   describe('reset', () => {

@@ -1,0 +1,4 @@
+PluginError: Unable to resolve a valid config plugin for react-native-maps.
+• No "app.plugin.js" file found in react-native-maps: config plugins are typically exported from an "app.plugin.js" file in the package root.
+• main export of react-native-maps does not appear to be a config plugin: the following error was thrown when importing /Users/Bauti/Development/TravelReel/travel-reel/node_modules/react-native-maps/lib/index.js: Unexpected token '<'
+Verify that react-native-maps includes a config plugin. If it does not, then remove the entry from plugins in your app config file. Learn more: https://docs.expo.dev/guides/config-plugins/

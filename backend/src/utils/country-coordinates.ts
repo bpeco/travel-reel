@@ -157,6 +157,18 @@ const COUNTRY_BOUNDS: Record<string, CountryBounds> = {
 };
 
 /**
+ * Check if a coordinate falls within the given bounds.
+ */
+export function isLocationInBounds(lat: number, lng: number, bounds: CountryBounds): boolean {
+  return (
+    lat >= bounds.low.latitude &&
+    lat <= bounds.high.latitude &&
+    lng >= bounds.low.longitude &&
+    lng <= bounds.high.longitude
+  );
+}
+
+/**
  * Get the bounding box for a country name. Case-insensitive lookup.
  * Returns null if the country is not in the lookup table.
  */

@@ -1,9 +1,34 @@
 # Batch 2 Progress Tracker
 
 ## Status: IN PROGRESS
-**Total Features:** 5 (with sub-features)
-**Completed:** 2/5
-**Last Updated:** 2026-02-07
+**Total Features:** 6 (with sub-features)
+**Completed:** 3/6
+**Last Updated:** 2026-02-10
+
+---
+
+## Backend Migration: gpt-4o-mini → gpt-4.1-mini + Recommended Start Location
+- **Status:** Complete
+- **Subagent:** backend-developer
+- **Files Modified:**
+  - backend/src/agent/graph.ts
+  - backend/src/agent/session.ts
+  - backend/src/services/location-extraction.service.ts (interface update)
+  - backend/src/utils/routing.ts
+  - backend/src/services/supabase.service.ts
+  - backend/src/services/itinerary.service.ts
+  - backend/src/routes/process-reel.ts
+- **Tests:** 74 passed (24 routing tests + 50 itinerary integration tests)
+- **Completion Criteria:**
+  - [x] Scout AI migrated to gpt-4.1-mini (graph.ts, session.ts)
+  - [x] Location extraction service already migrated (AI Engineer)
+  - [x] Routing algorithm supports optional startIndex parameter
+  - [x] Added updateRecommendedStart/getRecommendedStart to supabase service
+  - [x] process-reel saves recommendedStartLocationName to DB after geocoding
+  - [x] createItinerary uses recommended start when optimizing route
+  - [x] Backward compatible (all existing tests pass)
+  - [x] New tests for startIndex parameter (5 new tests)
+  - [x] Integration tests pass
 
 ---
 
@@ -172,6 +197,53 @@
   - [ ] No confirm button (only in locations flow)
   - [ ] No distance display
   - [ ] No checkboxes in view mode
+
+---
+
+## Feature 6: Embedded Maps
+- **Status:** Complete
+- **Last Updated:** 2026-02-10
+
+### 6.1: Install & Configure react-native-maps
+- **Status:** Complete
+- **Files:** package.json (react-native-maps added), app.json (plugin config)
+- **Note:** Requires EAS build after. Google Maps API key must be set in app.json.
+
+### 6.2: Backend — GET /itineraries?includeStops=true
+- **Status:** Complete
+- **Files:** itinerary.service.ts (getItinerariesWithStopsForTrip), itineraries.ts (route), api.types.ts (backend)
+- **Tests:** 3 new integration tests (backend/tests/integration/itineraries.test.ts)
+- **Completion Criteria:**
+  - [x] includeStops=true returns stops with locations per itinerary
+  - [x] Without flag, backward-compatible (no stops)
+  - [x] Haversine distances computed between stops
+
+### 6.3: Frontend Types + API Client + Colors
+- **Status:** Complete
+- **Files:** types/api.types.ts (ItinerarySummaryWithStops), services/api.ts (getItinerariesWithStops), constants/colors.ts (itineraryPalette)
+- **Completion Criteria:**
+  - [x] ItinerarySummaryWithStops type extending ItinerarySummary
+  - [x] getItinerariesWithStops API method
+  - [x] 10-color itinerary palette
+
+### 6.4: Map Components (4 new)
+- **Status:** Complete
+- **Files:** CustomMapMarker.tsx, MapViewContainer.tsx, ItineraryMapView.tsx, TripMapView.tsx, features/index.ts
+- **Tests:** 17 tests (5 CustomMapMarker + 5 ItineraryMapView + 7 TripMapView)
+- **Completion Criteria:**
+  - [x] CustomMapMarker: numbered circle with category colors
+  - [x] MapViewContainer: shared wrapper with fitToCoordinates + empty state
+  - [x] ItineraryMapView: single itinerary markers + polyline
+  - [x] TripMapView: multi-itinerary color-coded map + legend
+
+### 6.5: Screen Integration
+- **Status:** Complete
+- **Files:** itinerary/[id].tsx, trip/[id].tsx
+- **Completion Criteria:**
+  - [x] Itinerary detail: map renders outside ScrollView (gesture conflict fix)
+  - [x] Trip detail: lazy-loads stops on map tab tap
+  - [x] Map placeholders replaced with real maps
+  - [x] TypeScript narrowing issues in ternary branches fixed
 
 ---
 

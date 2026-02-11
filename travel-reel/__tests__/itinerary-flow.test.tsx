@@ -52,9 +52,10 @@ jest.mock('../hooks/useAuth', () => ({
 // Mock usePendingItinerary
 jest.mock('../contexts/PendingItineraryContext', () => ({
   usePendingItinerary: () => ({
-    pending: null,
-    setPending: jest.fn(),
+    pendingReel: null,
+    setPendingReel: jest.fn(),
     clearPending: jest.fn(),
+    updateDayStops: jest.fn(),
   }),
 }));
 
@@ -120,8 +121,15 @@ const mockItinerary = {
   reelId: 'reel-1',
   tripId: 'trip-1',
   createdAt: '2026-01-01T00:00:00.000Z',
-  plannedDate: null,
-  stops: mockStops,
+  days: [
+    {
+      id: 'day-1',
+      dayNumber: 1,
+      name: null,
+      plannedDate: null,
+      stops: mockStops,
+    },
+  ],
 };
 
 describe('ItineraryScreen', () => {
@@ -299,7 +307,7 @@ describe('ItineraryScreen', () => {
     mockUseItinerary.mockReturnValue({
       itinerary: {
         ...mockItinerary,
-        stops: manyStops,
+        days: [{ ...mockItinerary.days[0], stops: manyStops }],
       },
       loading: false,
       error: null,

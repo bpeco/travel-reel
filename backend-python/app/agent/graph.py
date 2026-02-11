@@ -1,0 +1,65 @@
+"""LangGraph StateGraph for the Scout AI agent."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from langchain_core.messages import AIMessage, SystemMessage
+from langchain_openai import ChatOpenAI
+from langgraph.graph import StateGraph
+from langgraph.prebuilt import ToolNode
+
+from app.agent.prompts import SYSTEM_PROMPT
+from app.agent.state import AgentState
+from app.agent.tools.add_stop import add_stop_to_itinerary
+from app.agent.tools.get_itinerary_details import get_itinerary_details
+from app.agent.tools.get_trip_details import get_trip_details
+from app.agent.tools.get_user_trips import get_user_trips
+from app.agent.tools.remove_stop import remove_stop_from_itinerary
+from app.agent.tools.search_nearby_places import search_nearby_places
+
+all_tools = [
+    get_user_trips,
+    get_trip_details,
+    get_itinerary_details,
+    search_nearby_places,
+    add_stop_to_itinerary,
+    remove_stop_from_itinerary,
+]
+
+llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.7).bind_tools(all_tools)
+
+
+async def agent_node(state: AgentState, config: dict[str, Any] | None = None) -> dict:
+    """Invoke the LLM with system prompt + conversation messages."""
+    messages = state["messages"]
+    response = await llm.ainvoke(
+        [SystemMessage(content=SYSTEM_PROMPT), *messages],
+        config=config,
+    )
+    return {"messages": [response]}
+
+
+def should_continue(state: AgentState) -> str:
+    """Decide whether to call tools or end."""
+    last_message = state["messages"][-1]
+    if (
+        isinstance(last_message, AIMessage)
+        and hasattr(last_message, "tool_calls")
+        and last_message.tool_calls
+    ):
+        return "tools"
+    return "__end__"
+
+
+# Build the graph
+tool_node = ToolNode(all_tools)
+
+workflow = StateGraph(AgentState)
+workflow.add_node("agent", agent_node)
+workflow.add_node("tools", tool_node)
+workflow.set_entry_point("agent")
+workflow.add_conditional_edges("agent", should_continue, {"tools": "tools", "__end__": "__end__"})
+workflow.add_edge("tools", "agent")
+
+graph = workflow.compile()

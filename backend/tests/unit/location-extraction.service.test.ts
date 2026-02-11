@@ -70,7 +70,7 @@ describe('Location Extraction Service', () => {
 
     expect(mockCreate).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: 'gpt-4o-mini',
+        model: 'gpt-4.1-mini',
         tool_choice: {
           type: 'function',
           function: { name: 'extract_locations' },

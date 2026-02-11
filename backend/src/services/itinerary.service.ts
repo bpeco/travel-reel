@@ -1,7 +1,7 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { getEnv } from '../config/env';
 import { optimizeRoute, haversineDistance, RoutableLocation } from '../utils/routing';
-import { upsertLocation } from './supabase.service';
+import { upsertLocation, getRecommendedStart } from './supabase.service';
 
 let _supabase: SupabaseClient | null = null;
 
@@ -30,6 +30,14 @@ export interface ItineraryStop {
   };
 }
 
+export interface ItineraryDayResponse {
+  id: string;
+  dayNumber: number;
+  name: string | null;
+  plannedDate: string | null;
+  stops: ItineraryStop[];
+}
+
 export interface ItineraryResponse {
   id: string;
   name: string;
@@ -37,8 +45,7 @@ export interface ItineraryResponse {
   reelId: string | null;
   tripId: string;
   createdAt: string;
-  plannedDate: string | null;
-  stops: ItineraryStop[];
+  days: ItineraryDayResponse[];
 }
 
 export interface ItinerarySummaryResponse {
@@ -47,13 +54,74 @@ export interface ItinerarySummaryResponse {
   status: string;
   createdAt: string;
   reelId: string | null;
-  plannedDate: string | null;
+  dayCount: number;
   categories: string[];
   stopCount: number;
 }
 
+// Helper: compute distances between consecutive stops
+function computeDistances(stops: ItineraryStop[]): ItineraryStop[] {
+  return stops.map((s, i) => {
+    if (i < stops.length - 1) {
+      const next = stops[i + 1];
+      return {
+        ...s,
+        distanceToNextKm:
+          Math.round(
+            haversineDistance(
+              { lat: s.location.lat, lng: s.location.lng },
+              { lat: next.location.lat, lng: next.location.lng }
+            ) * 100
+          ) / 100,
+      };
+    }
+    return { ...s, distanceToNextKm: null };
+  });
+}
+
+// Helper: build ItineraryStop[] from raw DB rows
+type StopRow = {
+  id: string;
+  order_index: number;
+  user_notes: string | null;
+  day_id: string | null;
+  locations: {
+    id: string;
+    name: string;
+    lat: number;
+    lng: number;
+    google_place_id: string;
+    category: string;
+    city: string | null;
+    country: string | null;
+  } | null;
+};
+
+function mapStopRows(rows: StopRow[]): ItineraryStop[] {
+  const stops: ItineraryStop[] = rows
+    .filter((s) => s.locations !== null)
+    .map((s) => ({
+      id: s.id,
+      orderIndex: s.order_index,
+      distanceToNextKm: null,
+      userNotes: s.user_notes || null,
+      location: {
+        id: s.locations!.id,
+        name: s.locations!.name,
+        lat: s.locations!.lat,
+        lng: s.locations!.lng,
+        placeId: s.locations!.google_place_id,
+        category: s.locations!.category,
+        city: s.locations!.city,
+        country: s.locations!.country,
+      },
+    }));
+  return computeDistances(stops);
+}
+
 /**
  * Create an optimized itinerary from confirmed location extractions.
+ * Creates 1 itinerary with 1 day containing all stops.
  */
 export async function createItinerary(params: {
   reelId: string;
@@ -102,7 +170,6 @@ export async function createItinerary(params: {
     throw new Error(`Failed to fetch extractions: ${extError.message}`);
   }
 
-  // Type assertion for Supabase join
   type ExtractionRow = {
     id: string;
     resolved_location_id: string;
@@ -136,15 +203,21 @@ export async function createItinerary(params: {
       context: r.context,
     }));
 
-  const optimized = optimizeRoute(routable);
+  const recommendedStartName = await getRecommendedStart(params.reelId);
+  let startIndex: number | undefined;
 
-  // 4. Calculate distances between consecutive stops
-  const distances: (number | null)[] = optimized.map((loc, i) => {
-    if (i === optimized.length - 1) return null;
-    return Math.round(haversineDistance(loc, optimized[i + 1]) * 100) / 100;
-  });
+  if (recommendedStartName) {
+    startIndex = routable.findIndex(
+      (loc) => loc.locationData!.name === recommendedStartName
+    );
+    if (startIndex === -1) {
+      startIndex = undefined;
+    }
+  }
 
-  // 5. Create itinerary record
+  const optimized = optimizeRoute(routable, startIndex);
+
+  // 4. Create itinerary record
   const itineraryName = `${trip.name} Itinerary`;
   const { data: itinerary, error: itinError } = await supabase
     .from('itineraries')
@@ -154,16 +227,33 @@ export async function createItinerary(params: {
       name: itineraryName,
       status: 'draft',
     })
-    .select('id, name, status, reel_id, trip_id, created_at, planned_date')
+    .select('id, name, status, reel_id, trip_id, created_at')
     .single();
 
   if (itinError || !itinerary) {
     throw new Error(`Failed to create itinerary: ${itinError?.message}`);
   }
 
-  // 6. Insert stops in optimized order
+  // 5. Create default day
+  const { data: day, error: dayError } = await supabase
+    .from('itinerary_days')
+    .insert({
+      itinerary_id: itinerary.id,
+      day_number: 1,
+      name: null,
+      planned_date: null,
+    })
+    .select('id, day_number, name, planned_date')
+    .single();
+
+  if (dayError || !day) {
+    throw new Error(`Failed to create day: ${dayError?.message}`);
+  }
+
+  // 6. Insert stops in optimized order with day_id
   const stopInserts = optimized.map((loc, index) => ({
     itinerary_id: itinerary.id,
+    day_id: day.id,
     location_id: loc.id,
     order_index: index,
     user_notes: loc.context || null,
@@ -179,6 +269,11 @@ export async function createItinerary(params: {
   }
 
   // 7. Build response
+  const distances: (number | null)[] = optimized.map((loc, i) => {
+    if (i === optimized.length - 1) return null;
+    return Math.round(haversineDistance(loc, optimized[i + 1]) * 100) / 100;
+  });
+
   const stops: ItineraryStop[] = optimized.map((loc, index) => {
     const insertedStop = insertedStops?.find((s) => s.order_index === index);
     return {
@@ -206,13 +301,18 @@ export async function createItinerary(params: {
     reelId: itinerary.reel_id,
     tripId: itinerary.trip_id,
     createdAt: itinerary.created_at,
-    plannedDate: itinerary.planned_date,
-    stops,
+    days: [{
+      id: day.id,
+      dayNumber: day.day_number,
+      name: day.name,
+      plannedDate: day.planned_date,
+      stops,
+    }],
   };
 }
 
 /**
- * Fetch an itinerary with its stops (ordered).
+ * Fetch an itinerary with its days and stops (ordered).
  */
 export async function getItinerary(
   itineraryId: string,
@@ -224,7 +324,7 @@ export async function getItinerary(
   const { data: itinerary, error: itinError } = await supabase
     .from('itineraries')
     .select(`
-      id, name, status, reel_id, trip_id, created_at, planned_date,
+      id, name, status, reel_id, trip_id, created_at,
       trips!inner(user_id)
     `)
     .eq('id', itineraryId)
@@ -235,79 +335,63 @@ export async function getItinerary(
     throw new Error('Itinerary not found');
   }
 
-  // Check ownership
   const tripData = itinerary.trips as unknown as { user_id: string };
   if (tripData.user_id !== userId) {
     throw new Error('Access denied');
   }
 
-  // Fetch stops with locations
-  const { data: stops, error: stopsError } = await supabase
-    .from('stops')
-    .select(`
-      id, order_index, user_notes,
-      locations:location_id (
-        id, name, lat, lng, google_place_id, category, city, country
-      )
-    `)
+  // Fetch days
+  const { data: days, error: daysError } = await supabase
+    .from('itinerary_days')
+    .select('id, day_number, name, planned_date')
     .eq('itinerary_id', itineraryId)
     .is('deleted_at', null)
-    .is('removed_at', null)
-    .order('order_index', { ascending: true });
+    .order('day_number', { ascending: true });
 
-  if (stopsError) {
-    throw new Error(`Failed to fetch stops: ${stopsError.message}`);
+  if (daysError) {
+    throw new Error(`Failed to fetch days: ${daysError.message}`);
   }
 
-  type StopRow = {
-    id: string;
-    order_index: number;
-    user_notes: string | null;
-    locations: {
-      id: string;
-      name: string;
-      lat: number;
-      lng: number;
-      google_place_id: string;
-      category: string;
-      city: string | null;
-      country: string | null;
-    } | null;
-  };
+  const dayIds = (days || []).map((d) => d.id);
 
-  const stopRows = (stops as unknown as StopRow[]) || [];
+  // Fetch all stops for all days at once
+  let allStopRows: StopRow[] = [];
+  if (dayIds.length > 0) {
+    const { data: stops, error: stopsError } = await supabase
+      .from('stops')
+      .select(`
+        id, order_index, user_notes, day_id,
+        locations:location_id (
+          id, name, lat, lng, google_place_id, category, city, country
+        )
+      `)
+      .eq('itinerary_id', itineraryId)
+      .in('day_id', dayIds)
+      .is('deleted_at', null)
+      .is('removed_at', null)
+      .order('order_index', { ascending: true });
 
-  // Calculate distances
-  const mappedStops: ItineraryStop[] = stopRows
-    .filter((s) => s.locations !== null)
-    .map((s, i, arr) => {
-      const distanceToNext =
-        i < arr.length - 1 && arr[i + 1].locations
-          ? Math.round(
-              haversineDistance(
-                { lat: s.locations!.lat, lng: s.locations!.lng },
-                { lat: arr[i + 1].locations!.lat, lng: arr[i + 1].locations!.lng }
-              ) * 100
-            ) / 100
-          : null;
+    if (stopsError) {
+      throw new Error(`Failed to fetch stops: ${stopsError.message}`);
+    }
+    allStopRows = (stops as unknown as StopRow[]) || [];
+  }
 
-      return {
-        id: s.id,
-        orderIndex: s.order_index,
-        distanceToNextKm: distanceToNext,
-        userNotes: s.user_notes || null,
-        location: {
-          id: s.locations!.id,
-          name: s.locations!.name,
-          lat: s.locations!.lat,
-          lng: s.locations!.lng,
-          placeId: s.locations!.google_place_id,
-          category: s.locations!.category,
-          city: s.locations!.city,
-          country: s.locations!.country,
-        },
-      };
-    });
+  // Group stops by day_id
+  const stopsByDay: Record<string, StopRow[]> = {};
+  for (const row of allStopRows) {
+    const dayId = row.day_id || '';
+    if (!stopsByDay[dayId]) stopsByDay[dayId] = [];
+    stopsByDay[dayId].push(row);
+  }
+
+  const daysResponse: ItineraryDayResponse[] = (days || []).map((d) => ({
+    id: d.id,
+    dayNumber: d.day_number,
+    name: d.name,
+    plannedDate: d.planned_date,
+    stops: mapStopRows(stopsByDay[d.id] || []),
+  }));
 
   return {
     id: itinerary.id,
@@ -316,8 +400,7 @@ export async function getItinerary(
     reelId: itinerary.reel_id,
     tripId: itinerary.trip_id,
     createdAt: itinerary.created_at,
-    plannedDate: itinerary.planned_date,
-    stops: mappedStops,
+    days: daysResponse,
   };
 }
 
@@ -345,7 +428,7 @@ export async function getItinerariesForTrip(
 
   const { data, error } = await supabase
     .from('itineraries')
-    .select('id, name, status, created_at, reel_id, planned_date')
+    .select('id, name, status, created_at, reel_id')
     .eq('trip_id', tripId)
     .is('deleted_at', null)
     .order('created_at', { ascending: false });
@@ -356,11 +439,26 @@ export async function getItinerariesForTrip(
 
   const itineraryIds = (data || []).map((row) => row.id);
 
-  // Fetch unique categories and stop counts per itinerary from stops JOIN locations
+  // Fetch day counts per itinerary
+  const dayCountMap: Record<string, number> = {};
   const categoriesMap: Record<string, string[]> = {};
   const stopCountMap: Record<string, number> = {};
 
   if (itineraryIds.length > 0) {
+    // Day counts
+    const { data: daysData, error: daysError } = await supabase
+      .from('itinerary_days')
+      .select('itinerary_id')
+      .in('itinerary_id', itineraryIds)
+      .is('deleted_at', null);
+
+    if (!daysError && daysData) {
+      for (const row of daysData) {
+        dayCountMap[row.itinerary_id] = (dayCountMap[row.itinerary_id] || 0) + 1;
+      }
+    }
+
+    // Stop counts + categories
     const { data: stopsData, error: stopsError } = await supabase
       .from('stops')
       .select('itinerary_id, locations:location_id (category)')
@@ -375,7 +473,6 @@ export async function getItinerariesForTrip(
       };
       const rows = stopsData as unknown as StopCategoryRow[];
       for (const row of rows) {
-        // Count stops
         stopCountMap[row.itinerary_id] = (stopCountMap[row.itinerary_id] || 0) + 1;
 
         if (row.locations?.category) {
@@ -396,15 +493,138 @@ export async function getItinerariesForTrip(
     status: row.status,
     createdAt: row.created_at,
     reelId: row.reel_id,
-    plannedDate: row.planned_date,
+    dayCount: dayCountMap[row.id] || 0,
     categories: categoriesMap[row.id] || [],
     stopCount: stopCountMap[row.id] || 0,
   }));
 }
 
 /**
+ * List itineraries for a trip WITH full stop+location data (for trip map view).
+ */
+export async function getItinerariesWithStopsForTrip(
+  tripId: string,
+  userId: string
+): Promise<(ItinerarySummaryResponse & { days: ItineraryDayResponse[] })[]> {
+  const supabase = getSupabase();
+
+  const { data: trip, error: tripError } = await supabase
+    .from('trips')
+    .select('id')
+    .eq('id', tripId)
+    .eq('user_id', userId)
+    .is('deleted_at', null)
+    .single();
+
+  if (tripError || !trip) {
+    throw new Error('Trip not found or access denied');
+  }
+
+  const { data, error } = await supabase
+    .from('itineraries')
+    .select('id, name, status, created_at, reel_id')
+    .eq('trip_id', tripId)
+    .is('deleted_at', null)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    throw new Error(`Failed to fetch itineraries: ${error.message}`);
+  }
+
+  const itineraryIds = (data || []).map((row) => row.id);
+
+  if (itineraryIds.length === 0) {
+    return [];
+  }
+
+  // Fetch all days
+  const { data: daysData, error: daysError } = await supabase
+    .from('itinerary_days')
+    .select('id, itinerary_id, day_number, name, planned_date')
+    .in('itinerary_id', itineraryIds)
+    .is('deleted_at', null)
+    .order('day_number', { ascending: true });
+
+  if (daysError) {
+    throw new Error(`Failed to fetch days: ${daysError.message}`);
+  }
+
+  const dayIds = (daysData || []).map((d) => d.id);
+
+  // Fetch all stops with locations
+  let allStopRows: (StopRow & { itinerary_id: string })[] = [];
+  if (dayIds.length > 0) {
+    const { data: stopsData, error: stopsError } = await supabase
+      .from('stops')
+      .select(`
+        id, itinerary_id, order_index, user_notes, day_id,
+        locations:location_id (
+          id, name, lat, lng, google_place_id, category, city, country
+        )
+      `)
+      .in('itinerary_id', itineraryIds)
+      .is('deleted_at', null)
+      .is('removed_at', null)
+      .order('order_index', { ascending: true });
+
+    if (stopsError) {
+      throw new Error(`Failed to fetch stops: ${stopsError.message}`);
+    }
+    allStopRows = (stopsData as unknown as (StopRow & { itinerary_id: string })[]) || [];
+  }
+
+  // Group days by itinerary
+  const daysByItinerary: Record<string, typeof daysData> = {};
+  for (const day of daysData || []) {
+    if (!daysByItinerary[day.itinerary_id]) daysByItinerary[day.itinerary_id] = [];
+    daysByItinerary[day.itinerary_id].push(day);
+  }
+
+  // Group stops by day_id
+  const stopsByDay: Record<string, StopRow[]> = {};
+  const categoriesMap: Record<string, string[]> = {};
+  const stopCountMap: Record<string, number> = {};
+
+  for (const row of allStopRows) {
+    if (!row.locations) continue;
+    const dayId = row.day_id || '';
+    if (!stopsByDay[dayId]) stopsByDay[dayId] = [];
+    stopsByDay[dayId].push(row);
+
+    const itinId = row.itinerary_id;
+    stopCountMap[itinId] = (stopCountMap[itinId] || 0) + 1;
+    if (!categoriesMap[itinId]) categoriesMap[itinId] = [];
+    if (row.locations.category && !categoriesMap[itinId].includes(row.locations.category)) {
+      categoriesMap[itinId].push(row.locations.category);
+    }
+  }
+
+  return (data || []).map((row) => {
+    const itinDays = daysByItinerary[row.id] || [];
+    const daysResponse: ItineraryDayResponse[] = itinDays.map((d) => ({
+      id: d.id,
+      dayNumber: d.day_number,
+      name: d.name,
+      plannedDate: d.planned_date,
+      stops: mapStopRows(stopsByDay[d.id] || []),
+    }));
+
+    return {
+      id: row.id,
+      name: row.name,
+      status: row.status,
+      createdAt: row.created_at,
+      reelId: row.reel_id,
+      dayCount: itinDays.length,
+      categories: categoriesMap[row.id] || [],
+      stopCount: stopCountMap[row.id] || 0,
+      days: daysResponse,
+    };
+  });
+}
+
+/**
  * Validate that an itinerary exists and belongs to a given user.
- * Returns { valid: true, tripId } on success, or { valid: false, error } on failure.
  */
 export async function validateItineraryOwnership(
   itineraryId: string,
@@ -463,16 +683,15 @@ export async function validateStopInItinerary(
 }
 
 /**
- * Update an itinerary's name and/or planned_date with ownership validation.
+ * Update an itinerary's name with ownership validation.
  */
 export async function updateItinerary(
   itineraryId: string,
   userId: string,
-  updates: { plannedDate?: string | null; name?: string }
-): Promise<{ id: string; plannedDate: string | null; name: string }> {
+  updates: { name?: string }
+): Promise<{ id: string; name: string }> {
   const supabase = getSupabase();
 
-  // Validate ownership via trip join
   const { data: itinerary, error: itinError } = await supabase
     .from('itineraries')
     .select('id, trip_id, trips!inner(user_id)')
@@ -489,11 +708,7 @@ export async function updateItinerary(
     throw new Error('Access denied');
   }
 
-  // Build update payload dynamically
   const payload: Record<string, unknown> = {};
-  if (updates.plannedDate !== undefined) {
-    payload.planned_date = updates.plannedDate;
-  }
   if (updates.name !== undefined) {
     payload.name = updates.name;
   }
@@ -502,7 +717,7 @@ export async function updateItinerary(
     .from('itineraries')
     .update(payload)
     .eq('id', itineraryId)
-    .select('id, planned_date, name')
+    .select('id, name')
     .single();
 
   if (updateError || !updated) {
@@ -511,16 +726,16 @@ export async function updateItinerary(
 
   return {
     id: updated.id,
-    plannedDate: updated.planned_date,
     name: updated.name,
   };
 }
 
 /**
- * Add a stop to an itinerary with geocoded location data.
+ * Add a stop to a specific day of an itinerary.
  */
 export async function addStop(params: {
   itineraryId: string;
+  dayId: string;
   userId: string;
   placeId: string;
   name: string;
@@ -549,11 +764,12 @@ export async function addStop(params: {
     google_place_id: params.placeId,
   });
 
-  // 3. Get current max order_index for this itinerary
+  // 3. Get current max order_index for this day
   const { data: maxStopData, error: maxError } = await supabase
     .from('stops')
     .select('order_index')
     .eq('itinerary_id', params.itineraryId)
+    .eq('day_id', params.dayId)
     .is('deleted_at', null)
     .is('removed_at', null)
     .order('order_index', { ascending: false })
@@ -571,6 +787,7 @@ export async function addStop(params: {
     .from('stops')
     .insert({
       itinerary_id: params.itineraryId,
+      day_id: params.dayId,
       location_id: locationId,
       order_index: newOrderIndex,
     })
@@ -581,7 +798,6 @@ export async function addStop(params: {
     throw new Error(`Failed to insert stop: ${insertError?.message}`);
   }
 
-  // 5. Return ItineraryStop
   return {
     id: newStop.id,
     orderIndex: newStop.order_index,
@@ -601,7 +817,7 @@ export async function addStop(params: {
 }
 
 /**
- * Soft delete a stop and reindex remaining stops.
+ * Soft delete a stop and reindex remaining stops within its day.
  */
 export async function removeStop(params: {
   itineraryId: string;
@@ -610,19 +826,26 @@ export async function removeStop(params: {
 }): Promise<void> {
   const supabase = getSupabase();
 
-  // 1. Validate itinerary ownership
   const validation = await validateItineraryOwnership(params.itineraryId, params.userId);
   if (!validation.valid) {
     throw new Error(validation.error);
   }
 
-  // 2. Validate stop exists in itinerary
   const stopValidation = await validateStopInItinerary(params.stopId, params.itineraryId);
   if (!stopValidation.valid) {
     throw new Error(stopValidation.error);
   }
 
-  // 3. Soft-remove the stop (set removed_at for traceability)
+  // Get the stop's day_id before removing
+  const { data: stopData } = await supabase
+    .from('stops')
+    .select('day_id')
+    .eq('id', params.stopId)
+    .single();
+
+  const dayId = stopData?.day_id;
+
+  // Soft-remove
   const { error: deleteError } = await supabase
     .from('stops')
     .update({ removed_at: new Date().toISOString() })
@@ -632,55 +855,55 @@ export async function removeStop(params: {
     throw new Error(`Failed to remove stop: ${deleteError.message}`);
   }
 
-  // 4. Reindex remaining stops
-  const { data: remainingStops, error: fetchError } = await supabase
-    .from('stops')
-    .select('id, order_index')
-    .eq('itinerary_id', params.itineraryId)
-    .is('deleted_at', null)
-    .is('removed_at', null)
-    .order('order_index', { ascending: true });
+  // Reindex remaining stops within the same day
+  if (dayId) {
+    const { data: remainingStops, error: fetchError } = await supabase
+      .from('stops')
+      .select('id, order_index')
+      .eq('itinerary_id', params.itineraryId)
+      .eq('day_id', dayId)
+      .is('deleted_at', null)
+      .is('removed_at', null)
+      .order('order_index', { ascending: true });
 
-  if (fetchError) {
-    throw new Error(`Failed to fetch remaining stops: ${fetchError.message}`);
-  }
+    if (fetchError) {
+      throw new Error(`Failed to fetch remaining stops: ${fetchError.message}`);
+    }
 
-  // Update each stop with new sequential index
-  if (remainingStops && remainingStops.length > 0) {
-    for (let i = 0; i < remainingStops.length; i++) {
-      const { error: updateError } = await supabase
-        .from('stops')
-        .update({ order_index: i })
-        .eq('id', remainingStops[i].id);
+    if (remainingStops && remainingStops.length > 0) {
+      for (let i = 0; i < remainingStops.length; i++) {
+        const { error: updateError } = await supabase
+          .from('stops')
+          .update({ order_index: i })
+          .eq('id', remainingStops[i].id);
 
-      if (updateError) {
-        throw new Error(`Failed to reindex stop ${remainingStops[i].id}: ${updateError.message}`);
+        if (updateError) {
+          throw new Error(`Failed to reindex stop ${remainingStops[i].id}: ${updateError.message}`);
+        }
       }
     }
   }
 }
 
 /**
- * Reorder stops by array of stopIds.
+ * Reorder stops within a specific day by array of stopIds.
  */
 export async function reorderStops(params: {
   itineraryId: string;
+  dayId: string;
   userId: string;
   stopIds: string[];
 }): Promise<void> {
   const supabase = getSupabase();
 
-  // 1. Validate itinerary ownership
   const validation = await validateItineraryOwnership(params.itineraryId, params.userId);
   if (!validation.valid) {
     throw new Error(validation.error);
   }
 
-  // 2. Update each stop with its array index
   for (let i = 0; i < params.stopIds.length; i++) {
     const stopId = params.stopIds[i];
 
-    // Validate each stop belongs to this itinerary
     const stopValidation = await validateStopInItinerary(stopId, params.itineraryId);
     if (!stopValidation.valid) {
       throw new Error(stopValidation.error);
@@ -698,16 +921,19 @@ export async function reorderStops(params: {
 }
 
 /**
- * Create a confirmed itinerary with explicit stops (no DB extraction lookup).
- * Used when the frontend builds the stop list locally and sends it on confirm.
+ * Create a confirmed itinerary with explicit days and stops.
  */
 export async function createConfirmedItinerary(params: {
   tripId: string;
   reelId: string;
   userId: string;
   itineraryName: string;
-  plannedDate?: string | null;
-  stops: Array<{ locationId: string; orderIndex: number; userNotes?: string | null }>;
+  days: Array<{
+    dayNumber: number;
+    name?: string | null;
+    plannedDate?: string | null;
+    stops: Array<{ locationId: string; orderIndex: number; userNotes?: string | null }>;
+  }>;
 }): Promise<ItineraryResponse> {
   const supabase = getSupabase();
 
@@ -724,7 +950,7 @@ export async function createConfirmedItinerary(params: {
     throw new Error('Trip not found or access denied');
   }
 
-  // 2. Create itinerary record with status 'confirmed'
+  // 2. Create itinerary record
   const { data: itinerary, error: itinError } = await supabase
     .from('itineraries')
     .insert({
@@ -732,38 +958,27 @@ export async function createConfirmedItinerary(params: {
       reel_id: params.reelId,
       name: params.itineraryName,
       status: 'confirmed',
-      planned_date: params.plannedDate ?? null,
     })
-    .select('id, name, status, reel_id, trip_id, created_at, planned_date')
+    .select('id, name, status, reel_id, trip_id, created_at')
     .single();
 
   if (itinError || !itinerary) {
     throw new Error(`Failed to create itinerary: ${itinError?.message}`);
   }
 
-  // 3. Insert stops from provided array
-  const stopInserts = params.stops.map((s) => ({
-    itinerary_id: itinerary.id,
-    location_id: s.locationId,
-    order_index: s.orderIndex,
-    user_notes: s.userNotes ?? null,
-  }));
-
-  const { data: insertedStops, error: stopsError } = await supabase
-    .from('stops')
-    .insert(stopInserts)
-    .select('id, order_index, user_notes, location_id');
-
-  if (stopsError) {
-    throw new Error(`Failed to create stops: ${stopsError.message}`);
+  // 3. Collect all location IDs we need to fetch
+  const allLocationIds = new Set<string>();
+  for (const day of params.days) {
+    for (const stop of day.stops) {
+      allLocationIds.add(stop.locationId);
+    }
   }
 
-  // 4. Fetch location data for all stops
-  const locationIds = params.stops.map((s) => s.locationId);
+  // 4. Fetch location data for all stops at once
   const { data: locationsData, error: locError } = await supabase
     .from('locations')
     .select('id, name, lat, lng, google_place_id, category, city, country')
-    .in('id', locationIds);
+    .in('id', Array.from(allLocationIds));
 
   if (locError) {
     throw new Error(`Failed to fetch locations: ${locError.message}`);
@@ -773,35 +988,91 @@ export async function createConfirmedItinerary(params: {
     (locationsData || []).map((loc) => [loc.id, loc])
   );
 
-  // 5. Build response with distances
-  const orderedStops = (insertedStops || []).sort((a, b) => a.order_index - b.order_index);
-  const stops: ItineraryStop[] = orderedStops.map((s, i) => {
-    const loc = locationMap.get(s.location_id);
-    const nextStop = i < orderedStops.length - 1 ? orderedStops[i + 1] : null;
-    const nextLoc = nextStop ? locationMap.get(nextStop.location_id) : null;
+  // 5. Create days and stops
+  const daysResponse: ItineraryDayResponse[] = [];
 
-    const distanceToNext =
-      loc && nextLoc
-        ? Math.round(haversineDistance({ lat: loc.lat, lng: loc.lng }, { lat: nextLoc.lat, lng: nextLoc.lng }) * 100) / 100
-        : null;
+  for (const dayParams of params.days) {
+    // Create day
+    const { data: day, error: dayError } = await supabase
+      .from('itinerary_days')
+      .insert({
+        itinerary_id: itinerary.id,
+        day_number: dayParams.dayNumber,
+        name: dayParams.name ?? null,
+        planned_date: dayParams.plannedDate ?? null,
+      })
+      .select('id, day_number, name, planned_date')
+      .single();
 
-    return {
-      id: s.id,
-      orderIndex: s.order_index,
-      distanceToNextKm: distanceToNext,
-      userNotes: s.user_notes || null,
-      location: {
-        id: loc?.id || '',
-        name: loc?.name || '',
-        lat: loc?.lat || 0,
-        lng: loc?.lng || 0,
-        placeId: loc?.google_place_id || '',
-        category: loc?.category || '',
-        city: loc?.city || null,
-        country: loc?.country || null,
-      },
-    };
-  });
+    if (dayError || !day) {
+      throw new Error(`Failed to create day ${dayParams.dayNumber}: ${dayError?.message}`);
+    }
+
+    // Create stops for this day
+    if (dayParams.stops.length > 0) {
+      const stopInserts = dayParams.stops.map((s) => ({
+        itinerary_id: itinerary.id,
+        day_id: day.id,
+        location_id: s.locationId,
+        order_index: s.orderIndex,
+        user_notes: s.userNotes ?? null,
+      }));
+
+      const { data: insertedStops, error: stopsError } = await supabase
+        .from('stops')
+        .insert(stopInserts)
+        .select('id, order_index, user_notes, location_id');
+
+      if (stopsError) {
+        throw new Error(`Failed to create stops for day ${dayParams.dayNumber}: ${stopsError.message}`);
+      }
+
+      const orderedStops = (insertedStops || []).sort((a, b) => a.order_index - b.order_index);
+      const stops: ItineraryStop[] = orderedStops.map((s, i) => {
+        const loc = locationMap.get(s.location_id);
+        const nextStop = i < orderedStops.length - 1 ? orderedStops[i + 1] : null;
+        const nextLoc = nextStop ? locationMap.get(nextStop.location_id) : null;
+
+        const distanceToNext =
+          loc && nextLoc
+            ? Math.round(haversineDistance({ lat: loc.lat, lng: loc.lng }, { lat: nextLoc.lat, lng: nextLoc.lng }) * 100) / 100
+            : null;
+
+        return {
+          id: s.id,
+          orderIndex: s.order_index,
+          distanceToNextKm: distanceToNext,
+          userNotes: s.user_notes || null,
+          location: {
+            id: loc?.id || '',
+            name: loc?.name || '',
+            lat: loc?.lat || 0,
+            lng: loc?.lng || 0,
+            placeId: loc?.google_place_id || '',
+            category: loc?.category || '',
+            city: loc?.city || null,
+            country: loc?.country || null,
+          },
+        };
+      });
+
+      daysResponse.push({
+        id: day.id,
+        dayNumber: day.day_number,
+        name: day.name,
+        plannedDate: day.planned_date,
+        stops,
+      });
+    } else {
+      daysResponse.push({
+        id: day.id,
+        dayNumber: day.day_number,
+        name: day.name,
+        plannedDate: day.planned_date,
+        stops: [],
+      });
+    }
+  }
 
   return {
     id: itinerary.id,
@@ -810,9 +1081,285 @@ export async function createConfirmedItinerary(params: {
     reelId: itinerary.reel_id,
     tripId: itinerary.trip_id,
     createdAt: itinerary.created_at,
-    plannedDate: itinerary.planned_date,
-    stops,
+    days: daysResponse,
   };
+}
+
+// ── Day Management ──
+
+/**
+ * Add a new day to an itinerary.
+ */
+export async function addDay(params: {
+  itineraryId: string;
+  userId: string;
+  name?: string | null;
+  plannedDate?: string | null;
+}): Promise<ItineraryDayResponse> {
+  const supabase = getSupabase();
+
+  const validation = await validateItineraryOwnership(params.itineraryId, params.userId);
+  if (!validation.valid) {
+    throw new Error(validation.error);
+  }
+
+  // Get current max day_number
+  const { data: maxDay } = await supabase
+    .from('itinerary_days')
+    .select('day_number')
+    .eq('itinerary_id', params.itineraryId)
+    .is('deleted_at', null)
+    .order('day_number', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const newDayNumber = (maxDay?.day_number ?? 0) + 1;
+
+  const { data: day, error } = await supabase
+    .from('itinerary_days')
+    .insert({
+      itinerary_id: params.itineraryId,
+      day_number: newDayNumber,
+      name: params.name ?? null,
+      planned_date: params.plannedDate ?? null,
+    })
+    .select('id, day_number, name, planned_date')
+    .single();
+
+  if (error || !day) {
+    throw new Error(`Failed to add day: ${error?.message}`);
+  }
+
+  return {
+    id: day.id,
+    dayNumber: day.day_number,
+    name: day.name,
+    plannedDate: day.planned_date,
+    stops: [],
+  };
+}
+
+/**
+ * Soft-delete a day and its stops.
+ */
+export async function removeDay(params: {
+  itineraryId: string;
+  dayId: string;
+  userId: string;
+}): Promise<void> {
+  const supabase = getSupabase();
+
+  const validation = await validateItineraryOwnership(params.itineraryId, params.userId);
+  if (!validation.valid) {
+    throw new Error(validation.error);
+  }
+
+  // Soft-delete stops in this day
+  await supabase
+    .from('stops')
+    .update({ removed_at: new Date().toISOString() })
+    .eq('itinerary_id', params.itineraryId)
+    .eq('day_id', params.dayId)
+    .is('removed_at', null);
+
+  // Soft-delete the day
+  const { error } = await supabase
+    .from('itinerary_days')
+    .update({ deleted_at: new Date().toISOString() })
+    .eq('id', params.dayId)
+    .eq('itinerary_id', params.itineraryId);
+
+  if (error) {
+    throw new Error(`Failed to remove day: ${error.message}`);
+  }
+
+  // Re-number remaining days
+  const { data: remainingDays } = await supabase
+    .from('itinerary_days')
+    .select('id')
+    .eq('itinerary_id', params.itineraryId)
+    .is('deleted_at', null)
+    .order('day_number', { ascending: true });
+
+  if (remainingDays) {
+    for (let i = 0; i < remainingDays.length; i++) {
+      await supabase
+        .from('itinerary_days')
+        .update({ day_number: i + 1 })
+        .eq('id', remainingDays[i].id);
+    }
+  }
+}
+
+/**
+ * Update a day's name and/or planned_date.
+ */
+export async function updateDay(params: {
+  itineraryId: string;
+  dayId: string;
+  userId: string;
+  name?: string | null;
+  plannedDate?: string | null;
+}): Promise<ItineraryDayResponse> {
+  const supabase = getSupabase();
+
+  const validation = await validateItineraryOwnership(params.itineraryId, params.userId);
+  if (!validation.valid) {
+    throw new Error(validation.error);
+  }
+
+  const payload: Record<string, unknown> = {};
+  if (params.name !== undefined) payload.name = params.name;
+  if (params.plannedDate !== undefined) payload.planned_date = params.plannedDate;
+
+  const { data: day, error } = await supabase
+    .from('itinerary_days')
+    .update(payload)
+    .eq('id', params.dayId)
+    .eq('itinerary_id', params.itineraryId)
+    .is('deleted_at', null)
+    .select('id, day_number, name, planned_date')
+    .single();
+
+  if (error || !day) {
+    throw new Error(`Failed to update day: ${error?.message}`);
+  }
+
+  return {
+    id: day.id,
+    dayNumber: day.day_number,
+    name: day.name,
+    plannedDate: day.planned_date,
+    stops: [], // Caller should re-fetch if needed
+  };
+}
+
+/**
+ * Reorder days by array of dayIds.
+ */
+export async function reorderDays(params: {
+  itineraryId: string;
+  userId: string;
+  dayIds: string[];
+}): Promise<void> {
+  const supabase = getSupabase();
+
+  const validation = await validateItineraryOwnership(params.itineraryId, params.userId);
+  if (!validation.valid) {
+    throw new Error(validation.error);
+  }
+
+  for (let i = 0; i < params.dayIds.length; i++) {
+    const { error } = await supabase
+      .from('itinerary_days')
+      .update({ day_number: i + 1 })
+      .eq('id', params.dayIds[i])
+      .eq('itinerary_id', params.itineraryId);
+
+    if (error) {
+      throw new Error(`Failed to reorder day ${params.dayIds[i]}: ${error.message}`);
+    }
+  }
+}
+
+/**
+ * Move a stop from one day to another.
+ */
+export async function moveStopBetweenDays(params: {
+  itineraryId: string;
+  stopId: string;
+  targetDayId: string;
+  userId: string;
+  targetOrderIndex?: number;
+}): Promise<void> {
+  const supabase = getSupabase();
+
+  const validation = await validateItineraryOwnership(params.itineraryId, params.userId);
+  if (!validation.valid) {
+    throw new Error(validation.error);
+  }
+
+  const stopValidation = await validateStopInItinerary(params.stopId, params.itineraryId);
+  if (!stopValidation.valid) {
+    throw new Error(stopValidation.error);
+  }
+
+  // Get current stop's day_id for reindexing source day
+  const { data: stopData } = await supabase
+    .from('stops')
+    .select('day_id')
+    .eq('id', params.stopId)
+    .single();
+
+  const sourceDayId = stopData?.day_id;
+
+  // Determine target order_index
+  let targetIndex: number;
+  if (params.targetOrderIndex !== undefined) {
+    targetIndex = params.targetOrderIndex;
+  } else {
+    const { data: maxStop } = await supabase
+      .from('stops')
+      .select('order_index')
+      .eq('itinerary_id', params.itineraryId)
+      .eq('day_id', params.targetDayId)
+      .is('deleted_at', null)
+      .is('removed_at', null)
+      .order('order_index', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    targetIndex = (maxStop?.order_index ?? -1) + 1;
+  }
+
+  // Move the stop
+  const { error: moveError } = await supabase
+    .from('stops')
+    .update({ day_id: params.targetDayId, order_index: targetIndex })
+    .eq('id', params.stopId);
+
+  if (moveError) {
+    throw new Error(`Failed to move stop: ${moveError.message}`);
+  }
+
+  // Reindex source day
+  if (sourceDayId && sourceDayId !== params.targetDayId) {
+    const { data: sourceStops } = await supabase
+      .from('stops')
+      .select('id')
+      .eq('itinerary_id', params.itineraryId)
+      .eq('day_id', sourceDayId)
+      .is('deleted_at', null)
+      .is('removed_at', null)
+      .order('order_index', { ascending: true });
+
+    if (sourceStops) {
+      for (let i = 0; i < sourceStops.length; i++) {
+        await supabase
+          .from('stops')
+          .update({ order_index: i })
+          .eq('id', sourceStops[i].id);
+      }
+    }
+  }
+}
+
+/**
+ * Get the first day ID for an itinerary (for Scout AI default).
+ */
+export async function getFirstDayId(itineraryId: string): Promise<string | null> {
+  const supabase = getSupabase();
+
+  const { data } = await supabase
+    .from('itinerary_days')
+    .select('id')
+    .eq('itinerary_id', itineraryId)
+    .is('deleted_at', null)
+    .order('day_number', { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  return data?.id || null;
 }
 
 /** Reset client (for testing) */

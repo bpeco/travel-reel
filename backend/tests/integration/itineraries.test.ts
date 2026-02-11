@@ -8,10 +8,16 @@ jest.mock('../../src/services/itinerary.service', () => ({
   createConfirmedItinerary: jest.fn(),
   getItinerary: jest.fn(),
   getItinerariesForTrip: jest.fn(),
+  getItinerariesWithStopsForTrip: jest.fn(),
   updateItinerary: jest.fn(),
   addStop: jest.fn(),
   removeStop: jest.fn(),
   reorderStops: jest.fn(),
+  addDay: jest.fn(),
+  removeDay: jest.fn(),
+  updateDay: jest.fn(),
+  reorderDays: jest.fn(),
+  moveStopBetweenDays: jest.fn(),
   resetItineraryClient: jest.fn(),
 }));
 
@@ -57,24 +63,37 @@ import {
   createConfirmedItinerary,
   getItinerary,
   getItinerariesForTrip,
+  getItinerariesWithStopsForTrip,
   updateItinerary,
   addStop,
   removeStop,
   reorderStops,
+  addDay,
+  removeDay,
+  updateDay,
+  reorderDays,
+  moveStopBetweenDays,
 } from '../../src/services/itinerary.service';
 
 const mockCreateItinerary = createItinerary as jest.MockedFunction<typeof createItinerary>;
 const mockCreateConfirmedItinerary = createConfirmedItinerary as jest.MockedFunction<typeof createConfirmedItinerary>;
 const mockGetItinerary = getItinerary as jest.MockedFunction<typeof getItinerary>;
 const mockGetItinerariesForTrip = getItinerariesForTrip as jest.MockedFunction<typeof getItinerariesForTrip>;
+const mockGetItinerariesWithStops = getItinerariesWithStopsForTrip as jest.MockedFunction<typeof getItinerariesWithStopsForTrip>;
 const mockUpdateItinerary = updateItinerary as jest.MockedFunction<typeof updateItinerary>;
 const mockAddStop = addStop as jest.MockedFunction<typeof addStop>;
 const mockRemoveStop = removeStop as jest.MockedFunction<typeof removeStop>;
 const mockReorderStops = reorderStops as jest.MockedFunction<typeof reorderStops>;
+const mockAddDay = addDay as jest.MockedFunction<typeof addDay>;
+const mockRemoveDay = removeDay as jest.MockedFunction<typeof removeDay>;
+const mockUpdateDay = updateDay as jest.MockedFunction<typeof updateDay>;
+const mockReorderDays = reorderDays as jest.MockedFunction<typeof reorderDays>;
+const mockMoveStopBetweenDays = moveStopBetweenDays as jest.MockedFunction<typeof moveStopBetweenDays>;
 
 const VALID_UUID = '00000000-0000-0000-0000-000000000001';
 const VALID_UUID_2 = '00000000-0000-0000-0000-000000000002';
 const VALID_UUID_3 = '00000000-0000-0000-0000-000000000003';
+const VALID_UUID_4 = '00000000-0000-0000-0000-000000000004';
 
 const mockItineraryResponse = {
   id: VALID_UUID,
@@ -83,39 +102,46 @@ const mockItineraryResponse = {
   reelId: VALID_UUID_2,
   tripId: VALID_UUID_3,
   createdAt: '2026-01-01T00:00:00.000Z',
-  plannedDate: null as string | null,
-  stops: [
+  days: [
     {
-      id: 'stop-1',
-      orderIndex: 0,
-      distanceToNextKm: 2.5,
-      userNotes: null,
-      location: {
-        id: 'loc-1',
-        name: 'Eiffel Tower',
-        lat: 48.8584,
-        lng: 2.2945,
-        placeId: 'ChIJ1',
-        category: 'iconico',
-        city: 'Paris',
-        country: 'France',
-      },
-    },
-    {
-      id: 'stop-2',
-      orderIndex: 1,
-      distanceToNextKm: null,
-      userNotes: null,
-      location: {
-        id: 'loc-2',
-        name: 'Louvre Museum',
-        lat: 48.8606,
-        lng: 2.3376,
-        placeId: 'ChIJ2',
-        category: 'cultura',
-        city: 'Paris',
-        country: 'France',
-      },
+      id: VALID_UUID_4,
+      dayNumber: 1,
+      name: null,
+      plannedDate: null,
+      stops: [
+        {
+          id: 'stop-1',
+          orderIndex: 0,
+          distanceToNextKm: 2.5,
+          userNotes: null,
+          location: {
+            id: 'loc-1',
+            name: 'Eiffel Tower',
+            lat: 48.8584,
+            lng: 2.2945,
+            placeId: 'ChIJ1',
+            category: 'iconico',
+            city: 'Paris',
+            country: 'France',
+          },
+        },
+        {
+          id: 'stop-2',
+          orderIndex: 1,
+          distanceToNextKm: null,
+          userNotes: null,
+          location: {
+            id: 'loc-2',
+            name: 'Louvre Museum',
+            lat: 48.8606,
+            lng: 2.3376,
+            placeId: 'ChIJ2',
+            category: 'cultura',
+            city: 'Paris',
+            country: 'France',
+          },
+        },
+      ],
     },
   ],
 };
@@ -151,7 +177,8 @@ describe('POST /itineraries', () => {
     expect(response.statusCode).toBe(201);
     const body = JSON.parse(response.body);
     expect(body.itinerary).toBeDefined();
-    expect(body.itinerary.stops).toHaveLength(2);
+    expect(body.itinerary.days).toHaveLength(1);
+    expect(body.itinerary.days[0].stops).toHaveLength(2);
     expect(mockCreateItinerary).toHaveBeenCalledWith({
       reelId: VALID_UUID_2,
       tripId: VALID_UUID_3,
@@ -258,7 +285,8 @@ describe('GET /itineraries/:id', () => {
     expect(response.statusCode).toBe(200);
     const body = JSON.parse(response.body);
     expect(body.itinerary).toBeDefined();
-    expect(body.itinerary.stops).toHaveLength(2);
+    expect(body.itinerary.days).toHaveLength(1);
+    expect(body.itinerary.days[0].stops).toHaveLength(2);
   });
 
   it('should return 400 for invalid UUID', async () => {
@@ -314,7 +342,7 @@ describe('GET /itineraries', () => {
         status: 'draft',
         createdAt: '2026-01-01T00:00:00.000Z',
         reelId: VALID_UUID_2,
-        plannedDate: '2026-03-15',
+        dayCount: 1,
         categories: ['restaurant', 'iconico'],
         stopCount: 3,
       },
@@ -359,7 +387,7 @@ describe('GET /itineraries', () => {
     expect(response.statusCode).toBe(404);
   });
 
-  it('should return itineraries with plannedDate, categories, and stopCount', async () => {
+  it('should return itineraries with dayCount, categories, and stopCount', async () => {
     mockGetItinerariesForTrip.mockResolvedValue([
       {
         id: VALID_UUID,
@@ -367,7 +395,7 @@ describe('GET /itineraries', () => {
         status: 'draft',
         createdAt: '2026-01-01T00:00:00.000Z',
         reelId: VALID_UUID_2,
-        plannedDate: '2026-03-15',
+        dayCount: 3,
         categories: ['restaurant', 'iconico'],
         stopCount: 3,
       },
@@ -380,8 +408,132 @@ describe('GET /itineraries', () => {
 
     expect(response.statusCode).toBe(200);
     const body = JSON.parse(response.body);
-    expect(body.itineraries[0].plannedDate).toBe('2026-03-15');
+    expect(body.itineraries[0].dayCount).toBe(3);
     expect(body.itineraries[0].categories).toEqual(['restaurant', 'iconico']);
+  });
+});
+
+describe('GET /itineraries?includeStops=true', () => {
+  let app: FastifyInstance;
+
+  beforeAll(async () => {
+    app = await buildApp();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('should return itineraries with days and stops when includeStops=true', async () => {
+    mockGetItinerariesWithStops.mockResolvedValue([
+      {
+        id: VALID_UUID,
+        name: 'Test Itinerary',
+        status: 'confirmed',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        reelId: VALID_UUID_2,
+        dayCount: 1,
+        categories: ['iconico', 'cultura'],
+        stopCount: 2,
+        days: [
+          {
+            id: VALID_UUID_4,
+            dayNumber: 1,
+            name: null,
+            plannedDate: null,
+            stops: [
+              {
+                id: 'stop-1',
+                orderIndex: 0,
+                distanceToNextKm: 2.5,
+                userNotes: null,
+                location: {
+                  id: 'loc-1',
+                  name: 'Eiffel Tower',
+                  lat: 48.8584,
+                  lng: 2.2945,
+                  placeId: 'ChIJ1',
+                  category: 'iconico',
+                  city: 'Paris',
+                  country: 'France',
+                },
+              },
+              {
+                id: 'stop-2',
+                orderIndex: 1,
+                distanceToNextKm: null,
+                userNotes: null,
+                location: {
+                  id: 'loc-2',
+                  name: 'Louvre Museum',
+                  lat: 48.8606,
+                  lng: 2.3376,
+                  placeId: 'ChIJ2',
+                  category: 'cultura',
+                  city: 'Paris',
+                  country: 'France',
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ]);
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/itineraries?tripId=${VALID_UUID_3}&userId=${VALID_UUID}&includeStops=true`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body = JSON.parse(response.body);
+    expect(body.itineraries).toHaveLength(1);
+    expect(body.itineraries[0].days).toHaveLength(1);
+    expect(body.itineraries[0].days[0].stops).toHaveLength(2);
+    expect(body.itineraries[0].days[0].stops[0].location.name).toBe('Eiffel Tower');
+    expect(mockGetItinerariesWithStops).toHaveBeenCalledWith(VALID_UUID_3, VALID_UUID);
+    expect(mockGetItinerariesForTrip).not.toHaveBeenCalled();
+  });
+
+  it('should call getItinerariesForTrip when includeStops is not provided', async () => {
+    mockGetItinerariesForTrip.mockResolvedValue([
+      {
+        id: VALID_UUID,
+        name: 'Test Itinerary',
+        status: 'draft',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        reelId: VALID_UUID_2,
+        dayCount: 1,
+        categories: [],
+        stopCount: 0,
+      },
+    ]);
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/itineraries?tripId=${VALID_UUID_3}&userId=${VALID_UUID}`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(mockGetItinerariesForTrip).toHaveBeenCalledWith(VALID_UUID_3, VALID_UUID);
+    expect(mockGetItinerariesWithStops).not.toHaveBeenCalled();
+  });
+
+  it('should handle empty itineraries with includeStops=true', async () => {
+    mockGetItinerariesWithStops.mockResolvedValue([]);
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/itineraries?tripId=${VALID_UUID_3}&userId=${VALID_UUID}&includeStops=true`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body = JSON.parse(response.body);
+    expect(body.itineraries).toHaveLength(0);
   });
 });
 
@@ -400,37 +552,9 @@ describe('PATCH /itineraries/:id', () => {
     jest.clearAllMocks();
   });
 
-  it('should update planned date successfully', async () => {
-    mockUpdateItinerary.mockResolvedValue({
-      id: VALID_UUID,
-      plannedDate: '2026-06-15',
-      name: 'Test Itinerary',
-    });
-
-    const response = await app.inject({
-      method: 'PATCH',
-      url: `/itineraries/${VALID_UUID}`,
-      payload: {
-        userId: VALID_UUID,
-        plannedDate: '2026-06-15',
-      },
-    });
-
-    expect(response.statusCode).toBe(200);
-    const body = JSON.parse(response.body);
-    expect(body.itinerary.id).toBe(VALID_UUID);
-    expect(body.itinerary.plannedDate).toBe('2026-06-15');
-    expect(mockUpdateItinerary).toHaveBeenCalledWith(
-      VALID_UUID,
-      VALID_UUID,
-      { plannedDate: '2026-06-15' }
-    );
-  });
-
   it('should update name successfully', async () => {
     mockUpdateItinerary.mockResolvedValue({
       id: VALID_UUID,
-      plannedDate: null,
       name: 'Updated Name',
     });
 
@@ -453,62 +577,13 @@ describe('PATCH /itineraries/:id', () => {
     );
   });
 
-  it('should update both name and planned date', async () => {
-    mockUpdateItinerary.mockResolvedValue({
-      id: VALID_UUID,
-      plannedDate: '2026-06-15',
-      name: 'New Name',
-    });
-
-    const response = await app.inject({
-      method: 'PATCH',
-      url: `/itineraries/${VALID_UUID}`,
-      payload: {
-        userId: VALID_UUID,
-        plannedDate: '2026-06-15',
-        name: 'New Name',
-      },
-    });
-
-    expect(response.statusCode).toBe(200);
-    const body = JSON.parse(response.body);
-    expect(body.itinerary.plannedDate).toBe('2026-06-15');
-    expect(body.itinerary.name).toBe('New Name');
-    expect(mockUpdateItinerary).toHaveBeenCalledWith(
-      VALID_UUID,
-      VALID_UUID,
-      { plannedDate: '2026-06-15', name: 'New Name' }
-    );
-  });
-
-  it('should allow setting planned date to null', async () => {
-    mockUpdateItinerary.mockResolvedValue({
-      id: VALID_UUID,
-      plannedDate: null,
-      name: 'Test Itinerary',
-    });
-
-    const response = await app.inject({
-      method: 'PATCH',
-      url: `/itineraries/${VALID_UUID}`,
-      payload: {
-        userId: VALID_UUID,
-        plannedDate: null,
-      },
-    });
-
-    expect(response.statusCode).toBe(200);
-    const body = JSON.parse(response.body);
-    expect(body.itinerary.plannedDate).toBeNull();
-  });
-
   it('should return 400 for invalid UUID', async () => {
     const response = await app.inject({
       method: 'PATCH',
       url: '/itineraries/not-a-uuid',
       payload: {
         userId: VALID_UUID,
-        plannedDate: '2026-06-15',
+        name: 'Updated',
       },
     });
 
@@ -520,14 +595,14 @@ describe('PATCH /itineraries/:id', () => {
       method: 'PATCH',
       url: `/itineraries/${VALID_UUID}`,
       payload: {
-        plannedDate: '2026-06-15',
+        name: 'Updated',
       },
     });
 
     expect(response.statusCode).toBe(400);
   });
 
-  it('should return 400 when neither name nor plannedDate provided', async () => {
+  it('should return 400 when name is not provided', async () => {
     const response = await app.inject({
       method: 'PATCH',
       url: `/itineraries/${VALID_UUID}`,
@@ -547,7 +622,7 @@ describe('PATCH /itineraries/:id', () => {
       url: `/itineraries/${VALID_UUID}`,
       payload: {
         userId: VALID_UUID,
-        plannedDate: '2026-06-15',
+        name: 'Updated',
       },
     });
 
@@ -562,7 +637,7 @@ describe('PATCH /itineraries/:id', () => {
       url: `/itineraries/${VALID_UUID}`,
       payload: {
         userId: VALID_UUID,
-        plannedDate: '2026-06-15',
+        name: 'Updated',
       },
     });
 
@@ -577,7 +652,7 @@ describe('PATCH /itineraries/:id', () => {
       url: `/itineraries/${VALID_UUID}`,
       payload: {
         userId: VALID_UUID,
-        plannedDate: '2026-06-15',
+        name: 'Updated',
       },
     });
 
@@ -625,6 +700,7 @@ describe('POST /itineraries/:id/stops', () => {
       url: `/itineraries/${VALID_UUID}/stops`,
       payload: {
         userId: VALID_UUID_2,
+        dayId: VALID_UUID_4,
         placeId: 'ChIJ3',
         name: 'Notre Dame',
         lat: 48.8530,
@@ -642,6 +718,7 @@ describe('POST /itineraries/:id/stops', () => {
     expect(body.stop.location.name).toBe('Notre Dame');
     expect(mockAddStop).toHaveBeenCalledWith({
       itineraryId: VALID_UUID,
+      dayId: VALID_UUID_4,
       userId: VALID_UUID_2,
       placeId: 'ChIJ3',
       name: 'Notre Dame',
@@ -659,6 +736,7 @@ describe('POST /itineraries/:id/stops', () => {
       url: '/itineraries/not-a-uuid/stops',
       payload: {
         userId: VALID_UUID_2,
+        dayId: VALID_UUID_4,
         placeId: 'ChIJ3',
         name: 'Notre Dame',
         lat: 48.8530,
@@ -672,11 +750,12 @@ describe('POST /itineraries/:id/stops', () => {
     expect(body.error).toBe('id must be a valid UUID');
   });
 
-  it('should return 400 for missing required fields', async () => {
+  it('should return 400 for missing required fields (dayId)', async () => {
     const response = await app.inject({
       method: 'POST',
       url: `/itineraries/${VALID_UUID}/stops`,
       payload: {
+        userId: VALID_UUID_2,
         placeId: 'ChIJ3',
         name: 'Notre Dame',
         lat: 48.8530,
@@ -698,6 +777,7 @@ describe('POST /itineraries/:id/stops', () => {
       url: `/itineraries/${VALID_UUID}/stops`,
       payload: {
         userId: VALID_UUID_2,
+        dayId: VALID_UUID_4,
         placeId: 'ChIJ3',
         name: 'Notre Dame',
         lat: 48.8530,
@@ -719,6 +799,7 @@ describe('POST /itineraries/:id/stops', () => {
       url: `/itineraries/${VALID_UUID}/stops`,
       payload: {
         userId: VALID_UUID_2,
+        dayId: VALID_UUID_4,
         placeId: 'ChIJ3',
         name: 'Notre Dame',
         lat: 48.8530,
@@ -845,6 +926,7 @@ describe('PATCH /itineraries/:id/stops/reorder', () => {
       url: `/itineraries/${VALID_UUID}/stops/reorder`,
       payload: {
         userId: VALID_UUID_2,
+        dayId: VALID_UUID_4,
         stopIds: [VALID_UUID_3, VALID_UUID_2, VALID_UUID],
       },
     });
@@ -854,6 +936,7 @@ describe('PATCH /itineraries/:id/stops/reorder', () => {
     expect(body.success).toBe(true);
     expect(mockReorderStops).toHaveBeenCalledWith({
       itineraryId: VALID_UUID,
+      dayId: VALID_UUID_4,
       userId: VALID_UUID_2,
       stopIds: [VALID_UUID_3, VALID_UUID_2, VALID_UUID],
     });
@@ -865,6 +948,7 @@ describe('PATCH /itineraries/:id/stops/reorder', () => {
       url: '/itineraries/not-a-uuid/stops/reorder',
       payload: {
         userId: VALID_UUID_2,
+        dayId: VALID_UUID_4,
         stopIds: [VALID_UUID_3, VALID_UUID_2, VALID_UUID],
       },
     });
@@ -879,6 +963,22 @@ describe('PATCH /itineraries/:id/stops/reorder', () => {
       method: 'PATCH',
       url: `/itineraries/${VALID_UUID}/stops/reorder`,
       payload: {
+        dayId: VALID_UUID_4,
+        stopIds: [VALID_UUID_3, VALID_UUID_2, VALID_UUID],
+      },
+    });
+
+    expect(response.statusCode).toBe(400);
+    const body = JSON.parse(response.body);
+    expect(body.error).toBe('Validation failed');
+  });
+
+  it('should return 400 for missing dayId', async () => {
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/itineraries/${VALID_UUID}/stops/reorder`,
+      payload: {
+        userId: VALID_UUID_2,
         stopIds: [VALID_UUID_3, VALID_UUID_2, VALID_UUID],
       },
     });
@@ -896,6 +996,7 @@ describe('PATCH /itineraries/:id/stops/reorder', () => {
       url: `/itineraries/${VALID_UUID}/stops/reorder`,
       payload: {
         userId: VALID_UUID_2,
+        dayId: VALID_UUID_4,
         stopIds: [VALID_UUID_3, VALID_UUID_2, VALID_UUID],
       },
     });
@@ -913,6 +1014,7 @@ describe('PATCH /itineraries/:id/stops/reorder', () => {
       url: `/itineraries/${VALID_UUID}/stops/reorder`,
       payload: {
         userId: VALID_UUID_2,
+        dayId: VALID_UUID_4,
         stopIds: [VALID_UUID_3, VALID_UUID_2, VALID_UUID],
       },
     });
@@ -941,19 +1043,24 @@ describe('POST /itineraries/confirm', () => {
     reelId: VALID_UUID_2,
     userId: VALID_UUID,
     itineraryName: 'Paris Day Trip',
-    plannedDate: '2026-06-15',
-    stops: [
-      { locationId: VALID_UUID, orderIndex: 0, userNotes: null },
-      { locationId: VALID_UUID_2, orderIndex: 1, userNotes: 'Must visit!' },
+    days: [
+      {
+        dayNumber: 1,
+        name: 'Day 1',
+        plannedDate: '2026-06-15',
+        stops: [
+          { locationId: VALID_UUID, orderIndex: 0, userNotes: null },
+          { locationId: VALID_UUID_2, orderIndex: 1, userNotes: 'Must visit!' },
+        ],
+      },
     ],
   };
 
-  it('should create a confirmed itinerary successfully', async () => {
+  it('should create a confirmed itinerary with days successfully', async () => {
     const confirmedItinerary = {
       ...mockItineraryResponse,
       status: 'confirmed',
       name: 'Paris Day Trip',
-      plannedDate: '2026-06-15',
     };
     mockCreateConfirmedItinerary.mockResolvedValue(confirmedItinerary);
 
@@ -968,16 +1075,21 @@ describe('POST /itineraries/confirm', () => {
     expect(body.itinerary).toBeDefined();
     expect(body.itinerary.status).toBe('confirmed');
     expect(body.itinerary.name).toBe('Paris Day Trip');
-    expect(body.itinerary.plannedDate).toBe('2026-06-15');
     expect(mockCreateConfirmedItinerary).toHaveBeenCalledWith({
       tripId: VALID_UUID_3,
       reelId: VALID_UUID_2,
       userId: VALID_UUID,
       itineraryName: 'Paris Day Trip',
-      plannedDate: '2026-06-15',
-      stops: [
-        { locationId: VALID_UUID, orderIndex: 0, userNotes: null },
-        { locationId: VALID_UUID_2, orderIndex: 1, userNotes: 'Must visit!' },
+      days: [
+        {
+          dayNumber: 1,
+          name: 'Day 1',
+          plannedDate: '2026-06-15',
+          stops: [
+            { locationId: VALID_UUID, orderIndex: 0, userNotes: null },
+            { locationId: VALID_UUID_2, orderIndex: 1, userNotes: 'Must visit!' },
+          ],
+        },
       ],
     });
   });
@@ -994,13 +1106,13 @@ describe('POST /itineraries/confirm', () => {
     expect(body.error).toContain('Validation failed');
   });
 
-  it('should return 400 for empty stops array', async () => {
+  it('should return 400 for empty days array', async () => {
     const response = await app.inject({
       method: 'POST',
       url: '/itineraries/confirm',
       payload: {
         ...validPayload,
-        stops: [],
+        days: [],
       },
     });
 
@@ -1045,5 +1157,163 @@ describe('POST /itineraries/confirm', () => {
     });
 
     expect(response.statusCode).toBe(500);
+  });
+});
+
+describe('Day Management Endpoints', () => {
+  let app: FastifyInstance;
+
+  beforeAll(async () => {
+    app = await buildApp();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  describe('POST /itineraries/:id/days', () => {
+    it('should add a day successfully', async () => {
+      mockAddDay.mockResolvedValue({
+        id: VALID_UUID_4,
+        dayNumber: 2,
+        name: 'Day 2',
+        plannedDate: null,
+        stops: [],
+      });
+
+      const response = await app.inject({
+        method: 'POST',
+        url: `/itineraries/${VALID_UUID}/days`,
+        payload: {
+          userId: VALID_UUID_2,
+          name: 'Day 2',
+        },
+      });
+
+      expect(response.statusCode).toBe(201);
+      const body = JSON.parse(response.body);
+      expect(body.day).toBeDefined();
+      expect(body.day.dayNumber).toBe(2);
+    });
+
+    it('should return 404 when itinerary not found', async () => {
+      mockAddDay.mockRejectedValue(new Error('Itinerary not found'));
+
+      const response = await app.inject({
+        method: 'POST',
+        url: `/itineraries/${VALID_UUID}/days`,
+        payload: {
+          userId: VALID_UUID_2,
+        },
+      });
+
+      expect(response.statusCode).toBe(404);
+    });
+  });
+
+  describe('DELETE /itineraries/:id/days/:dayId', () => {
+    it('should remove a day successfully', async () => {
+      mockRemoveDay.mockResolvedValue(undefined);
+
+      const response = await app.inject({
+        method: 'DELETE',
+        url: `/itineraries/${VALID_UUID}/days/${VALID_UUID_4}?userId=${VALID_UUID_2}`,
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = JSON.parse(response.body);
+      expect(body.success).toBe(true);
+    });
+
+    it('should return 400 for invalid dayId', async () => {
+      const response = await app.inject({
+        method: 'DELETE',
+        url: `/itineraries/${VALID_UUID}/days/not-a-uuid?userId=${VALID_UUID_2}`,
+      });
+
+      expect(response.statusCode).toBe(400);
+    });
+  });
+
+  describe('PATCH /itineraries/:id/days/:dayId', () => {
+    it('should update a day successfully', async () => {
+      mockUpdateDay.mockResolvedValue({
+        id: VALID_UUID_4,
+        dayNumber: 1,
+        name: 'Updated Day',
+        plannedDate: '2026-06-15',
+        stops: [],
+      });
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: `/itineraries/${VALID_UUID}/days/${VALID_UUID_4}`,
+        payload: {
+          userId: VALID_UUID_2,
+          name: 'Updated Day',
+          plannedDate: '2026-06-15',
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = JSON.parse(response.body);
+      expect(body.day.name).toBe('Updated Day');
+    });
+  });
+
+  describe('PATCH /itineraries/:id/days/reorder', () => {
+    it('should reorder days successfully', async () => {
+      mockReorderDays.mockResolvedValue(undefined);
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: `/itineraries/${VALID_UUID}/days/reorder`,
+        payload: {
+          userId: VALID_UUID_2,
+          dayIds: [VALID_UUID_4, VALID_UUID_3],
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = JSON.parse(response.body);
+      expect(body.success).toBe(true);
+    });
+  });
+
+  describe('PATCH /itineraries/:id/stops/:stopId/move', () => {
+    it('should move a stop between days successfully', async () => {
+      mockMoveStopBetweenDays.mockResolvedValue(undefined);
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: `/itineraries/${VALID_UUID}/stops/${VALID_UUID_2}/move`,
+        payload: {
+          userId: VALID_UUID_3,
+          targetDayId: VALID_UUID_4,
+          targetOrderIndex: 0,
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = JSON.parse(response.body);
+      expect(body.success).toBe(true);
+    });
+
+    it('should return 400 for invalid stopId', async () => {
+      const response = await app.inject({
+        method: 'PATCH',
+        url: `/itineraries/${VALID_UUID}/stops/not-a-uuid/move`,
+        payload: {
+          userId: VALID_UUID_3,
+          targetDayId: VALID_UUID_4,
+        },
+      });
+
+      expect(response.statusCode).toBe(400);
+    });
   });
 });

@@ -69,6 +69,7 @@ describe('JobService', () => {
       service.completeJob(job.id, {
         reelId: 'reel-1',
         transcript: 'test',
+        reelType: 'single-day',
       });
 
       service.updateProgress(job.id, { step: 'Late update', percent: 50 });
@@ -94,6 +95,7 @@ describe('JobService', () => {
       service.completeJob(job.id, {
         reelId: 'reel-123',
         transcript: 'Visit the Eiffel Tower in Paris',
+        reelType: 'single-day',
       });
 
       const completed = service.getJob(job.id);
@@ -101,6 +103,7 @@ describe('JobService', () => {
       expect(completed!.result).toEqual({
         reelId: 'reel-123',
         transcript: 'Visit the Eiffel Tower in Paris',
+        reelType: 'single-day',
       });
       expect(completed!.progress).toEqual({ step: 'Done', percent: 100 });
     });

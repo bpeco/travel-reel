@@ -1,6 +1,7 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { getEnv } from '../config/env';
 import { ResolvedLocation, ExtractedLocation } from '../types/job.types';
+import { ReelType } from './classification.service';
 
 let _supabase: SupabaseClient | null = null;
 
@@ -323,6 +324,9 @@ export async function saveLocationExtraction(extraction: {
   raw_text: string;
   resolved_location_id?: string;
   context?: string;
+  day_number?: number;
+  suggested_days?: number;
+  highlights?: string[];
 }): Promise<void> {
   const { error } = await getSupabase()
     .from('location_extractions')
@@ -331,6 +335,9 @@ export async function saveLocationExtraction(extraction: {
       raw_text: extraction.raw_text,
       resolved_location_id: extraction.resolved_location_id,
       context: extraction.context || null,
+      day_number: extraction.day_number ?? null,
+      suggested_days: extraction.suggested_days ?? null,
+      highlights: extraction.highlights ?? null,
       user_confirmed: false,
       user_removed: false,
     });
@@ -343,7 +350,7 @@ export async function saveLocationExtraction(extraction: {
  * Returns the reel record and its location extractions.
  */
 export async function findCompletedReelByUrl(url: string): Promise<{
-  reel: ReelRecord;
+  reel: ReelRecord & { reel_type?: string };
   locationExtractions: Array<{
     raw_text: string;
     resolved_location_id: string | null;
@@ -352,7 +359,7 @@ export async function findCompletedReelByUrl(url: string): Promise<{
   // Find a completed, travel-related reel with this URL
   const { data: reel, error: reelError } = await getSupabase()
     .from('reels')
-    .select('*')
+    .select('*, reel_type')
     .eq('url', url)
     .eq('processing_status', 'completed')
     .eq('is_travel_reel', true)
@@ -370,7 +377,7 @@ export async function findCompletedReelByUrl(url: string): Promise<{
   if (extractionsError) throw new Error(`Failed to fetch location extractions: ${extractionsError.message}`);
 
   return {
-    reel: reel as ReelRecord,
+    reel: reel as ReelRecord & { reel_type?: string },
     locationExtractions: extractions || [],
   };
 }
@@ -385,7 +392,7 @@ export async function copyLocationExtractions(
   // Fetch source extractions
   const { data: sourceExtractions, error: fetchError } = await getSupabase()
     .from('location_extractions')
-    .select('raw_text, resolved_location_id, context')
+    .select('raw_text, resolved_location_id, context, day_number, suggested_days, highlights')
     .eq('reel_id', sourceReelId);
 
   if (fetchError) throw new Error(`Failed to fetch source extractions: ${fetchError.message}`);
@@ -397,6 +404,9 @@ export async function copyLocationExtractions(
     raw_text: extraction.raw_text,
     resolved_location_id: extraction.resolved_location_id,
     context: extraction.context,
+    day_number: extraction.day_number,
+    suggested_days: extraction.suggested_days,
+    highlights: extraction.highlights,
     user_confirmed: false,
     user_removed: false,
   }));
@@ -418,6 +428,7 @@ export async function getLocationsFromExtractions(
     .from('location_extractions')
     .select(`
       raw_text,
+      day_number,
       locations:resolved_location_id (
         name,
         lat,
@@ -436,6 +447,7 @@ export async function getLocationsFromExtractions(
   // Type assertion because Supabase typing doesn't infer joins well
   type ExtractionRow = {
     raw_text: string;
+    day_number: number | null;
     locations: {
       name: string;
       lat: number;
@@ -449,6 +461,7 @@ export async function getLocationsFromExtractions(
 
   return (data as unknown as ExtractionRow[]).map((row) => ({
     rawText: row.raw_text,
+    dayNumber: row.day_number ?? undefined,
     resolvedLocation: row.locations
       ? {
           name: row.locations.name,
@@ -461,6 +474,68 @@ export async function getLocationsFromExtractions(
         }
       : undefined,
   }));
+}
+
+/**
+ * Update the reel_type for a reel.
+ */
+export async function updateReelType(
+  reelId: string,
+  reelType: ReelType
+): Promise<void> {
+  const { error } = await getSupabase()
+    .from('reels')
+    .update({ reel_type: reelType })
+    .eq('id', reelId);
+
+  if (error) throw new Error(`Failed to update reel type: ${error.message}`);
+}
+
+/**
+ * Update the recommended_start_location for a reel.
+ */
+export async function updateRecommendedStart(
+  reelId: string,
+  recommendedStartLocationName: string | null
+): Promise<void> {
+  const { error } = await getSupabase()
+    .from('reels')
+    .update({ recommended_start_location: recommendedStartLocationName })
+    .eq('id', reelId);
+
+  if (error) throw new Error(`Failed to update recommended start location: ${error.message}`);
+}
+
+/**
+ * Get the reel_type for a reel.
+ */
+export async function getReelType(
+  reelId: string
+): Promise<ReelType | null> {
+  const { data, error } = await getSupabase()
+    .from('reels')
+    .select('reel_type')
+    .eq('id', reelId)
+    .maybeSingle();
+
+  if (error) throw new Error(`Failed to get reel type: ${error.message}`);
+  return (data?.reel_type as ReelType) ?? null;
+}
+
+/**
+ * Get the recommended_start_location for a reel.
+ */
+export async function getRecommendedStart(
+  reelId: string
+): Promise<string | null> {
+  const { data, error } = await getSupabase()
+    .from('reels')
+    .select('recommended_start_location')
+    .eq('id', reelId)
+    .maybeSingle();
+
+  if (error) throw new Error(`Failed to get recommended start location: ${error.message}`);
+  return data?.recommended_start_location ?? null;
 }
 
 /** Reset client (for testing) */

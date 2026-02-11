@@ -9,6 +9,7 @@ export interface PendingAction {
   params: {
     itineraryId: string;
     // For add_stop
+    dayId?: string;     // Target day (defaults to first day if not set)
     placeName?: string;
     placeId?: string;
     position?: number;  // 0-based insertion index for add_stop
@@ -46,6 +47,7 @@ export const ChatRequestSchema = z.object({
         description: z.string(),
         params: z.object({
           itineraryId: z.string().uuid(),
+          dayId: z.string().uuid().optional(),
           placeName: z.string().optional(),
           placeId: z.string().optional(),
           position: z.number().int().min(0).optional(),

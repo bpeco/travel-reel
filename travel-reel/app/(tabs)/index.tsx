@@ -11,6 +11,8 @@ import {
   Image,
   useColorScheme,
   Alert,
+  Keyboard,
+  Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Search, MapPin, Plane, Calendar, ChevronRight, Pencil } from 'lucide-react-native';
@@ -388,35 +390,37 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: c.background }]} edges={['top']}>
-      <FlatList
-        data={filteredTrips}
-        keyExtractor={(item) => item.id}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        renderItem={({ item }) => (
-          <TripCard
-            trip={item}
-            onPress={() => handleTripPress(item)}
-            onLongPress={() => handleTripLongPress(item)}
-            onEditImage={() => handleEditImage(item)}
-          />
-        )}
-        ListHeaderComponent={renderHeader}
-        ListEmptyComponent={renderEmptyState}
-        contentContainerStyle={[
-          styles.listContent,
-          trips.length === 0 && styles.listContentEmpty,
-        ]}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            tintColor={c.primary}
-            colors={[c.primary]}
-          />
-        }
-        showsVerticalScrollIndicator={false}
-      />
+      <Pressable style={styles.container} onPress={Keyboard.dismiss}>
+        <FlatList
+          data={filteredTrips}
+          keyExtractor={(item) => item.id}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          renderItem={({ item }) => (
+            <TripCard
+              trip={item}
+              onPress={() => handleTripPress(item)}
+              onLongPress={() => handleTripLongPress(item)}
+              onEditImage={() => handleEditImage(item)}
+            />
+          )}
+          ListHeaderComponent={renderHeader()}
+          ListEmptyComponent={renderEmptyState}
+          contentContainerStyle={[
+            styles.listContent,
+            trips.length === 0 && styles.listContentEmpty,
+          ]}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor={c.primary}
+              colors={[c.primary]}
+            />
+          }
+          showsVerticalScrollIndicator={false}
+        />
+      </Pressable>
 
       <FloatingActionButton onPress={handleCreatePress} testID="create-trip-fab" />
     </SafeAreaView>

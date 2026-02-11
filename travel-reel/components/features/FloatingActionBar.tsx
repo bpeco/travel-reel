@@ -26,12 +26,14 @@ import {
 interface FloatingActionBarProps {
   onMapsPress: () => void;
   onScoutPress: () => void;
+  onDisabledMapsPress?: () => void;
   disabled?: boolean;
 }
 
 export function FloatingActionBar({
   onMapsPress,
   onScoutPress,
+  onDisabledMapsPress,
   disabled,
 }: FloatingActionBarProps) {
   const scheme = useColorScheme() ?? 'light';
@@ -51,7 +53,11 @@ export function FloatingActionBar({
   }));
 
   const handleMapsPress = () => {
-    if (disabled) return;
+    if (disabled) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      onDisabledMapsPress?.();
+      return;
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     onMapsPress();
   };
@@ -68,7 +74,6 @@ export function FloatingActionBar({
           onPress={handleMapsPress}
           activeOpacity={0.8}
           style={{ opacity: disabled ? 0.5 : 1 }}
-          disabled={disabled}
         >
           <LinearGradient
             colors={gradientSunset.colors as [string, string, ...string[]]}
