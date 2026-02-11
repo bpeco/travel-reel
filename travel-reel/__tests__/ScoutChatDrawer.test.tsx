@@ -2,41 +2,34 @@ import './setup';
 import React from 'react';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
 
-// Mock useChat
-const mockSendMessage = jest.fn();
-const mockSetTripContext = jest.fn();
-const mockClearChat = jest.fn();
-const mockDismissPendingAction = jest.fn();
-let mockMessages: any[] = [];
-
-jest.mock('../hooks/useChat', () => ({
-  useChat: () => ({
-    messages: mockMessages,
-    loading: false,
-    sessionId: null,
-    pendingAction: null,
-    tripContext: null,
-    sendMessage: mockSendMessage,
-    confirmAction: jest.fn(),
-    dismissPendingAction: mockDismissPendingAction,
-    setTripContext: mockSetTripContext,
-    clearChat: mockClearChat,
-  }),
-}));
-
 // Mock the api
 jest.mock('../services/api', () => ({
   api: {},
 }));
 
+// Mock useChat (still needed for the import in the component file, but the actual chat instance is passed as prop)
+jest.mock('../hooks/useChat', () => ({
+  useChat: jest.fn(),
+}));
+
 import { ScoutChatDrawer, ScoutMinimizedPill } from '../components/features/ScoutChatDrawer';
 
-const mockTripContext = {
-  tripId: 'trip-1',
-  tripName: 'Test Trip',
-  itineraryId: 'itin-1',
-  itineraryName: 'Test Itinerary',
-};
+function createMockChat(overrides: Record<string, any> = {}) {
+  return {
+    messages: [] as any[],
+    loading: false,
+    sessionId: null,
+    pendingAction: null,
+    tripContext: null,
+    sendMessage: jest.fn(),
+    confirmAction: jest.fn(),
+    dismissPendingAction: jest.fn(),
+    addAssistantMessage: jest.fn(),
+    setTripContext: jest.fn(),
+    clearChat: jest.fn(),
+    ...overrides,
+  };
+}
 
 describe('ScoutChatDrawer', () => {
   const mockOnClose = jest.fn();
@@ -44,16 +37,16 @@ describe('ScoutChatDrawer', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockMessages = [];
   });
 
   it('renders when visible=true', () => {
+    const chat = createMockChat();
     const { getByText } = render(
       <ScoutChatDrawer
         visible={true}
         onClose={mockOnClose}
         onMinimize={mockOnMinimize}
-        tripContext={mockTripContext}
+        chat={chat}
       />
     );
 
@@ -62,12 +55,13 @@ describe('ScoutChatDrawer', () => {
   });
 
   it('shows quick prompts when messages <= 1', () => {
+    const chat = createMockChat();
     const { getByText } = render(
       <ScoutChatDrawer
         visible={true}
         onClose={mockOnClose}
         onMinimize={mockOnMinimize}
-        tripContext={mockTripContext}
+        chat={chat}
       />
     );
 
@@ -78,17 +72,19 @@ describe('ScoutChatDrawer', () => {
   });
 
   it('hides quick prompts when there are multiple messages', () => {
-    mockMessages = [
-      { id: '1', role: 'user', content: 'Hello', timestamp: new Date() },
-      { id: '2', role: 'assistant', content: 'Hi there!', timestamp: new Date() },
-    ];
+    const chat = createMockChat({
+      messages: [
+        { id: '1', role: 'user', content: 'Hello', timestamp: new Date() },
+        { id: '2', role: 'assistant', content: 'Hi there!', timestamp: new Date() },
+      ],
+    });
 
     const { queryByText } = render(
       <ScoutChatDrawer
         visible={true}
         onClose={mockOnClose}
         onMinimize={mockOnMinimize}
-        tripContext={mockTripContext}
+        chat={chat}
       />
     );
 
@@ -97,17 +93,19 @@ describe('ScoutChatDrawer', () => {
   });
 
   it('shows messages in the chat', () => {
-    mockMessages = [
-      { id: '1', role: 'user', content: 'Show me restaurants', timestamp: new Date() },
-      { id: '2', role: 'assistant', content: 'Here are some restaurants nearby', timestamp: new Date() },
-    ];
+    const chat = createMockChat({
+      messages: [
+        { id: '1', role: 'user', content: 'Show me restaurants', timestamp: new Date() },
+        { id: '2', role: 'assistant', content: 'Here are some restaurants nearby', timestamp: new Date() },
+      ],
+    });
 
     const { getByText } = render(
       <ScoutChatDrawer
         visible={true}
         onClose={mockOnClose}
         onMinimize={mockOnMinimize}
-        tripContext={mockTripContext}
+        chat={chat}
       />
     );
 
@@ -116,12 +114,13 @@ describe('ScoutChatDrawer', () => {
   });
 
   it('sends messages via input', async () => {
+    const chat = createMockChat();
     const { getByPlaceholderText } = render(
       <ScoutChatDrawer
         visible={true}
         onClose={mockOnClose}
         onMinimize={mockOnMinimize}
-        tripContext={mockTripContext}
+        chat={chat}
       />
     );
 
@@ -130,44 +129,33 @@ describe('ScoutChatDrawer', () => {
     fireEvent(input, 'submitEditing');
 
     await waitFor(() => {
-      expect(mockSendMessage).toHaveBeenCalledWith('Find me a good cafe');
+      expect(chat.sendMessage).toHaveBeenCalledWith('Find me a good cafe');
     });
   });
 
   it('sends quick prompt messages', () => {
+    const chat = createMockChat();
     const { getByText } = render(
       <ScoutChatDrawer
         visible={true}
         onClose={mockOnClose}
         onMinimize={mockOnMinimize}
-        tripContext={mockTripContext}
+        chat={chat}
       />
     );
 
     fireEvent.press(getByText('Add a museum'));
-    expect(mockSendMessage).toHaveBeenCalledWith('Add a museum');
-  });
-
-  it('calls setTripContext when drawer opens', () => {
-    render(
-      <ScoutChatDrawer
-        visible={true}
-        onClose={mockOnClose}
-        onMinimize={mockOnMinimize}
-        tripContext={mockTripContext}
-      />
-    );
-
-    expect(mockSetTripContext).toHaveBeenCalledWith(mockTripContext);
+    expect(chat.sendMessage).toHaveBeenCalledWith('Add a museum');
   });
 
   it('renders correctly in creation mode', () => {
+    const chat = createMockChat();
     const { getByText } = render(
       <ScoutChatDrawer
         visible={true}
         onClose={mockOnClose}
         onMinimize={mockOnMinimize}
-        tripContext={mockTripContext}
+        chat={chat}
         isCreationMode={true}
         onCreationAction={jest.fn()}
       />

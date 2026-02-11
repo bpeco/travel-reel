@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import Optional
 
 from langchain_core.runnables import RunnableConfig
@@ -8,6 +9,8 @@ from langchain_core.tools import tool
 
 from app.agent.rate_limiter import mutation_rate_limiter
 from app.services import places_service, supabase_service
+
+logger = logging.getLogger(__name__)
 
 DRAFT_ITINERARY_ID = "00000000-0000-0000-0000-000000000000"
 
@@ -40,10 +43,12 @@ async def add_stop_to_itinerary(
     """
     user_id = config.get("configurable", {}).get("user_id")
     if not user_id:
+        logger.error("[add_stop tool] No user_id in config")
         return json.dumps({"error": "User not authenticated"})
 
     rate_result = mutation_rate_limiter.check(user_id)
     if not rate_result.allowed:
+        logger.warning("[add_stop tool] Rate limited: user=%s", user_id)
         return json.dumps({
             "error": "Too many actions. Please wait a moment before making more changes."
         })
@@ -54,6 +59,7 @@ async def add_stop_to_itinerary(
             itinerary_id, user_id
         )
         if not validation.get("valid"):
+            logger.error("[add_stop tool] Ownership validation failed: itinerary=%s user=%s error=%s", itinerary_id, user_id, validation.get("error"))
             return json.dumps({"error": validation.get("error")})
 
     # Resolve full location data
@@ -66,6 +72,7 @@ async def add_stop_to_itinerary(
     if resolved_lat is None or resolved_lng is None:
         geocoded = await places_service.geocode_location(place_name, category)
         if not geocoded:
+            logger.error("[add_stop tool] Geocoding failed: place=%s category=%s", place_name, category)
             return json.dumps({
                 "error": f'Could not resolve location for "{place_name}"'
             })
@@ -87,6 +94,7 @@ async def add_stop_to_itinerary(
             "google_place_id": place_id,
         })
     except Exception as e:
+        logger.error("[add_stop tool] Failed to upsert location: place=%s placeId=%s error=%s", place_name, place_id, e)
         return json.dumps({"error": f"Failed to cache location: {e}"})
 
     description = (

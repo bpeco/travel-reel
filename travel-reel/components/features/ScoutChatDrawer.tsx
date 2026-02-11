@@ -34,14 +34,14 @@ import {
   gradientSunset,
 } from '@/constants';
 import { useChat } from '../../hooks/useChat';
-import { TripContext, ChatMessage, PendingAction } from '../../types/chat.types';
+import { ChatMessage, PendingAction } from '../../types/chat.types';
 import { ActionCard, ResolvedState } from './ActionCard';
 
 interface ScoutChatDrawerProps {
   visible: boolean;
   onClose: () => void;
   onMinimize: () => void;
-  tripContext: TripContext | null;
+  chat: ReturnType<typeof useChat>;
   onActionConfirmed?: () => void;
   isCreationMode?: boolean;
   onCreationAction?: (action: PendingAction, confirmed: boolean) => Promise<void>;
@@ -58,14 +58,13 @@ export function ScoutChatDrawer({
   visible,
   onClose,
   onMinimize,
-  tripContext,
+  chat,
   onActionConfirmed,
   isCreationMode,
   onCreationAction,
 }: ScoutChatDrawerProps) {
   const scheme = useColorScheme() ?? 'light';
   const c = colors[scheme];
-  const chat = useChat();
   const [inputText, setInputText] = useState('');
   const flatListRef = useRef<FlatList>(null);
   const [resolvedAction, setResolvedAction] = useState<{ action: PendingAction; state: ResolvedState } | null>(null);
@@ -76,12 +75,6 @@ export function ScoutChatDrawer({
       setResolvedAction(null);
     }
   }, [chat.pendingAction]);
-
-  useEffect(() => {
-    if (visible && tripContext) {
-      chat.setTripContext(tripContext);
-    }
-  }, [visible, tripContext]);
 
   const handleSend = async () => {
     const text = inputText.trim();

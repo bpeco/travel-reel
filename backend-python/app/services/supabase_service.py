@@ -77,7 +77,7 @@ async def get_trip_with_itineraries(trip_id: str, user_id: str) -> dict[str, Any
     # Fetch itineraries
     itin_result = (
         sb.table("itineraries")
-        .select("id, name, status, created_at, reel_id, planned_date, day_number")
+        .select("id, name, status, created_at, reel_id, num_days")
         .eq("trip_id", trip_id)
         .is_("deleted_at", "null")
         .order("created_at", desc=True)
@@ -97,6 +97,7 @@ async def get_trip_with_itineraries(trip_id: str, user_id: str) -> dict[str, Any
             .select("itinerary_id, locations:location_id (category)")
             .in_("itinerary_id", itin_ids)
             .is_("deleted_at", "null")
+            .is_("removed_at", "null")
             .execute()
         )
 
@@ -118,8 +119,7 @@ async def get_trip_with_itineraries(trip_id: str, user_id: str) -> dict[str, Any
                 "status": i["status"],
                 "createdAt": i["created_at"],
                 "reelId": i.get("reel_id"),
-                "plannedDate": i.get("planned_date"),
-                "dayNumber": i.get("day_number"),
+                "dayCount": i.get("num_days", 0),
                 "categories": categories_map.get(i["id"], []),
                 "stopCount": stop_count_map.get(i["id"], 0),
             }
@@ -135,7 +135,7 @@ async def get_itinerary_with_stops(itinerary_id: str, user_id: str) -> dict[str,
     # Fetch itinerary with trip ownership check
     itin_result = (
         sb.table("itineraries")
-        .select("id, name, status, reel_id, trip_id, created_at, planned_date, day_number, trips!inner(user_id)")
+        .select("id, name, status, reel_id, trip_id, created_at, num_days, trips!inner(user_id)")
         .eq("id", itinerary_id)
         .is_("deleted_at", "null")
         .single()
@@ -154,16 +154,17 @@ async def get_itinerary_with_stops(itinerary_id: str, user_id: str) -> dict[str,
     # Fetch stops with locations
     stops_result = (
         sb.table("stops")
-        .select("id, order_index, user_notes, suggested_days, highlights, locations:location_id (id, name, lat, lng, google_place_id, category, city, country)")
+        .select("id, order_index, user_notes, day_id, locations:location_id (id, name, lat, lng, google_place_id, category, city, country)")
         .eq("itinerary_id", itinerary_id)
         .is_("deleted_at", "null")
+        .is_("removed_at", "null")
         .order("order_index", desc=False)
         .execute()
     )
 
     stops = []
     stop_rows = stops_result.data or []
-    for i, s in enumerate(stop_rows):
+    for s in stop_rows:
         loc = s.get("locations")
         if not loc:
             continue
@@ -171,6 +172,7 @@ async def get_itinerary_with_stops(itinerary_id: str, user_id: str) -> dict[str,
             "id": s["id"],
             "orderIndex": s["order_index"],
             "userNotes": s.get("user_notes"),
+            "dayId": s.get("day_id"),
             "location": {
                 "id": loc["id"],
                 "name": loc["name"],
@@ -182,11 +184,6 @@ async def get_itinerary_with_stops(itinerary_id: str, user_id: str) -> dict[str,
                 "country": loc.get("country"),
             },
         }
-        # Add destination-guide specific fields if present
-        if s.get("suggested_days") is not None:
-            stop_data["suggestedDays"] = s["suggested_days"]
-        if s.get("highlights"):
-            stop_data["highlights"] = s["highlights"]
         stops.append(stop_data)
 
     return {
@@ -197,11 +194,31 @@ async def get_itinerary_with_stops(itinerary_id: str, user_id: str) -> dict[str,
             "reelId": itinerary.get("reel_id"),
             "tripId": itinerary["trip_id"],
             "createdAt": itinerary["created_at"],
-            "plannedDate": itinerary.get("planned_date"),
-            "dayNumber": itinerary.get("day_number"),
+            "dayCount": itinerary.get("num_days", 0),
             "stops": stops,
         }
     }
+
+
+async def get_first_day_id(itinerary_id: str) -> str | None:
+    """Get the first day ID for an itinerary (lowest day_number)."""
+    sb = get_supabase()
+
+    result = (
+        sb.table("itinerary_days")
+        .select("id")
+        .eq("itinerary_id", itinerary_id)
+        .is_("deleted_at", "null")
+        .order("day_number", desc=False)
+        .limit(1)
+        .maybe_single()
+        .execute()
+    )
+
+    if not result.data:
+        return None
+
+    return result.data["id"]
 
 
 async def validate_itinerary_ownership(
@@ -248,6 +265,7 @@ async def validate_stop_in_itinerary(stop_id: str, itinerary_id: str) -> dict[st
         .eq("id", stop_id)
         .eq("itinerary_id", itinerary_id)
         .is_("deleted_at", "null")
+        .is_("removed_at", "null")
         .maybe_single()
         .execute()
     )
@@ -267,23 +285,26 @@ async def upsert_location(details: dict[str, Any]) -> str:
     now = datetime.now(timezone.utc)
     expires_at = now + timedelta(days=60)
 
+    sb.table("locations").upsert(
+        {
+            "name": details["name"],
+            "category": details["category"],
+            "lat": details["lat"],
+            "lng": details["lng"],
+            "city": details.get("city"),
+            "country": details.get("country"),
+            "google_place_id": details["google_place_id"],
+            "cached_at": now.isoformat(),
+            "expires_at": expires_at.isoformat(),
+        },
+        on_conflict="google_place_id",
+    ).execute()
+
+    # Fetch the ID separately (upsert doesn't support .select() in this client version)
     result = (
         sb.table("locations")
-        .upsert(
-            {
-                "name": details["name"],
-                "category": details["category"],
-                "lat": details["lat"],
-                "lng": details["lng"],
-                "city": details.get("city"),
-                "country": details.get("country"),
-                "google_place_id": details["google_place_id"],
-                "cached_at": now.isoformat(),
-                "expires_at": expires_at.isoformat(),
-            },
-            on_conflict="google_place_id",
-        )
         .select("id")
+        .eq("google_place_id", details["google_place_id"])
         .single()
         .execute()
     )
@@ -317,11 +338,11 @@ async def insert_stop(itinerary_id: str, location_id: str, order_index: int) -> 
 
 
 async def soft_delete_stop(stop_id: str, itinerary_id: str) -> None:
-    """Soft-delete a stop."""
+    """Soft-delete a stop (using removed_at to match itinerary queries)."""
     sb = get_supabase()
 
     sb.table("stops").update(
-        {"deleted_at": datetime.now(timezone.utc).isoformat()}
+        {"removed_at": datetime.now(timezone.utc).isoformat()}
     ).eq("id", stop_id).eq("itinerary_id", itinerary_id).execute()
 
 

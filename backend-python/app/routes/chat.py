@@ -140,14 +140,24 @@ async def chat(
                     f'\nTo remove a stop: call remove_stop_from_itinerary with itineraryId="00000000-0000-0000-0000-000000000000" and stopId="00000000-0000-0000-0000-000000000000" plus the stop name.]'
                 )
             else:
-                context_hint = "\n[Context: User is viewing"
-                if tc.trip_name:
-                    context_hint += f' trip "{tc.trip_name}" (ID: {tc.trip_id})'
-                else:
-                    context_hint += f" trip (ID: {tc.trip_id})"
+                # User is viewing a specific itinerary — be directive
                 if tc.itinerary_id:
-                    context_hint += f', itinerary "{tc.itinerary_name}" (ID: {tc.itinerary_id})'
-                context_hint += "]"
+                    context_hint = (
+                        f'\n[Context: User is viewing itinerary "{tc.itinerary_name}" (ID: {tc.itinerary_id})'
+                        f' in trip "{tc.trip_name or "Untitled"}" (ID: {tc.trip_id}).'
+                        f'\n\nIMPORTANT: The user is asking about THIS specific itinerary.'
+                        f' Start by calling get_itinerary_details with itineraryId="{tc.itinerary_id}"'
+                        f' to see the full stops list. Do NOT call get_trip_details unless the user explicitly'
+                        f' asks about other itineraries in this trip.]'
+                    )
+                else:
+                    # User is viewing a trip (no specific itinerary) — general context
+                    context_hint = "\n[Context: User is viewing"
+                    if tc.trip_name:
+                        context_hint += f' trip "{tc.trip_name}" (ID: {tc.trip_id})'
+                    else:
+                        context_hint += f" trip (ID: {tc.trip_id})"
+                    context_hint += "]"
 
         message_with_context = (
             HumanMessage(content=sanitized_message + context_hint)

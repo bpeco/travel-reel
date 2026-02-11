@@ -20,6 +20,7 @@ export type Database = {
           deleted_at: string | null
           id: string
           name: string
+          num_days: number
           reel_id: string | null
           status: Database["public"]["Enums"]["itinerary_status"]
           trip_id: string
@@ -30,6 +31,7 @@ export type Database = {
           deleted_at?: string | null
           id?: string
           name: string
+          num_days?: number
           reel_id?: string | null
           status?: Database["public"]["Enums"]["itinerary_status"]
           trip_id: string
@@ -40,6 +42,7 @@ export type Database = {
           deleted_at?: string | null
           id?: string
           name?: string
+          num_days?: number
           reel_id?: string | null
           status?: Database["public"]["Enums"]["itinerary_status"]
           trip_id?: string
@@ -561,48 +564,3 @@ export const Constants = {
     },
   },
 } as const
-
-// Convenient type aliases for application use
-export type ItineraryStatus = Database["public"]["Enums"]["itinerary_status"];
-export type ProcessingStatus = Database["public"]["Enums"]["processing_status"];
-export type SubscriptionTier = Database["public"]["Enums"]["subscription_tier"];
-
-export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
-export type ProfileInsert = Database["public"]["Tables"]["profiles"]["Insert"];
-export type ProfileUpdate = Database["public"]["Tables"]["profiles"]["Update"];
-
-export type Trip = Database["public"]["Tables"]["trips"]["Row"];
-export type TripInsert = Database["public"]["Tables"]["trips"]["Insert"];
-export type TripUpdate = Database["public"]["Tables"]["trips"]["Update"];
-
-export type TripWithCounts = Trip & {
-  itineraries: [{ count: number }];
-};
-
-export type Reel = Database["public"]["Tables"]["reels"]["Row"];
-export type ReelInsert = Database["public"]["Tables"]["reels"]["Insert"];
-export type ReelUpdate = Database["public"]["Tables"]["reels"]["Update"];
-
-export type Itinerary = Database["public"]["Tables"]["itineraries"]["Row"];
-export type ItineraryInsert = Database["public"]["Tables"]["itineraries"]["Insert"];
-export type ItineraryUpdate = Database["public"]["Tables"]["itineraries"]["Update"];
-
-export type ItineraryDayRow = Database["public"]["Tables"]["itinerary_days"]["Row"];
-export type ItineraryDayInsert = Database["public"]["Tables"]["itinerary_days"]["Insert"];
-export type ItineraryDayUpdate = Database["public"]["Tables"]["itinerary_days"]["Update"];
-
-export type Stop = Database["public"]["Tables"]["stops"]["Row"];
-export type StopInsert = Database["public"]["Tables"]["stops"]["Insert"];
-export type StopUpdate = Database["public"]["Tables"]["stops"]["Update"];
-
-export type Location = Database["public"]["Tables"]["locations"]["Row"];
-export type LocationInsert = Database["public"]["Tables"]["locations"]["Insert"];
-export type LocationUpdate = Database["public"]["Tables"]["locations"]["Update"];
-
-export type LocationExtraction = Database["public"]["Tables"]["location_extractions"]["Row"];
-export type LocationExtractionInsert = Database["public"]["Tables"]["location_extractions"]["Insert"];
-export type LocationExtractionUpdate = Database["public"]["Tables"]["location_extractions"]["Update"];
-
-export type RejectedReelUrl = Database["public"]["Tables"]["rejected_reel_urls"]["Row"];
-export type RejectedReelUrlInsert = Database["public"]["Tables"]["rejected_reel_urls"]["Insert"];
-export type RejectedReelUrlUpdate = Database["public"]["Tables"]["rejected_reel_urls"]["Update"];

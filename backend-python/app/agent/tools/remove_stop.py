@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import json
+import logging
 
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 
 from app.agent.rate_limiter import mutation_rate_limiter
 from app.services import supabase_service
+
+logger = logging.getLogger(__name__)
 
 DRAFT_ITINERARY_ID = "00000000-0000-0000-0000-000000000000"
 
@@ -27,10 +30,12 @@ async def remove_stop_from_itinerary(
     """
     user_id = config.get("configurable", {}).get("user_id")
     if not user_id:
+        logger.error("[remove_stop tool] No user_id in config")
         return json.dumps({"error": "User not authenticated"})
 
     rate_result = mutation_rate_limiter.check(user_id)
     if not rate_result.allowed:
+        logger.warning("[remove_stop tool] Rate limited: user=%s", user_id)
         return json.dumps({
             "error": "Too many actions. Please wait a moment before making more changes."
         })
@@ -41,12 +46,14 @@ async def remove_stop_from_itinerary(
             itinerary_id, user_id
         )
         if not itin_validation.get("valid"):
+            logger.error("[remove_stop tool] Ownership validation failed: itinerary=%s user=%s error=%s", itinerary_id, user_id, itin_validation.get("error"))
             return json.dumps({"error": itin_validation.get("error")})
 
         stop_validation = await supabase_service.validate_stop_in_itinerary(
             stop_id, itinerary_id
         )
         if not stop_validation.get("valid"):
+            logger.error("[remove_stop tool] Stop validation failed: stop=%s itinerary=%s error=%s", stop_id, itinerary_id, stop_validation.get("error"))
             return json.dumps({"error": stop_validation.get("error")})
 
     return json.dumps({

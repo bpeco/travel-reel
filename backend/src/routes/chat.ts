@@ -186,16 +186,24 @@ export async function chatRoute(app: FastifyInstance): Promise<void> {
             + `\nTo add a stop: use search_nearby_places to find it, then call add_stop_to_itinerary with itineraryId="00000000-0000-0000-0000-000000000000".`
             + `\nTo remove a stop: call remove_stop_from_itinerary with itineraryId="00000000-0000-0000-0000-000000000000" and stopId="00000000-0000-0000-0000-000000000000" plus the stop name.]`;
         } else {
-          contextHint = `\n[Context: User is viewing`;
-          if (tripContext.tripName) {
-            contextHint += ` trip "${tripContext.tripName}" (ID: ${tripContext.tripId})`;
-          } else {
-            contextHint += ` trip (ID: ${tripContext.tripId})`;
-          }
+          // User is viewing a specific itinerary — be directive
           if (tripContext.itineraryId) {
-            contextHint += `, itinerary "${tripContext.itineraryName}" (ID: ${tripContext.itineraryId})`;
+            contextHint = `\n[Context: User is viewing itinerary "${tripContext.itineraryName}" (ID: ${tripContext.itineraryId})`
+              + ` in trip "${tripContext.tripName || 'Untitled'}" (ID: ${tripContext.tripId}).`
+              + `\n\nIMPORTANT: The user is asking about THIS specific itinerary.`
+              + ` Start by calling get_itinerary_details with itineraryId="${tripContext.itineraryId}"`
+              + ` to see the full stops list. Do NOT call get_trip_details unless the user explicitly`
+              + ` asks about other itineraries in this trip.]`;
+          } else {
+            // User is viewing a trip (no specific itinerary) — general context
+            contextHint = `\n[Context: User is viewing`;
+            if (tripContext.tripName) {
+              contextHint += ` trip "${tripContext.tripName}" (ID: ${tripContext.tripId})`;
+            } else {
+              contextHint += ` trip (ID: ${tripContext.tripId})`;
+            }
+            contextHint += ']';
           }
-          contextHint += ']';
         }
       }
 

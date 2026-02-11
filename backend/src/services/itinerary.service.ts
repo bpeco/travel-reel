@@ -428,7 +428,7 @@ export async function getItinerariesForTrip(
 
   const { data, error } = await supabase
     .from('itineraries')
-    .select('id, name, status, created_at, reel_id')
+    .select('id, name, status, created_at, reel_id, num_days')
     .eq('trip_id', tripId)
     .is('deleted_at', null)
     .order('created_at', { ascending: false });
@@ -439,25 +439,10 @@ export async function getItinerariesForTrip(
 
   const itineraryIds = (data || []).map((row) => row.id);
 
-  // Fetch day counts per itinerary
-  const dayCountMap: Record<string, number> = {};
   const categoriesMap: Record<string, string[]> = {};
   const stopCountMap: Record<string, number> = {};
 
   if (itineraryIds.length > 0) {
-    // Day counts
-    const { data: daysData, error: daysError } = await supabase
-      .from('itinerary_days')
-      .select('itinerary_id')
-      .in('itinerary_id', itineraryIds)
-      .is('deleted_at', null);
-
-    if (!daysError && daysData) {
-      for (const row of daysData) {
-        dayCountMap[row.itinerary_id] = (dayCountMap[row.itinerary_id] || 0) + 1;
-      }
-    }
-
     // Stop counts + categories
     const { data: stopsData, error: stopsError } = await supabase
       .from('stops')
@@ -493,7 +478,7 @@ export async function getItinerariesForTrip(
     status: row.status,
     createdAt: row.created_at,
     reelId: row.reel_id,
-    dayCount: dayCountMap[row.id] || 0,
+    dayCount: row.num_days ?? 0,
     categories: categoriesMap[row.id] || [],
     stopCount: stopCountMap[row.id] || 0,
   }));
@@ -522,7 +507,7 @@ export async function getItinerariesWithStopsForTrip(
 
   const { data, error } = await supabase
     .from('itineraries')
-    .select('id, name, status, created_at, reel_id')
+    .select('id, name, status, created_at, reel_id, num_days')
     .eq('trip_id', tripId)
     .is('deleted_at', null)
     .order('created_at', { ascending: false });
@@ -615,7 +600,7 @@ export async function getItinerariesWithStopsForTrip(
       status: row.status,
       createdAt: row.created_at,
       reelId: row.reel_id,
-      dayCount: itinDays.length,
+      dayCount: row.num_days ?? 0,
       categories: categoriesMap[row.id] || [],
       stopCount: stopCountMap[row.id] || 0,
       days: daysResponse,

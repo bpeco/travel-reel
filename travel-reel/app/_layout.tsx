@@ -2,6 +2,7 @@ import { useEffect, useCallback, useState } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View, ActivityIndicator, StyleSheet, Alert } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ShareIntentProvider, useShareIntent } from 'expo-share-intent';
 import { isValidReelUrl } from '../utils/url-validation';
 import { TripPickerModal } from '../components/features/TripPickerModal';
@@ -14,6 +15,7 @@ import {
   PlusJakartaSans_600SemiBold,
   PlusJakartaSans_700Bold,
   PlusJakartaSans_800ExtraBold,
+  PlusJakartaSans_800ExtraBold_Italic,
 } from '@expo-google-fonts/plus-jakarta-sans';
 import * as SplashScreen from 'expo-splash-screen';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
@@ -30,27 +32,51 @@ if (__DEV__) {
 
 SplashScreen.preventAutoHideAsync();
 
+const ONBOARDING_KEY = '@reelify_has_seen_onboarding';
+
 function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, initialized, isPasswordRecovery } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
+  const [hasCheckedOnboarding, setHasCheckedOnboarding] = useState(false);
+  const [hasSeenOnboarding, setHasSeenOnboarding] = useState(true); // default true to avoid flash
+
+  // Check onboarding state on mount
   useEffect(() => {
-    if (!initialized) return;
+    AsyncStorage.getItem(ONBOARDING_KEY)
+      .then((value) => setHasSeenOnboarding(value === 'true'))
+      .catch(() => setHasSeenOnboarding(false))
+      .finally(() => setHasCheckedOnboarding(true));
+  }, []);
+
+  // Backfill: if user has session, mark onboarding as seen
+  useEffect(() => {
+    if (initialized && user && !hasSeenOnboarding) {
+      AsyncStorage.setItem(ONBOARDING_KEY, 'true');
+      setHasSeenOnboarding(true);
+    }
+  }, [initialized, user, hasSeenOnboarding]);
+
+  useEffect(() => {
+    if (!initialized || !hasCheckedOnboarding) return;
 
     const inAuthGroup = segments[0] === '(auth)';
+    const inOnboarding = segments[0] === 'onboarding';
 
     if (isPasswordRecovery) {
       router.replace('/(auth)/reset-password');
       return;
     }
 
-    if (!user && !inAuthGroup) {
+    if (!user && !hasSeenOnboarding && !inOnboarding && !inAuthGroup) {
+      router.replace('/onboarding');
+    } else if (!user && hasSeenOnboarding && !inAuthGroup) {
       router.replace('/(auth)/login');
-    } else if (user && inAuthGroup) {
+    } else if (user && (inAuthGroup || inOnboarding)) {
       router.replace('/(tabs)');
     }
-  }, [user, initialized, segments, isPasswordRecovery]);
+  }, [user, initialized, segments, isPasswordRecovery, hasCheckedOnboarding, hasSeenOnboarding]);
 
   // Share intent handling
   const { shareIntent, resetShareIntent } = useShareIntent();
@@ -96,7 +122,7 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     resetShareIntent();
   }, [router, resetShareIntent]);
 
-  if (!initialized) {
+  if (!initialized || !hasCheckedOnboarding) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.light.primary} />
@@ -125,6 +151,7 @@ export default function RootLayout() {
     PlusJakartaSans_600SemiBold,
     PlusJakartaSans_700Bold,
     PlusJakartaSans_800ExtraBold,
+    PlusJakartaSans_800ExtraBold_Italic,
   });
 
   const [showAnimatedSplash, setShowAnimatedSplash] = useState(true);
@@ -155,6 +182,14 @@ export default function RootLayout() {
             >
               <Stack.Screen name="(auth)" />
               <Stack.Screen name="(tabs)" />
+              <Stack.Screen
+                name="onboarding"
+                options={{
+                  headerShown: false,
+                  gestureEnabled: false,
+                  animation: 'fade',
+                }}
+              />
               <Stack.Screen
                 name="trip/[id]"
                 options={{

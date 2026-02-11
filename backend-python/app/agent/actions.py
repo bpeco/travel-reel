@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+import logging
+
 from app.services import places_service, supabase_service
 from app.types.chat import PendingAction
+
+logger = logging.getLogger(__name__)
+
+DRAFT_ITINERARY_ID = "00000000-0000-0000-0000-000000000000"
 
 
 async def execute_confirmed_action(action: PendingAction, user_id: str) -> str:
@@ -19,40 +25,64 @@ async def _execute_add_stop(action: PendingAction, user_id: str) -> str:
     params = action.params
 
     if not params.place_name or not params.place_id:
+        logger.error("[actions:add_stop] Missing place info: %s", params)
         return "Missing place information. Please search for the place again."
+
+    # Draft mode: client handles local state, just confirm success
+    if params.itinerary_id == DRAFT_ITINERARY_ID:
+        logger.info("[actions:add_stop] Draft mode — returning success for client-side handling: %s", params.place_name)
+        return f'Successfully added "{params.place_name}" to your draft itinerary.'
 
     # Verify the itinerary belongs to the user
     validation = await supabase_service.validate_itinerary_ownership(
         params.itinerary_id, user_id
     )
     if not validation.get("valid"):
+        logger.error("[actions:add_stop] Ownership validation failed: itinerary=%s user=%s error=%s", params.itinerary_id, user_id, validation.get("error"))
         return "Itinerary not found. It may have been deleted. Please ask the assistant to look up your itineraries again."
 
-    # Geocode the place to get full details
-    location = await places_service.geocode_location(params.place_name)
-    if not location:
-        return f'Could not find location details for "{params.place_name}". Please try again.'
+    # Use pre-resolved locationId from tool if available (avoids redundant geocoding)
+    location_id = params.location_id
+    location_name = params.place_name
 
-    # Upsert into locations cache
-    location_id = await supabase_service.upsert_location({
-        "name": location["name"],
-        "category": location["category"],
-        "lat": location["lat"],
-        "lng": location["lng"],
-        "city": location.get("city"),
-        "country": location.get("country"),
-        "google_place_id": location["placeId"],
-    })
+    if not location_id:
+        # Fallback: geocode and upsert (should rarely happen since tool pre-resolves)
+        logger.info("[actions:add_stop] No cached locationId, falling back to geocoding: %s", params.place_name)
+        location = await places_service.geocode_location(params.place_name, params.category)
+        if not location:
+            logger.error("[actions:add_stop] Geocoding failed: %s", params.place_name)
+            return f'Could not find location details for "{params.place_name}". Please try again.'
+
+        location_id = await supabase_service.upsert_location({
+            "name": location["name"],
+            "category": location["category"],
+            "lat": location["lat"],
+            "lng": location["lng"],
+            "city": location.get("city"),
+            "country": location.get("country"),
+            "google_place_id": location["placeId"],
+        })
+        location_name = location["name"]
 
     sb = supabase_service.get_supabase()
 
+    # Resolve day_id: use params if available, otherwise fallback to first day
+    resolved_day_id = getattr(params, "day_id", None)
+    if not resolved_day_id:
+        resolved_day_id = await supabase_service.get_first_day_id(params.itinerary_id)
+    if not resolved_day_id:
+        logger.error("[actions:add_stop] No days found: itinerary=%s", params.itinerary_id)
+        return "No days found in this itinerary. The itinerary may be corrupted."
+
     if params.position is not None:
-        # Shift existing stops at or after the target position
+        # Shift existing stops at or after the target position (within the same day)
         shifts = (
             sb.table("stops")
             .select("id, order_index")
             .eq("itinerary_id", params.itinerary_id)
+            .eq("day_id", resolved_day_id)
             .is_("deleted_at", "null")
+            .is_("removed_at", "null")
             .gte("order_index", params.position)
             .order("order_index", desc=True)
             .execute()
@@ -65,12 +95,14 @@ async def _execute_add_stop(action: PendingAction, user_id: str) -> str:
 
         insert_index = params.position
     else:
-        # Append to end
+        # Append to end (within the same day)
         max_stop = (
             sb.table("stops")
             .select("order_index")
             .eq("itinerary_id", params.itinerary_id)
+            .eq("day_id", resolved_day_id)
             .is_("deleted_at", "null")
+            .is_("removed_at", "null")
             .order("order_index", desc=True)
             .limit(1)
             .maybe_single()
@@ -84,6 +116,7 @@ async def _execute_add_stop(action: PendingAction, user_id: str) -> str:
         sb.table("stops")
         .insert({
             "itinerary_id": params.itinerary_id,
+            "day_id": resolved_day_id,
             "location_id": location_id,
             "order_index": insert_index,
         })
@@ -91,22 +124,31 @@ async def _execute_add_stop(action: PendingAction, user_id: str) -> str:
     )
 
     if not result.data:
+        logger.error("[actions:add_stop] Failed to insert stop: itinerary=%s location=%s", params.itinerary_id, location_id)
         return "Failed to add stop."
 
-    return f'Successfully added "{location["name"]}" to your itinerary at position {insert_index + 1}.'
+    return f'Successfully added "{location_name}" to your itinerary at position {insert_index + 1}.'
 
 
 async def _execute_remove_stop(action: PendingAction, user_id: str) -> str:
     params = action.params
 
     if not params.stop_id:
+        logger.error("[actions:remove_stop] Missing stopId: %s", params)
         return "Missing stop information. Please try again."
+
+    # Draft mode: client handles local state, just confirm success
+    if params.itinerary_id == DRAFT_ITINERARY_ID:
+        name = params.stop_name or "the stop"
+        logger.info("[actions:remove_stop] Draft mode — returning success for client-side handling: %s", name)
+        return f'Successfully removed "{name}" from your draft itinerary.'
 
     # Verify the itinerary belongs to the user
     validation = await supabase_service.validate_itinerary_ownership(
         params.itinerary_id, user_id
     )
     if not validation.get("valid"):
+        logger.error("[actions:remove_stop] Ownership validation failed: itinerary=%s user=%s error=%s", params.itinerary_id, user_id, validation.get("error"))
         return "Itinerary not found. It may have been deleted. Please ask the assistant to look up your itineraries again."
 
     # Soft delete the stop

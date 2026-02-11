@@ -995,7 +995,7 @@ export default function ItineraryScreen() {
           visible={scoutState === 'open'}
           onClose={() => setScoutState('closed')}
           onMinimize={() => setScoutState('minimized')}
-          tripContext={chat.tripContext}
+          chat={chat}
           onActionConfirmed={() => id && id !== 'new' && fetchItinerary(id)}
           isCreationMode={isCreationMode}
           onCreationAction={handleCreationAction}
