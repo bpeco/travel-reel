@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, useColorScheme } from 'react-native';
 import { AlertTriangle, Check, X } from 'lucide-react-native';
+import { useAudioPlayer } from 'expo-audio';
 import { colors, spacing, borderRadius, fontFamily, fontSize, shadows } from '@/constants';
 import { Button } from '../common';
 import { PendingAction } from '../../types/chat.types';
@@ -23,6 +24,8 @@ interface ActionCardProps {
 export function ActionCard({ action, onConfirm, onCancel, loading, resolvedState }: ActionCardProps) {
   const scheme = useColorScheme() ?? 'light';
   const c = colors[scheme];
+  const confirmSound = useAudioPlayer(require('../../assets/sounds/confirm_edit.mp3'));
+  const rejectSound = useAudioPlayer(require('../../assets/sounds/reject_edit.mp3'));
 
   const [resolved, setResolved] = useState<ResolvedState>(resolvedState ?? 'idle');
   const expandAnim = useRef(new Animated.Value(resolvedState && resolvedState !== 'idle' ? 1 : 0)).current;
@@ -55,12 +58,16 @@ export function ActionCard({ action, onConfirm, onCancel, loading, resolvedState
 
   const handleConfirm = () => {
     if (resolved !== 'idle' || loading) return;
+    confirmSound.seekTo(0);
+    confirmSound.play();
     setResolved('confirmed');
     onConfirm();
   };
 
   const handleCancel = () => {
     if (resolved !== 'idle' || loading) return;
+    rejectSound.seekTo(0);
+    rejectSound.play();
     setResolved('cancelled');
     onCancel();
   };

@@ -171,16 +171,30 @@ export default function ItineraryScreen() {
   // Set trip context for Scout in creation mode
   useEffect(() => {
     if (isCreationMode && pendingReel) {
-      const allStops = pendingReel.days.flatMap((d) => d.stops);
-      const checkedStops = allStops.filter((s) => creationCheckedStops.has(s.tempId));
-      const stopsContext = checkedStops.length > 0
-        ? checkedStops
-            .map(
-              (s, i) =>
-                `${i + 1}. ${s.location.name} (${s.location.category}${s.location.city ? `, ${s.location.city}` : ''})`
-            )
-            .join('\n')
-        : undefined;
+      let stopsContext: string | undefined;
+
+      if (pendingReel.days.length > 1) {
+        // Multi-day: group by day
+        const dayLines = pendingReel.days.map((d) => {
+          const checkedInDay = d.stops.filter((s) => creationCheckedStops.has(s.tempId));
+          if (checkedInDay.length === 0) return null;
+          const header = `Day ${d.dayNumber}${d.name ? ` — ${d.name}` : ''}:`;
+          const stops = checkedInDay
+            .map((s, i) => `  ${i + 1}. ${s.location.name} (${s.location.category}${s.location.city ? `, ${s.location.city}` : ''})`)
+            .join('\n');
+          return `${header}\n${stops}`;
+        }).filter(Boolean);
+        stopsContext = dayLines.length > 0 ? dayLines.join('\n') : undefined;
+      } else {
+        // Single-day: flat list
+        const allStops = pendingReel.days.flatMap((d) => d.stops);
+        const checkedStops = allStops.filter((s) => creationCheckedStops.has(s.tempId));
+        stopsContext = checkedStops.length > 0
+          ? checkedStops
+              .map((s, i) => `${i + 1}. ${s.location.name} (${s.location.category}${s.location.city ? `, ${s.location.city}` : ''})`)
+              .join('\n')
+          : undefined;
+      }
 
       chat.setTripContext({
         tripId: pendingReel.tripId,
@@ -273,8 +287,10 @@ export default function ItineraryScreen() {
   const handleCreationAction = async (action: PendingAction, confirmed: boolean) => {
     if (!pendingReel || !confirmed) return;
 
-    // Target the first day for Scout actions
-    const targetDay = pendingReel.days[0];
+    // Use dayNumber from action params, fallback to first day
+    const targetDay = action.params.dayNumber
+      ? pendingReel.days.find((d) => d.dayNumber === action.params.dayNumber)
+      : pendingReel.days[0];
     if (!targetDay) return;
 
     if (action.type === 'add_stop' && action.params.placeName) {

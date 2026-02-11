@@ -21,6 +21,7 @@ async def add_stop_to_itinerary(
     place_name: str,
     place_id: str,
     position: Optional[int] = None,
+    day_number: Optional[int] = None,
     lat: Optional[float] = None,
     lng: Optional[float] = None,
     category: Optional[str] = None,
@@ -34,7 +35,8 @@ async def add_stop_to_itinerary(
         itinerary_id: The itinerary ID to add the stop to. Use 00000000-0000-0000-0000-000000000000 for draft/unsaved itineraries.
         place_name: The name of the place to add
         place_id: The Google Place ID from search results
-        position: 0-based index where to insert the stop. If omitted, appends to end.
+        position: 0-based index where to insert the stop within the day. If omitted, appends to end of the day.
+        day_number: The day number to add the stop to (1, 2, 3...). Required for multi-day itineraries. If omitted, defaults to Day 1.
         lat: Latitude from search_nearby_places results
         lng: Longitude from search_nearby_places results
         category: Category from search_nearby_places results
@@ -116,6 +118,8 @@ async def add_stop_to_itinerary(
     }
     if position is not None:
         params["position"] = position
+    if day_number is not None:
+        params["dayNumber"] = day_number
 
     return json.dumps({
         "__pending_action__": True,

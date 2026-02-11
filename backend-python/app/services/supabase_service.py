@@ -236,6 +236,26 @@ async def get_itinerary_with_stops(itinerary_id: str, user_id: str) -> dict[str,
     return {"itinerary": result}
 
 
+async def get_day_id_by_number(itinerary_id: str, day_number: int) -> str | None:
+    """Get the day ID for a specific day number in an itinerary."""
+    sb = get_supabase()
+
+    result = (
+        sb.table("itinerary_days")
+        .select("id")
+        .eq("itinerary_id", itinerary_id)
+        .eq("day_number", day_number)
+        .is_("deleted_at", "null")
+        .maybe_single()
+        .execute()
+    )
+
+    if not result.data:
+        return None
+
+    return result.data["id"]
+
+
 async def get_first_day_id(itinerary_id: str) -> str | None:
     """Get the first day ID for an itinerary (lowest day_number)."""
     sb = get_supabase()

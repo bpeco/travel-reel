@@ -8,7 +8,8 @@ export interface PendingAction {
     itineraryId: string;
     placeName?: string;
     placeId?: string;
-    position?: number;  // 0-based insertion index for add_stop
+    position?: number;  // 0-based insertion index within the day for add_stop
+    dayNumber?: number;  // Day number for multi-day itineraries (1, 2, 3...)
     locationId?: string; // Supabase UUID from locations table
     lat?: number;
     lng?: number;

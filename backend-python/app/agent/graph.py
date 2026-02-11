@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from langchain_core.messages import AIMessage, SystemMessage
+from langchain_core.messages import AIMessage, SystemMessage, ToolMessage
 from langchain_openai import ChatOpenAI
 from langgraph.graph import StateGraph
 from langgraph.prebuilt import ToolNode
@@ -52,6 +52,17 @@ def should_continue(state: AgentState) -> str:
     return "__end__"
 
 
+def after_tools(state: AgentState) -> str:
+    """After tools execute, skip LLM if a pending action was returned."""
+    for msg in reversed(state["messages"]):
+        if not isinstance(msg, ToolMessage):
+            break
+        content = str(msg.content) if msg.content else ""
+        if "__pending_action__" in content:
+            return "__end__"
+    return "agent"
+
+
 # Build the graph
 tool_node = ToolNode(all_tools)
 
@@ -60,6 +71,6 @@ workflow.add_node("agent", agent_node)
 workflow.add_node("tools", tool_node)
 workflow.set_entry_point("agent")
 workflow.add_conditional_edges("agent", should_continue, {"tools": "tools", "__end__": "__end__"})
-workflow.add_edge("tools", "agent")
+workflow.add_conditional_edges("tools", after_tools, {"agent": "agent", "__end__": "__end__"})
 
 graph = workflow.compile()

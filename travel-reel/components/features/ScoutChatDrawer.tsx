@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { useAudioPlayer } from 'expo-audio';
 import {
   Sparkles,
   ChevronDown,
@@ -67,10 +68,13 @@ export function ScoutChatDrawer({
   const c = colors[scheme];
   const [inputText, setInputText] = useState('');
   const flatListRef = useRef<FlatList>(null);
+  const sendSound = useAudioPlayer(require('../../assets/sounds/send_message.mp3'));
 
   const handleSend = async () => {
     const text = inputText.trim();
     if (!text || chat.loading) return;
+    sendSound.seekTo(0);
+    sendSound.play();
     setInputText('');
     await chat.sendMessage(text);
   };
@@ -115,23 +119,25 @@ export function ScoutChatDrawer({
 
     return (
       <View>
-        <View
-          style={[
-            styles.bubble,
-            isUser
-              ? [styles.userBubble, { backgroundColor: c.primary }]
-              : [styles.assistantBubble, { backgroundColor: c.muted }],
-          ]}
-        >
-          <Text
+        {item.content.trim() !== '' && (
+          <View
             style={[
-              styles.bubbleText,
-              { color: isUser ? '#FFFFFF' : c.foreground },
+              styles.bubble,
+              isUser
+                ? [styles.userBubble, { backgroundColor: c.primary }]
+                : [styles.assistantBubble, { backgroundColor: c.muted }],
             ]}
           >
-            {item.content}
-          </Text>
-        </View>
+            <Text
+              style={[
+                styles.bubbleText,
+                { color: isUser ? '#FFFFFF' : c.foreground },
+              ]}
+            >
+              {item.content}
+            </Text>
+          </View>
+        )}
         {item.pendingAction && (
           <ActionCard
             action={item.pendingAction}

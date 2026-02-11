@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef } from 'react';
+import { useAudioPlayer } from 'expo-audio';
 import { ChatMessage, PendingAction, ActionState, TripContext, ChatResponse } from '../types/chat.types';
 import { api } from '../services/api';
 
@@ -28,6 +29,7 @@ export function useChat(): UseChatReturn {
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [tripContext, setTripContext] = useState<TripContext | null>(null);
   const pendingActionRef = useRef<PendingAction | null>(null);
+  const receiveSound = useAudioPlayer(require('../assets/sounds/receive_message.mp3'));
 
   const sendMessage = useCallback(
     async (text: string) => {
@@ -76,6 +78,8 @@ export function useChat(): UseChatReturn {
         };
 
         setMessages((prev) => [...prev, assistantMessage]);
+        receiveSound.seekTo(0);
+        receiveSound.play();
 
         if (data.pendingAction) {
           setPendingAction(data.pendingAction);
@@ -129,6 +133,8 @@ export function useChat(): UseChatReturn {
             timestamp: new Date(),
           };
           setMessages((prev) => [...prev, assistantMessage]);
+          receiveSound.seekTo(0);
+          receiveSound.play();
         }
       } catch {
         const errorMessage: ChatMessage = {

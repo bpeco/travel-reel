@@ -27,6 +27,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { useAudioPlayer } from 'expo-audio';
 import { Sparkles, Send, Compass, Globe, Lightbulb, MapPin } from 'lucide-react-native';
 import {
   colors,
@@ -65,6 +66,7 @@ export default function ChatScreen() {
 
   const [inputText, setInputText] = useState('');
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
+  const sendSound = useAudioPlayer(require('../../assets/sounds/send_message.mp3'));
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -79,6 +81,8 @@ export default function ChatScreen() {
     const text = inputText.trim();
     if (!text || loading) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    sendSound.seekTo(0);
+    sendSound.play();
     setInputText('');
     await sendMessage(text);
   };

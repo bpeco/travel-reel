@@ -66,8 +66,12 @@ async def _execute_add_stop(action: PendingAction, user_id: str) -> str:
 
     sb = supabase_service.get_supabase()
 
-    # Resolve day_id: use params if available, otherwise fallback to first day
-    resolved_day_id = getattr(params, "day_id", None)
+    # Resolve day_id: use day_number if provided, otherwise fallback to first day
+    resolved_day_id = None
+    if params.day_number is not None:
+        resolved_day_id = await supabase_service.get_day_id_by_number(
+            params.itinerary_id, params.day_number
+        )
     if not resolved_day_id:
         resolved_day_id = await supabase_service.get_first_day_id(params.itinerary_id)
     if not resolved_day_id:

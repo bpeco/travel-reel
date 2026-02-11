@@ -27,6 +27,7 @@ class PendingActionParams(BaseModel):
     category: str | None = None
     city: str | None = None
     country: str | None = None
+    day_number: int | None = Field(default=None, alias="dayNumber")
     stop_id: str | None = Field(default=None, alias="stopId")
     stop_name: str | None = Field(default=None, alias="stopName")
 

@@ -254,19 +254,8 @@ async def chat(
             },
         )
 
-        # Extract the final AI message
+        # Extract all messages and check for pending actions first
         all_messages = result["messages"]
-        last_ai_message = None
-        for msg in reversed(all_messages):
-            if isinstance(msg, AIMessage):
-                last_ai_message = msg
-                break
-
-        response_text = (
-            str(last_ai_message.content)
-            if last_ai_message and isinstance(last_ai_message.content, str)
-            else "I apologize, but I had trouble processing that. Could you try again?"
-        )
 
         # Check for pending actions in tool messages
         pending_action: PendingAction | None = None
@@ -287,6 +276,21 @@ async def chat(
                             )
                     except (json.JSONDecodeError, KeyError):
                         pass
+
+        # Extract the final AI message (may be absent if graph short-circuited on pending action)
+        last_ai_message = None
+        for msg in reversed(all_messages):
+            if isinstance(msg, AIMessage):
+                last_ai_message = msg
+                break
+
+        if pending_action:
+            # No text bubble — ActionCard shows the description
+            response_text = ""
+        elif last_ai_message and isinstance(last_ai_message.content, str):
+            response_text = strip_markdown(last_ai_message.content)
+        else:
+            response_text = "I apologize, but I had trouble processing that. Could you try again?"
 
         # Log tool calls for audit
         for msg in all_messages:

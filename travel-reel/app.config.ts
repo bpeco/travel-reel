@@ -59,6 +59,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ],
     '@react-native-community/datetimepicker',
     'expo-video',
+    'expo-audio',
   ],
   experiments: {
     typedRoutes: true,

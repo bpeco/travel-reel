@@ -8,7 +8,14 @@ import { ChatInput } from '../components/features/ChatInput';
 // Mock expo-haptics
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(),
+  notificationAsync: jest.fn(),
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
+
+// Mock expo-audio
+jest.mock('expo-audio', () => ({
+  useAudioPlayer: () => ({ play: jest.fn(), seekTo: jest.fn() }),
 }));
 
 // Mock lucide-react-native
