@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reelify — Converti Reels en Itinerarios</title>
+  <meta name="description" content="De Instagram o TikTok directo a tu proximo viaje. Powered by AI.">
+  <link rel="icon" href="icon.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #FFF5EE 0%, #FFE8D6 40%, #FFDBC5 100%);
+      color: #2D2D2D;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Decorative planes */
+    .plane {
+      position: absolute;
+      opacity: 0.06;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .plane-1 {
+      top: 8%;
+      right: 12%;
+      transform: rotate(-15deg);
+    }
+    .plane-2 {
+      bottom: 15%;
+      left: 5%;
+      transform: rotate(25deg) scaleX(-1);
+    }
+    .plane-3 {
+      top: 50%;
+      right: 3%;
+      transform: rotate(45deg);
+    }
+
+    /* Decorative dots */
+    .dots {
+      position: absolute;
+      opacity: 0.04;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .dots-1 {
+      top: 20%;
+      left: 8%;
+    }
+    .dots-2 {
+      bottom: 10%;
+      right: 15%;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 40px 32px;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 60px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .content {
+      flex: 1;
+      max-width: 480px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+
+    .logo img {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+    }
+
+    .logo span {
+      font-size: 24px;
+      font-weight: 700;
+      color: #1A1A2E;
+      letter-spacing: -0.5px;
+    }
+
+    h1 {
+      font-size: 48px;
+      font-weight: 800;
+      line-height: 1.1;
+      color: #1A1A2E;
+      margin-bottom: 16px;
+      letter-spacing: -1.5px;
+    }
+
+    h1 .highlight {
+      background: linear-gradient(135deg, #FF6B6B, #EE5A24);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .subtitle {
+      font-size: 18px;
+      color: #666;
+      line-height: 1.6;
+      margin-bottom: 36px;
+      font-weight: 400;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-bottom: 8px;
+    }
+
+    .input-wrapper {
+      position: relative;
+    }
+
+    .input-wrapper svg {
+      position: absolute;
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #B0B0B0;
+      pointer-events: none;
+    }
+
+    input {
+      width: 100%;
+      padding: 16px 16px 16px 48px;
+      border: 2px solid rgba(0, 0, 0, 0.06);
+      border-radius: 14px;
+      font-size: 16px;
+      font-family: inherit;
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: all 0.2s ease;
+      outline: none;
+      color: #2D2D2D;
+    }
+
+    input::placeholder {
+      color: #B0B0B0;
+    }
+
+    input:focus {
+      border-color: #FF6B6B;
+      background: rgba(255, 255, 255, 0.95);
+      box-shadow: 0 0 0 4px rgba(255, 107, 107, 0.1);
+    }
+
+    .btn {
+      width: 100%;
+      padding: 16px 32px;
+      border: none;
+      border-radius: 14px;
+      font-size: 17px;
+      font-weight: 700;
+      font-family: inherit;
+      color: white;
+      background: linear-gradient(135deg, #FF6B6B, #EE5A24);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 6px;
+      letter-spacing: 0.3px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, #FF7B7B, #FF6A34);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .btn:hover::before {
+      opacity: 1;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px rgba(238, 90, 36, 0.35);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+    }
+
+    .btn:disabled {
+      cursor: not-allowed;
+      opacity: 0.8;
+      transform: none;
+    }
+
+    .btn:disabled:hover {
+      box-shadow: none;
+    }
+
+    .btn span {
+      position: relative;
+      z-index: 1;
+    }
+
+    .spinner {
+      width: 20px;
+      height: 20px;
+      border: 2.5px solid rgba(255, 255, 255, 0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      position: relative;
+      z-index: 1;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .message {
+      margin-top: 16px;
+      padding: 14px 18px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 500;
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .message.success {
+      display: block;
+      background: rgba(16, 185, 129, 0.1);
+      color: #059669;
+      border: 1px solid rgba(16, 185, 129, 0.2);
+    }
+
+    .message.error {
+      display: block;
+      background: rgba(239, 68, 68, 0.1);
+      color: #DC2626;
+      border: 1px solid rgba(239, 68, 68, 0.2);
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .success-state {
+      display: none;
+      animation: fadeIn 0.4s ease;
+    }
+
+    .success-state.visible {
+      display: block;
+    }
+
+    .success-state h2 {
+      font-size: 28px;
+      font-weight: 700;
+      color: #1A1A2E;
+      margin-bottom: 12px;
+    }
+
+    .success-state p {
+      font-size: 16px;
+      color: #666;
+      line-height: 1.6;
+    }
+
+    /* Phone mockup */
+    .phone-wrapper {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .phone {
+      width: 280px;
+      height: 580px;
+      background: #1A1A2E;
+      border-radius: 44px;
+      padding: 12px;
+      box-shadow:
+        0 25px 60px rgba(0, 0, 0, 0.15),
+        0 10px 20px rgba(0, 0, 0, 0.1),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      position: relative;
+      transform: rotate(2deg);
+      transition: transform 0.4s ease;
+    }
+
+    .phone:hover {
+      transform: rotate(0deg) scale(1.02);
+    }
+
+    .phone-screen {
+      width: 100%;
+      height: 100%;
+      border-radius: 34px;
+      overflow: hidden;
+      background: #000;
+      position: relative;
+    }
+
+    .phone-screen img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .phone-notch {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 120px;
+      height: 28px;
+      background: #1A1A2E;
+      border-radius: 0 0 18px 18px;
+      z-index: 2;
+    }
+
+    .phone-notch::after {
+      content: '';
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 8px;
+      height: 8px;
+      background: #2D2D44;
+      border-radius: 50%;
+    }
+
+    /* Floating badge */
+    .badge {
+      position: absolute;
+      background: white;
+      border-radius: 12px;
+      padding: 10px 16px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #1A1A2E;
+      animation: float 3s ease-in-out infinite;
+      z-index: 3;
+    }
+
+    .badge-top {
+      top: -16px;
+      right: -24px;
+    }
+
+    .badge-bottom {
+      bottom: 40px;
+      left: -32px;
+      animation-delay: 1.5s;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+
+    .badge-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+    }
+
+    .badge-icon.orange { background: #FFF0E6; }
+    .badge-icon.blue { background: #E6F0FF; }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .container {
+        flex-direction: column;
+        padding: 32px 20px;
+        gap: 40px;
+        min-height: auto;
+      }
+
+      .content {
+        max-width: 100%;
+        text-align: center;
+      }
+
+      .logo {
+        justify-content: center;
+        margin-bottom: 24px;
+      }
+
+      h1 {
+        font-size: 34px;
+        letter-spacing: -1px;
+      }
+
+      .subtitle {
+        font-size: 16px;
+        margin-bottom: 28px;
+      }
+
+      .phone {
+        width: 220px;
+        height: 455px;
+        border-radius: 36px;
+        transform: rotate(0deg);
+      }
+
+      .phone-screen {
+        border-radius: 28px;
+      }
+
+      .phone-notch {
+        width: 100px;
+        height: 24px;
+        border-radius: 0 0 14px 14px;
+      }
+
+      .badge-top {
+        top: -12px;
+        right: -12px;
+        font-size: 12px;
+        padding: 8px 12px;
+      }
+
+      .badge-bottom {
+        bottom: 30px;
+        left: -12px;
+        font-size: 12px;
+        padding: 8px 12px;
+      }
+
+      .plane-1 { display: none; }
+      .plane-3 { display: none; }
+    }
+
+    @media (max-width: 380px) {
+      h1 {
+        font-size: 28px;
+      }
+
+      .phone {
+        width: 190px;
+        height: 393px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Decorative paper planes -->
+  <svg class="plane plane-1" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#EE5A24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M22 2L11 13"/>
+    <path d="M22 2L15 22L11 13L2 9L22 2Z"/>
+  </svg>
+  <svg class="plane plane-2" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#EE5A24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M22 2L11 13"/>
+    <path d="M22 2L15 22L11 13L2 9L22 2Z"/>
+  </svg>
+  <svg class="plane plane-3" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#EE5A24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M22 2L11 13"/>
+    <path d="M22 2L15 22L11 13L2 9L22 2Z"/>
+  </svg>
+
+  <div class="container">
+    <!-- Left: Content -->
+    <div class="content">
+      <div class="logo">
+        <img src="icon.png" alt="Reelify">
+        <span>Reelify</span>
+      </div>
+
+      <div id="form-state">
+        <h1>Converti Reels en <span class="highlight">Itinerarios</span></h1>
+        <p class="subtitle">De Instagram o TikTok directo a tu proximo viaje. Powered by AI.</p>
+
+        <form id="waitlist-form" onsubmit="handleSubmit(event)">
+          <div class="form-group">
+            <div class="input-wrapper">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                <circle cx="12" cy="7" r="4"/>
+              </svg>
+              <input type="text" id="name" name="name" placeholder="Tu nombre" required autocomplete="given-name">
+            </div>
+            <div class="input-wrapper">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="4" width="20" height="16" rx="2"/>
+                <path d="M22 7l-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+              </svg>
+              <input type="email" id="email" name="email" placeholder="tu@email.com" required autocomplete="email">
+            </div>
+            <button type="submit" class="btn" id="submit-btn">
+              <span>Unirme a la waitlist</span>
+            </button>
+          </div>
+        </form>
+
+        <div id="message" class="message"></div>
+      </div>
+
+      <div id="success-state" class="success-state">
+        <h2>Estas en la lista!</h2>
+        <p>Te vamos a avisar cuando Reelify este listo. Preparate para convertir tus reels favoritos en itinerarios increibles.</p>
+      </div>
+    </div>
+
+    <!-- Right: Phone mockup -->
+    <div class="phone-wrapper">
+      <div class="phone">
+        <div class="badge badge-top">
+          <div class="badge-icon orange">&#9992;</div>
+          5 paradas
+        </div>
+        <div class="badge badge-bottom">
+          <div class="badge-icon blue">&#128205;</div>
+          Ruta optimizada
+        </div>
+        <div class="phone-screen">
+          <div class="phone-notch"></div>
+          <img src="phone-screen.png" alt="Reelify app screenshot">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ====================================================
+    // PEGA ACA TU URL DE GOOGLE APPS SCRIPT (Web App URL)
+    // ====================================================
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbydKNaUbnduR1IdKGsPkt7nTuCvYPLTI3S5p2LyUF8aHPHetfp_7kYvovrhdvYyw23Q/exec';
+
+    async function handleSubmit(e) {
+      e.preventDefault();
+
+      const nameInput = document.getElementById('name');
+      const emailInput = document.getElementById('email');
+      const submitBtn = document.getElementById('submit-btn');
+      const messageDiv = document.getElementById('message');
+
+      const name = nameInput.value.trim();
+      const email = emailInput.value.trim();
+
+      // Reset message
+      messageDiv.className = 'message';
+      messageDiv.style.display = 'none';
+
+      // Validate
+      if (!name || !email) {
+        showMessage('Por favor completa todos los campos.', 'error');
+        return;
+      }
+
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email)) {
+        showMessage('Por favor ingresa un email valido.', 'error');
+        return;
+      }
+
+      // Check if Apps Script URL is configured
+      if (APPS_SCRIPT_URL === 'TU_URL_ACA') {
+        showMessage('Error: La URL del Apps Script no esta configurada. Revisa el archivo index.html.', 'error');
+        return;
+      }
+
+      // Loading state
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<div class="spinner"></div><span>Enviando...</span>';
+
+      try {
+        const response = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, user_name: name }),
+        });
+
+        // With no-cors, we can't read the response, so we assume success
+        // if no network error was thrown
+        showSuccess();
+      } catch (error) {
+        showMessage('Hubo un error. Por favor intenta de nuevo.', 'error');
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<span>Unirme a la waitlist</span>';
+      }
+    }
+
+    function showMessage(text, type) {
+      const messageDiv = document.getElementById('message');
+      messageDiv.textContent = text;
+      messageDiv.className = 'message ' + type;
+    }
+
+    function showSuccess() {
+      document.getElementById('form-state').style.display = 'none';
+      const successState = document.getElementById('success-state');
+      successState.classList.add('visible');
+    }
+  </script>
+</body>
+</html>
