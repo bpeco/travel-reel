@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Reelify — Converti Reels en Itinerarios</title>
-  <meta name="description" content="De Instagram o TikTok directo a tu proximo viaje. Powered by AI.">
+  <title>Reelify — Turn Travel Reels into Itineraries</title>
+  <meta name="description" content="Stop scrolling and start exploring. Turn your saved travel videos into a booked itinerary in seconds.">
   <link rel="icon" href="icon.png" type="image/png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -48,67 +48,76 @@
       transform: rotate(45deg);
     }
 
-    /* Decorative dots */
-    .dots {
-      position: absolute;
-      opacity: 0.04;
-      z-index: 0;
-      pointer-events: none;
-    }
-    .dots-1 {
-      top: 20%;
-      left: 8%;
-    }
-    .dots-2 {
-      bottom: 10%;
-      right: 15%;
-    }
-
     .container {
       max-width: 1100px;
       margin: 0 auto;
-      padding: 40px 32px;
-      min-height: 100vh;
+      padding: 60px 32px 40px;
       display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: center;
-      gap: 60px;
       position: relative;
       z-index: 1;
     }
 
-    .content {
-      flex: 1;
-      max-width: 480px;
+    /* Main row: content + phone side by side on desktop */
+    .main-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 60px;
+      width: 100%;
+      margin-bottom: 40px;
     }
 
+    .content-col {
+      flex: 1;
+      max-width: 500px;
+    }
+
+    /* Logo */
     .logo {
       display: flex;
       align-items: center;
       gap: 12px;
-      margin-bottom: 32px;
+      margin-bottom: 24px;
     }
 
-    .logo img {
-      width: 48px;
-      height: 48px;
-      border-radius: 12px;
+    .logo-icon {
+      width: 72px;
+      height: 72px;
+      border-radius: 18px;
     }
 
     .logo span {
-      font-size: 24px;
+      font-size: 36px;
       font-weight: 700;
       color: #1A1A2E;
       letter-spacing: -0.5px;
     }
 
+    /* Coming soon badge */
+    .coming-soon-badge {
+      display: inline-block;
+      background: linear-gradient(135deg, #FF6B6B, #EE5A24);
+      color: white;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      padding: 6px 18px;
+      border-radius: 50px;
+      margin-bottom: 28px;
+    }
+
+    /* Headline */
     h1 {
-      font-size: 48px;
+      font-size: 44px;
       font-weight: 800;
       line-height: 1.1;
       color: #1A1A2E;
       margin-bottom: 16px;
       letter-spacing: -1.5px;
+      text-align: center;
     }
 
     h1 .highlight {
@@ -118,19 +127,53 @@
       background-clip: text;
     }
 
+    /* Subtitle */
     .subtitle {
-      font-size: 18px;
+      font-size: 17px;
       color: #666;
       line-height: 1.6;
-      margin-bottom: 36px;
+      margin-bottom: 24px;
       font-weight: 400;
+      text-align: center;
+      max-width: 480px;
+    }
+
+    /* Separator */
+    .separator {
+      font-size: 24px;
+      color: #FF6B6B;
+      margin-bottom: 28px;
+      text-align: center;
+      user-select: none;
+    }
+
+    /* Signup card */
+    .signup-card {
+      width: 100%;
+      max-width: 460px;
+      background: rgba(255, 255, 255, 0.6);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      border-radius: 20px;
+      padding: 28px 28px 24px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.06);
+      margin-bottom: 36px;
+    }
+
+    .card-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #999;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 16px;
     }
 
     .form-group {
       display: flex;
       flex-direction: column;
-      gap: 14px;
-      margin-bottom: 8px;
+      gap: 12px;
     }
 
     .input-wrapper {
@@ -148,7 +191,7 @@
 
     input {
       width: 100%;
-      padding: 16px 16px 16px 48px;
+      padding: 15px 16px 15px 48px;
       border: 2px solid rgba(0, 0, 0, 0.06);
       border-radius: 14px;
       font-size: 16px;
@@ -173,7 +216,7 @@
 
     .btn {
       width: 100%;
-      padding: 16px 32px;
+      padding: 15px 32px;
       border: none;
       border-radius: 14px;
       font-size: 17px;
@@ -187,7 +230,6 @@
       align-items: center;
       justify-content: center;
       gap: 10px;
-      margin-top: 6px;
       letter-spacing: 0.3px;
       position: relative;
       overflow: hidden;
@@ -245,9 +287,16 @@
       to { transform: rotate(360deg); }
     }
 
+    .disclaimer {
+      font-size: 12px;
+      color: #aaa;
+      text-align: center;
+      margin-top: 14px;
+    }
+
     .message {
-      margin-top: 16px;
-      padding: 14px 18px;
+      margin-top: 14px;
+      padding: 12px 16px;
       border-radius: 12px;
       font-size: 14px;
       font-weight: 500;
@@ -277,6 +326,9 @@
     .success-state {
       display: none;
       animation: fadeIn 0.4s ease;
+      text-align: center;
+      width: 100%;
+      max-width: 460px;
     }
 
     .success-state.visible {
@@ -305,8 +357,8 @@
     }
 
     .phone {
-      width: 280px;
-      height: 580px;
+      width: 260px;
+      height: 540px;
       background: #1A1A2E;
       border-radius: 44px;
       padding: 12px;
@@ -315,12 +367,11 @@
         0 10px 20px rgba(0, 0, 0, 0.1),
         inset 0 1px 0 rgba(255, 255, 255, 0.1);
       position: relative;
-      transform: rotate(2deg);
       transition: transform 0.4s ease;
     }
 
     .phone:hover {
-      transform: rotate(0deg) scale(1.02);
+      transform: scale(1.02);
     }
 
     .phone-screen {
@@ -363,69 +414,27 @@
       border-radius: 50%;
     }
 
-    /* Floating badge */
-    .badge {
-      position: absolute;
-      background: white;
-      border-radius: 12px;
-      padding: 10px 16px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
-      display: flex;
-      align-items: center;
-      gap: 8px;
+    /* Footer */
+    .footer {
       font-size: 13px;
-      font-weight: 600;
-      color: #1A1A2E;
-      animation: float 3s ease-in-out infinite;
-      z-index: 3;
+      color: #aaa;
+      text-align: center;
     }
-
-    .badge-top {
-      top: -16px;
-      right: -24px;
-    }
-
-    .badge-bottom {
-      bottom: 40px;
-      left: -32px;
-      animation-delay: 1.5s;
-    }
-
-    @keyframes float {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-8px); }
-    }
-
-    .badge-icon {
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 14px;
-    }
-
-    .badge-icon.orange { background: #FFF0E6; }
-    .badge-icon.blue { background: #E6F0FF; }
 
     /* Responsive */
     @media (max-width: 768px) {
       .container {
-        flex-direction: column;
-        padding: 32px 20px;
-        gap: 40px;
-        min-height: auto;
+        padding: 44px 20px 32px;
       }
 
-      .content {
+      .main-row {
+        flex-direction: column;
+        gap: 40px;
+      }
+
+      .content-col {
         max-width: 100%;
         text-align: center;
-      }
-
-      .logo {
-        justify-content: center;
-        margin-bottom: 24px;
       }
 
       h1 {
@@ -434,15 +443,18 @@
       }
 
       .subtitle {
-        font-size: 16px;
-        margin-bottom: 28px;
+        font-size: 15px;
+        margin-bottom: 20px;
+      }
+
+      .signup-card {
+        padding: 22px 20px 20px;
       }
 
       .phone {
         width: 220px;
         height: 455px;
         border-radius: 36px;
-        transform: rotate(0deg);
       }
 
       .phone-screen {
@@ -453,20 +465,6 @@
         width: 100px;
         height: 24px;
         border-radius: 0 0 14px 14px;
-      }
-
-      .badge-top {
-        top: -12px;
-        right: -12px;
-        font-size: 12px;
-        padding: 8px 12px;
-      }
-
-      .badge-bottom {
-        bottom: 30px;
-        left: -12px;
-        font-size: 12px;
-        padding: 8px 12px;
       }
 
       .plane-1 { display: none; }
@@ -502,71 +500,77 @@
   </svg>
 
   <div class="container">
-    <!-- Left: Content -->
-    <div class="content">
-      <div class="logo">
-        <img src="icon.png" alt="Reelify">
-        <span>Reelify</span>
-      </div>
+    <!-- Logo -->
+    <div class="logo">
+      <img class="logo-icon" src="icon.png" alt="Reelify">
+      <span>Reelify</span>
+    </div>
 
-      <div id="form-state">
-        <h1>Converti Reels en <span class="highlight">Itinerarios</span></h1>
-        <p class="subtitle">De Instagram o TikTok directo a tu proximo viaje. Powered by AI.</p>
+    <!-- Coming soon badge -->
+    <div class="coming-soon-badge">Coming Soon</div>
 
-        <form id="waitlist-form" onsubmit="handleSubmit(event)">
-          <div class="form-group">
-            <div class="input-wrapper">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                <circle cx="12" cy="7" r="4"/>
-              </svg>
-              <input type="text" id="name" name="name" placeholder="Tu nombre" required autocomplete="given-name">
-            </div>
-            <div class="input-wrapper">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2" y="4" width="20" height="16" rx="2"/>
-                <path d="M22 7l-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
-              </svg>
-              <input type="email" id="email" name="email" placeholder="tu@email.com" required autocomplete="email">
-            </div>
-            <button type="submit" class="btn" id="submit-btn">
-              <span>Unirme a la waitlist</span>
-            </button>
+    <!-- Main row: content + phone -->
+    <div class="main-row">
+      <div class="content-col">
+        <div id="form-state">
+          <h1>Your favorite reels,<br><span class="highlight">now your next trip.</span></h1>
+          <p class="subtitle">Stop scrolling and start exploring. Turn your saved travel videos into a booked itinerary in seconds.</p>
+
+          <!-- Separator -->
+          <div class="separator">~</div>
+
+          <!-- Signup card -->
+          <div class="signup-card">
+            <div class="card-label">Get early access</div>
+            <form id="waitlist-form" onsubmit="handleSubmit(event)">
+              <div class="form-group">
+                <div class="input-wrapper">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                    <circle cx="12" cy="7" r="4"/>
+                  </svg>
+                  <input type="text" id="name" name="name" placeholder="Your name" required autocomplete="given-name">
+                </div>
+                <div class="input-wrapper">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="4" width="20" height="16" rx="2"/>
+                    <path d="M22 7l-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+                  </svg>
+                  <input type="email" id="email" name="email" placeholder="you@email.com" required autocomplete="email">
+                </div>
+                <button type="submit" class="btn" id="submit-btn">
+                  <span>Join the Waitlist &rarr;</span>
+                </button>
+              </div>
+            </form>
+            <p class="disclaimer">No spam, just wanderlust.</p>
+            <div id="message" class="message"></div>
           </div>
-        </form>
+        </div>
 
-        <div id="message" class="message"></div>
+        <!-- Success state -->
+        <div id="success-state" class="success-state">
+          <h2>You're on the list!</h2>
+          <p>We'll let you know when Reelify is ready. Get ready to turn your favorite reels into incredible itineraries.</p>
+        </div>
       </div>
 
-      <div id="success-state" class="success-state">
-        <h2>Estas en la lista!</h2>
-        <p>Te vamos a avisar cuando Reelify este listo. Preparate para convertir tus reels favoritos en itinerarios increibles.</p>
-      </div>
-    </div>
-
-    <!-- Right: Phone mockup -->
-    <div class="phone-wrapper">
-      <div class="phone">
-        <div class="badge badge-top">
-          <div class="badge-icon orange">&#9992;</div>
-          5 paradas
-        </div>
-        <div class="badge badge-bottom">
-          <div class="badge-icon blue">&#128205;</div>
-          Ruta optimizada
-        </div>
-        <div class="phone-screen">
-          <div class="phone-notch"></div>
-          <img src="phone-screen.png" alt="Reelify app screenshot">
+      <!-- Phone mockup -->
+      <div class="phone-wrapper">
+        <div class="phone">
+          <div class="phone-screen">
+            <div class="phone-notch"></div>
+            <img src="phone-screen.png" alt="Reelify app screenshot">
+          </div>
         </div>
       </div>
     </div>
+
+    <!-- Footer -->
+    <div class="footer">&copy; 2026 - Reelify - Coming to iOS &amp; Android.</div>
   </div>
 
   <script>
-    // ====================================================
-    // PEGA ACA TU URL DE GOOGLE APPS SCRIPT (Web App URL)
-    // ====================================================
     const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbydKNaUbnduR1IdKGsPkt7nTuCvYPLTI3S5p2LyUF8aHPHetfp_7kYvovrhdvYyw23Q/exec';
 
     async function handleSubmit(e) {
@@ -586,41 +590,33 @@
 
       // Validate
       if (!name || !email) {
-        showMessage('Por favor completa todos los campos.', 'error');
+        showMessage('Please fill in all fields.', 'error');
         return;
       }
 
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(email)) {
-        showMessage('Por favor ingresa un email valido.', 'error');
-        return;
-      }
-
-      // Check if Apps Script URL is configured
-      if (APPS_SCRIPT_URL === 'TU_URL_ACA') {
-        showMessage('Error: La URL del Apps Script no esta configurada. Revisa el archivo index.html.', 'error');
+        showMessage('Please enter a valid email address.', 'error');
         return;
       }
 
       // Loading state
       submitBtn.disabled = true;
-      submitBtn.innerHTML = '<div class="spinner"></div><span>Enviando...</span>';
+      submitBtn.innerHTML = '<div class="spinner"></div><span>Joining...</span>';
 
       try {
-        const response = await fetch(APPS_SCRIPT_URL, {
+        await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           mode: 'no-cors',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, user_name: name }),
         });
 
-        // With no-cors, we can't read the response, so we assume success
-        // if no network error was thrown
         showSuccess();
       } catch (error) {
-        showMessage('Hubo un error. Por favor intenta de nuevo.', 'error');
+        showMessage('Something went wrong. Please try again.', 'error');
         submitBtn.disabled = false;
-        submitBtn.innerHTML = '<span>Unirme a la waitlist</span>';
+        submitBtn.innerHTML = '<span>Join the Waitlist &rarr;</span>';
       }
     }
 
