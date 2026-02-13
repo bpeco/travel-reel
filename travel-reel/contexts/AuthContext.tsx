@@ -4,6 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import { makeRedirectUri } from 'expo-auth-session';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { usePostHog } from 'posthog-react-native';
 import { supabase } from '../services/supabase';
 import { Profile } from '../types/database.types';
 
@@ -45,6 +46,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   });
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
 
+  const posthog = usePostHog();
+  const posthogRef = useRef(posthog);
+  useEffect(() => { posthogRef.current = posthog; }, [posthog]);
+
   // Counter to invalidate stale profile fetches during rapid auth events
   const authEventCounter = useRef(0);
 
@@ -83,6 +88,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       let profile: Profile | null = null;
       if (session?.user) {
         profile = await fetchProfile(session.user.id);
+        posthogRef.current?.identify(session.user.id, { email: session.user.email });
       }
 
       setState((prev) => ({
@@ -115,6 +121,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         profile: session?.user ? prev.profile : null,
         actionLoading: false,
       }));
+
+      // Identify user in PostHog on session change
+      if (session?.user) {
+        posthogRef.current?.identify(session.user.id, { email: session.user.email });
+      }
 
       // Fetch profile in a detached async call - does NOT block the callback
       // return. This is critical: if we await here, the callback promise blocks
@@ -198,6 +209,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         },
       });
 
+      if (!error) {
+        posthogRef.current?.capture('user_signed_up', { method: 'email' });
+      }
+
       // Always clear actionLoading. Auth state updates come from onAuthStateChange.
       setState((prev) => ({ ...prev, actionLoading: false }));
       return { error };
@@ -214,6 +229,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         password,
       });
 
+      if (!error) {
+        posthogRef.current?.capture('user_signed_in', { method: 'email' });
+      }
+
       // Always clear actionLoading. Auth state updates come from onAuthStateChange.
       setState((prev) => ({ ...prev, actionLoading: false }));
       return { error };
@@ -225,6 +244,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, actionLoading: true }));
 
     const { error } = await supabase.auth.signOut();
+
+    if (!error) {
+      posthogRef.current?.reset();
+    }
 
     // Always clear actionLoading. Auth state updates come from onAuthStateChange.
     setState((prev) => ({ ...prev, actionLoading: false }));
@@ -346,6 +369,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               setState((prev) => ({ ...prev, actionLoading: false }));
               return { error: sessionError };
             }
+            posthogRef.current?.capture('user_signed_in', { method: 'google' });
             // onAuthStateChange will clear actionLoading
           } else {
             setState((prev) => ({ ...prev, actionLoading: false }));

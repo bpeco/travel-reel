@@ -17,6 +17,7 @@ import { ArrowLeft, Link2, Sparkles } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePostHog } from 'posthog-react-native';
 import { colors, spacing, typography, borderRadius, gradients, textStyles } from '@/constants';
 import { Button } from '../components/common/Button';
 import { useAuth } from '../contexts/AuthContext';
@@ -37,6 +38,7 @@ export default function AddReelScreen() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { submitReel, isSubmitting, submitError } = useProcessReel();
+  const posthog = usePostHog();
   const systemColorScheme = useColorScheme() ?? 'light';
   const c = colors[systemColorScheme];
 
@@ -96,6 +98,7 @@ export default function AddReelScreen() {
 
     const jobId = await submitReel(url, tripId, user.id);
     if (jobId) {
+      posthog?.capture('itinerary_created_manual', { trip_id: tripId });
       router.push({
         pathname: '/processing',
         params: { jobId, tripId, tripName },

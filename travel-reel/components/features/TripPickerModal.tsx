@@ -59,7 +59,7 @@ export const TripPickerModal: React.FC<TripPickerModalProps> = ({
 }) => {
   const systemColorScheme = useColorScheme() ?? 'light';
   const c = colors[systemColorScheme];
-  const { trips, loading } = useTrips();
+  const { trips, loading, fetchTrips } = useTrips();
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
   const [thumbnailLoading, setThumbnailLoading] = useState(false);
@@ -73,6 +73,13 @@ export const TripPickerModal: React.FC<TripPickerModalProps> = ({
       setThumbnailUrl(null);
     }
   }, [visible]);
+
+  // Refetch trips when modal becomes visible (handles stale data from share intent)
+  useEffect(() => {
+    if (visible) {
+      fetchTrips();
+    }
+  }, [visible, fetchTrips]);
 
   // Fetch TikTok thumbnail via oEmbed
   useEffect(() => {

@@ -29,6 +29,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useAudioPlayer } from 'expo-audio';
 import { Sparkles, Send, Compass, Globe, Lightbulb, MapPin } from 'lucide-react-native';
+import { usePostHog } from 'posthog-react-native';
 import {
   colors,
   spacing,
@@ -64,6 +65,7 @@ export default function ChatScreen() {
     confirmAction,
   } = useChat();
 
+  const posthog = usePostHog();
   const [inputText, setInputText] = useState('');
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
   const sendSound = useAudioPlayer(require('../../assets/sounds/send_message.mp3'));
@@ -80,6 +82,7 @@ export default function ChatScreen() {
   const handleSend = async () => {
     const text = inputText.trim();
     if (!text || loading) return;
+    posthog?.capture('scout_used_navbar');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     sendSound.seekTo(0);
     sendSound.play();
@@ -88,6 +91,7 @@ export default function ChatScreen() {
   };
 
   const handleQuickPrompt = (label: string) => {
+    posthog?.capture('scout_used_navbar');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     sendMessage(label);
   };

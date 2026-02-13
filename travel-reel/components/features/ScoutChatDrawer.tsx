@@ -15,6 +15,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useAudioPlayer } from 'expo-audio';
+import { usePostHog } from 'posthog-react-native';
 import {
   Sparkles,
   ChevronDown,
@@ -66,6 +67,7 @@ export function ScoutChatDrawer({
 }: ScoutChatDrawerProps) {
   const scheme = useColorScheme() ?? 'light';
   const c = colors[scheme];
+  const posthog = usePostHog();
   const [inputText, setInputText] = useState('');
   const flatListRef = useRef<FlatList>(null);
   const sendSound = useAudioPlayer(require('../../assets/sounds/send_message.mp3'));
@@ -73,6 +75,7 @@ export function ScoutChatDrawer({
   const handleSend = async () => {
     const text = inputText.trim();
     if (!text || chat.loading) return;
+    posthog?.capture('scout_used_itinerary');
     sendSound.seekTo(0);
     sendSound.play();
     setInputText('');
@@ -80,6 +83,7 @@ export function ScoutChatDrawer({
   };
 
   const handleQuickPrompt = (label: string) => {
+    posthog?.capture('scout_used_itinerary');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     chat.sendMessage(label);
   };

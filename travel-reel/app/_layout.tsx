@@ -1,7 +1,8 @@
-import { useEffect, useCallback, useState } from 'react';
+import { useEffect, useCallback, useState, useRef } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { View, ActivityIndicator, StyleSheet, Alert } from 'react-native';
+import { View, ActivityIndicator, StyleSheet, Alert, AppState } from 'react-native';
+import { PostHogProvider, usePostHog } from 'posthog-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ShareIntentProvider, useShareIntent } from 'expo-share-intent';
 import { isValidReelUrl } from '../utils/url-validation';
@@ -77,6 +78,20 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
       router.replace('/(tabs)');
     }
   }, [user, initialized, segments, isPasswordRecovery, hasCheckedOnboarding, hasSeenOnboarding]);
+
+  // PostHog: track app_opened on mount + foreground
+  const posthog = usePostHog();
+  const appState = useRef(AppState.currentState);
+  useEffect(() => {
+    posthog?.capture('app_opened');
+    const sub = AppState.addEventListener('change', (next) => {
+      if (appState.current.match(/inactive|background/) && next === 'active') {
+        posthog?.capture('app_opened');
+      }
+      appState.current = next;
+    });
+    return () => sub.remove();
+  }, [posthog]);
 
   // Share intent handling
   const { shareIntent, resetShareIntent } = useShareIntent();
@@ -167,10 +182,32 @@ export default function RootLayout() {
     return null;
   }
 
+  const posthogApiKey = process.env.EXPO_PUBLIC_POSTHOG_API_KEY;
+  const posthogHost = process.env.EXPO_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com';
+
+  const renderProviders = (children: React.ReactNode) => {
+    if (posthogApiKey) {
+      return (
+        <PostHogProvider
+          apiKey={posthogApiKey}
+          options={{
+            host: posthogHost,
+            enableSessionReplay: false,
+          }}
+          autocapture={false}
+        >
+          {children}
+        </PostHogProvider>
+      );
+    }
+    return <>{children}</>;
+  };
+
   return (
     <GestureHandlerRootView style={styles.root} onLayout={onLayoutRootView}>
       <StatusBar style={showAnimatedSplash ? 'light' : 'dark'} />
       <ShareIntentProvider>
+        {renderProviders(
         <AuthProvider>
           <PendingItineraryProvider>
           <AuthGuard>
@@ -236,6 +273,7 @@ export default function RootLayout() {
           </AuthGuard>
           </PendingItineraryProvider>
         </AuthProvider>
+        )}
       </ShareIntentProvider>
       {showAnimatedSplash && <AnimatedSplash onAnimationComplete={handleSplashComplete} />}
     </GestureHandlerRootView>

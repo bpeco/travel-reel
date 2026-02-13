@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
+import { usePostHog } from 'posthog-react-native';
 import { supabase } from '../services/supabase';
 import { Trip, TripUpdate, TripWithCounts } from '../types/database.types';
 import { useAuth } from './useAuth';
@@ -30,6 +31,7 @@ interface UseTripsReturn {
 
 export function useTrips(): UseTripsReturn {
   const { user } = useAuth();
+  const posthog = usePostHog();
   const [trips, setTrips] = useState<TripWithCounts[]>([]);
   const [totalPlaces, setTotalPlaces] = useState(0);
   const [totalReels, setTotalReels] = useState(0);
@@ -144,6 +146,7 @@ export function useTrips(): UseTripsReturn {
         const tripWithCounts: TripWithCounts = { ...newTrip, itineraries: [{ count: 0 }] };
         // Update local state with the new trip at the beginning (newest first)
         setTrips((prev) => [tripWithCounts, ...prev]);
+        posthog?.capture('trip_created', { trip_id: newTrip.id });
         return { data: tripWithCounts, error: null };
       } catch (e) {
         return { data: null, error: e instanceof Error ? e.message : 'Unknown error creating trip' };

@@ -24,3 +24,7 @@ dist/
 
 # MCP config (contains access tokens)
 .mcp.json
+
+
+*.txt
+*.log

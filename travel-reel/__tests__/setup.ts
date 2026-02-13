@@ -297,4 +297,14 @@ jest.mock('react-native-draggable-flatlist', () => {
   };
 });
 
+// Mock posthog-react-native
+jest.mock('posthog-react-native', () => ({
+  usePostHog: jest.fn(() => ({
+    capture: jest.fn(),
+    identify: jest.fn(),
+    reset: jest.fn(),
+  })),
+  PostHogProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+
 export { mockSupabaseAuth, mockSupabaseFrom, mockSupabaseStorage };

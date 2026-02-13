@@ -11,6 +11,7 @@ import { useLocations, LocationExtractionWithLocation } from '../hooks/useLocati
 import { usePendingItinerary, PendingStop, PendingDay } from '../contexts/PendingItineraryContext';
 import { optimizeRoute, haversineDistance, RoutableLocation } from '../utils/routing';
 import { useAuth } from '../hooks/useAuth';
+import { usePostHog } from 'posthog-react-native';
 import { ReelType, JobResult, DayGroup, ExtractedDestination } from '../types/api.types';
 
 type SubmitPhase = 'idle' | 'submitting' | 'submitted' | 'failed';
@@ -76,6 +77,7 @@ export default function ProcessingScreen() {
   const { jobStatus, submitReel, submitError, startPolling, stopPolling } = useProcessReel();
   const { fetchLocations, confirmAll } = useLocations();
   const { setPendingReel } = usePendingItinerary();
+  const posthog = usePostHog();
   const [isCreatingItinerary, setIsCreatingItinerary] = useState(false);
   const [submitPhase, setSubmitPhase] = useState<SubmitPhase>('idle');
   const [activeJobId, setActiveJobId] = useState<string | null>(jobId ?? null);
@@ -93,6 +95,7 @@ export default function ProcessingScreen() {
       if (newJobId) {
         setActiveJobId(newJobId);
         setSubmitPhase('submitted');
+        posthog?.capture('itinerary_created_share', { trip_id: tripId });
       } else {
         setSubmitPhase('failed');
       }
