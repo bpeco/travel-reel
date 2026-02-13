@@ -6,7 +6,12 @@ import { colors } from '@/constants';
 export default function Index() {
   const { user, initialized } = useAuth();
 
-  if (!initialized) {
+  // Only redirect authenticated users to tabs.
+  // For unauthenticated users, show loading and let AuthGuard
+  // handle routing to /onboarding or /(auth)/login.
+  // This prevents a race condition where this Redirect fires before
+  // AuthGuard's useEffect, skipping onboarding in production builds.
+  if (!initialized || !user) {
     return (
       <View style={styles.container}>
         <ActivityIndicator size="large" color={colors.light.primary} />
@@ -14,11 +19,7 @@ export default function Index() {
     );
   }
 
-  if (user) {
-    return <Redirect href="/(tabs)" />;
-  }
-
-  return <Redirect href="/(auth)/login" />;
+  return <Redirect href="/(tabs)" />;
 }
 
 const styles = StyleSheet.create({
