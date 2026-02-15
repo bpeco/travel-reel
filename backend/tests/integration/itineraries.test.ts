@@ -120,7 +120,7 @@ const mockItineraryResponse = {
             lat: 48.8584,
             lng: 2.2945,
             placeId: 'ChIJ1',
-            category: 'iconico',
+            category: 'activities',
             city: 'Paris',
             country: 'France',
           },
@@ -136,7 +136,7 @@ const mockItineraryResponse = {
             lat: 48.8606,
             lng: 2.3376,
             placeId: 'ChIJ2',
-            category: 'cultura',
+            category: 'activities',
             city: 'Paris',
             country: 'France',
           },
@@ -343,7 +343,7 @@ describe('GET /itineraries', () => {
         createdAt: '2026-01-01T00:00:00.000Z',
         reelId: VALID_UUID_2,
         dayCount: 1,
-        categories: ['restaurant', 'iconico'],
+        categories: ['restaurant', 'activities'],
         stopCount: 3,
       },
     ]);
@@ -396,7 +396,7 @@ describe('GET /itineraries', () => {
         createdAt: '2026-01-01T00:00:00.000Z',
         reelId: VALID_UUID_2,
         dayCount: 3,
-        categories: ['restaurant', 'iconico'],
+        categories: ['restaurant', 'activities'],
         stopCount: 3,
       },
     ]);
@@ -409,7 +409,7 @@ describe('GET /itineraries', () => {
     expect(response.statusCode).toBe(200);
     const body = JSON.parse(response.body);
     expect(body.itineraries[0].dayCount).toBe(3);
-    expect(body.itineraries[0].categories).toEqual(['restaurant', 'iconico']);
+    expect(body.itineraries[0].categories).toEqual(['restaurant', 'activities']);
   });
 });
 
@@ -437,7 +437,7 @@ describe('GET /itineraries?includeStops=true', () => {
         createdAt: '2026-01-01T00:00:00.000Z',
         reelId: VALID_UUID_2,
         dayCount: 1,
-        categories: ['iconico', 'cultura'],
+        categories: ['activities', 'activities'],
         stopCount: 2,
         days: [
           {
@@ -457,7 +457,7 @@ describe('GET /itineraries?includeStops=true', () => {
                   lat: 48.8584,
                   lng: 2.2945,
                   placeId: 'ChIJ1',
-                  category: 'iconico',
+                  category: 'activities',
                   city: 'Paris',
                   country: 'France',
                 },
@@ -473,7 +473,7 @@ describe('GET /itineraries?includeStops=true', () => {
                   lat: 48.8606,
                   lng: 2.3376,
                   placeId: 'ChIJ2',
-                  category: 'cultura',
+                  category: 'activities',
                   city: 'Paris',
                   country: 'France',
                 },
@@ -686,7 +686,7 @@ describe('POST /itineraries/:id/stops', () => {
       lat: 48.8530,
       lng: 2.3499,
       placeId: 'ChIJ3',
-      category: 'cultura',
+      category: 'activities',
       city: 'Paris',
       country: 'France',
     },
@@ -705,7 +705,7 @@ describe('POST /itineraries/:id/stops', () => {
         name: 'Notre Dame',
         lat: 48.8530,
         lng: 2.3499,
-        category: 'cultura',
+        category: 'activities',
         city: 'Paris',
         country: 'France',
       },
@@ -724,7 +724,7 @@ describe('POST /itineraries/:id/stops', () => {
       name: 'Notre Dame',
       lat: 48.8530,
       lng: 2.3499,
-      category: 'cultura',
+      category: 'activities',
       city: 'Paris',
       country: 'France',
     });
@@ -741,7 +741,7 @@ describe('POST /itineraries/:id/stops', () => {
         name: 'Notre Dame',
         lat: 48.8530,
         lng: 2.3499,
-        category: 'cultura',
+        category: 'activities',
       },
     });
 
@@ -760,7 +760,7 @@ describe('POST /itineraries/:id/stops', () => {
         name: 'Notre Dame',
         lat: 48.8530,
         lng: 2.3499,
-        category: 'cultura',
+        category: 'activities',
       },
     });
 
@@ -782,7 +782,7 @@ describe('POST /itineraries/:id/stops', () => {
         name: 'Notre Dame',
         lat: 48.8530,
         lng: 2.3499,
-        category: 'cultura',
+        category: 'activities',
       },
     });
 
@@ -804,7 +804,7 @@ describe('POST /itineraries/:id/stops', () => {
         name: 'Notre Dame',
         lat: 48.8530,
         lng: 2.3499,
-        category: 'cultura',
+        category: 'activities',
       },
     });
 

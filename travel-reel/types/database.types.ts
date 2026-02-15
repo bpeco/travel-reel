@@ -103,63 +103,6 @@ export type Database = {
           },
         ]
       }
-      location_extractions: {
-        Row: {
-          context: string | null
-          created_at: string | null
-          day_number: number | null
-          highlights: string[] | null
-          id: string
-          raw_text: string
-          reel_id: string
-          resolved_location_id: string | null
-          suggested_days: number | null
-          user_confirmed: boolean | null
-          user_removed: boolean | null
-        }
-        Insert: {
-          context?: string | null
-          created_at?: string | null
-          day_number?: number | null
-          highlights?: string[] | null
-          id?: string
-          raw_text: string
-          reel_id: string
-          resolved_location_id?: string | null
-          suggested_days?: number | null
-          user_confirmed?: boolean | null
-          user_removed?: boolean | null
-        }
-        Update: {
-          context?: string | null
-          created_at?: string | null
-          day_number?: number | null
-          highlights?: string[] | null
-          id?: string
-          raw_text?: string
-          reel_id?: string
-          resolved_location_id?: string | null
-          suggested_days?: number | null
-          user_confirmed?: boolean | null
-          user_removed?: boolean | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "location_extractions_reel_id_fkey"
-            columns: ["reel_id"]
-            isOneToOne: false
-            referencedRelation: "reels"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "location_extractions_resolved_location_id_fkey"
-            columns: ["resolved_location_id"]
-            isOneToOne: false
-            referencedRelation: "locations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       locations: {
         Row: {
           cached_at: string | null
@@ -172,6 +115,9 @@ export type Database = {
           lat: number
           lng: number
           name: string
+          photo_url: string | null
+          price_level: number | null
+          rating: number | null
         }
         Insert: {
           cached_at?: string | null
@@ -184,6 +130,9 @@ export type Database = {
           lat: number
           lng: number
           name: string
+          photo_url?: string | null
+          price_level?: number | null
+          rating?: number | null
         }
         Update: {
           cached_at?: string | null
@@ -196,6 +145,9 @@ export type Database = {
           lat?: number
           lng?: number
           name?: string
+          photo_url?: string | null
+          price_level?: number | null
+          rating?: number | null
         }
         Relationships: []
       }
@@ -241,6 +193,57 @@ export type Database = {
         }
         Relationships: []
       }
+      reel_locations: {
+        Row: {
+          context: string | null
+          created_at: string | null
+          day_number: number | null
+          highlights: string[] | null
+          id: string
+          raw_text: string
+          reel_id: string
+          resolved_location_id: string | null
+          suggested_days: number | null
+        }
+        Insert: {
+          context?: string | null
+          created_at?: string | null
+          day_number?: number | null
+          highlights?: string[] | null
+          id?: string
+          raw_text: string
+          reel_id: string
+          resolved_location_id?: string | null
+          suggested_days?: number | null
+        }
+        Update: {
+          context?: string | null
+          created_at?: string | null
+          day_number?: number | null
+          highlights?: string[] | null
+          id?: string
+          raw_text?: string
+          reel_id?: string
+          resolved_location_id?: string | null
+          suggested_days?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reel_locations_reel_id_fkey"
+            columns: ["reel_id"]
+            isOneToOne: false
+            referencedRelation: "reels"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reel_locations_resolved_location_id_fkey"
+            columns: ["resolved_location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reels: {
         Row: {
           created_at: string
@@ -252,7 +255,6 @@ export type Database = {
           recommended_start_location: string | null
           reel_type: string | null
           transcript: string | null
-          trip_id: string
           updated_at: string
           url: string
         }
@@ -266,7 +268,6 @@ export type Database = {
           recommended_start_location?: string | null
           reel_type?: string | null
           transcript?: string | null
-          trip_id: string
           updated_at?: string
           url: string
         }
@@ -280,19 +281,10 @@ export type Database = {
           recommended_start_location?: string | null
           reel_type?: string | null
           transcript?: string | null
-          trip_id?: string
           updated_at?: string
           url?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "reels_trip_id_fkey"
-            columns: ["trip_id"]
-            isOneToOne: false
-            referencedRelation: "trips"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       rejected_reel_urls: {
         Row: {
@@ -366,6 +358,110 @@ export type Database = {
             columns: ["location_id"]
             isOneToOne: false
             referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trip_places: {
+        Row: {
+          category: string
+          created_at: string
+          creator_tip: string | null
+          deleted_at: string | null
+          id: string
+          location_id: string
+          reel_id: string | null
+          source: string
+          trip_id: string
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          creator_tip?: string | null
+          deleted_at?: string | null
+          id?: string
+          location_id: string
+          reel_id?: string | null
+          source?: string
+          trip_id: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          creator_tip?: string | null
+          deleted_at?: string | null
+          id?: string
+          location_id?: string
+          reel_id?: string | null
+          source?: string
+          trip_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_places_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_places_reel_id_fkey"
+            columns: ["reel_id"]
+            isOneToOne: false
+            referencedRelation: "reels"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_places_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trip_reels: {
+        Row: {
+          added_by_user_id: string
+          created_at: string
+          id: string
+          reel_id: string
+          trip_id: string
+        }
+        Insert: {
+          added_by_user_id: string
+          created_at?: string
+          id?: string
+          reel_id: string
+          trip_id: string
+        }
+        Update: {
+          added_by_user_id?: string
+          created_at?: string
+          id?: string
+          reel_id?: string
+          trip_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_reels_added_by_user_id_fkey"
+            columns: ["added_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_reels_reel_id_fkey"
+            columns: ["reel_id"]
+            isOneToOne: false
+            referencedRelation: "reels"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_reels_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
             referencedColumns: ["id"]
           },
         ]
@@ -564,3 +660,27 @@ export const Constants = {
     },
   },
 } as const
+
+// ── Convenience type aliases ────────────────────────────────────────────
+
+export type Profile = Database['public']['Tables']['profiles']['Row'];
+
+export type Trip = Database['public']['Tables']['trips']['Row'];
+export type TripUpdate = Database['public']['Tables']['trips']['Update'];
+export type TripWithCounts = Trip & { itineraries: [{ count: number }] };
+
+export type Itinerary = Database['public']['Tables']['itineraries']['Row'];
+export type ItineraryInsert = Database['public']['Tables']['itineraries']['Insert'];
+export type ItineraryUpdate = Database['public']['Tables']['itineraries']['Update'];
+
+export type ItineraryDayRow = Database['public']['Tables']['itinerary_days']['Row'];
+export type ItineraryDayInsert = Database['public']['Tables']['itinerary_days']['Insert'];
+export type ItineraryDayUpdate = Database['public']['Tables']['itinerary_days']['Update'];
+
+export type Stop = Database['public']['Tables']['stops']['Row'];
+
+export type ReelRow = Database['public']['Tables']['reels']['Row'];
+export type TripReelRow = Database['public']['Tables']['trip_reels']['Row'];
+export type TripPlaceRow = Database['public']['Tables']['trip_places']['Row'];
+export type ReelLocationRow = Database['public']['Tables']['reel_locations']['Row'];
+export type LocationRow = Database['public']['Tables']['locations']['Row'];

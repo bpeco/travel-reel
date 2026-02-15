@@ -402,6 +402,94 @@ async def soft_delete_stop(stop_id: str, itinerary_id: str) -> None:
     ).eq("id", stop_id).eq("itinerary_id", itinerary_id).execute()
 
 
+async def get_trip_places(trip_id: str, user_id: str, category: str | None = None) -> list[dict[str, Any]]:
+    """Get saved places for a trip with optional category filter."""
+    sb = get_supabase()
+
+    # Verify trip ownership
+    trip_result = (
+        sb.table("trips")
+        .select("id")
+        .eq("id", trip_id)
+        .eq("user_id", user_id)
+        .is_("deleted_at", "null")
+        .maybe_single()
+        .execute()
+    )
+    if not trip_result.data:
+        raise ValueError("Trip not found or access denied")
+
+    # Fetch places with location data
+    query = (
+        sb.table("trip_places")
+        .select("id, category, creator_tip, source, locations:location_id (id, name, lat, lng, google_place_id, category, city, country, photo_url, rating, price_level)")
+        .eq("trip_id", trip_id)
+        .is_("deleted_at", "null")
+    )
+
+    if category:
+        query = query.eq("category", category)
+
+    result = query.order("created_at", desc=True).execute()
+
+    places = []
+    for row in result.data or []:
+        loc = row.get("locations")
+        if not loc:
+            continue
+        places.append({
+            "id": row["id"],
+            "category": row["category"],
+            "creatorTip": row.get("creator_tip"),
+            "source": row.get("source"),
+            "location": {
+                "id": loc["id"],
+                "name": loc["name"],
+                "lat": loc["lat"],
+                "lng": loc["lng"],
+                "placeId": loc["google_place_id"],
+                "category": loc["category"],
+                "city": loc.get("city"),
+                "country": loc.get("country"),
+                "rating": loc.get("rating"),
+            },
+        })
+
+    return places
+
+
+async def get_saved_place_location(place_id: str, user_id: str) -> dict[str, Any] | None:
+    """Get location data for a saved place (trip_places), verifying user access."""
+    sb = get_supabase()
+
+    result = (
+        sb.table("trip_places")
+        .select("id, location_id, category, locations:location_id (id, name, lat, lng, google_place_id, category, city, country)")
+        .eq("id", place_id)
+        .is_("deleted_at", "null")
+        .maybe_single()
+        .execute()
+    )
+
+    if not result.data:
+        return None
+
+    loc = result.data.get("locations")
+    if not loc:
+        return None
+
+    return {
+        "locationId": loc["id"],
+        "name": loc["name"],
+        "lat": loc["lat"],
+        "lng": loc["lng"],
+        "placeId": loc["google_place_id"],
+        "category": loc["category"],
+        "city": loc.get("city"),
+        "country": loc.get("country"),
+    }
+
+
 def reset_client() -> None:
     """Reset cached client (for testing)."""
     global _client

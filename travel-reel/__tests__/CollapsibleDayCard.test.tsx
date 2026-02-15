@@ -3,6 +3,7 @@ import React from 'react';
 import { render, fireEvent, act } from '@testing-library/react-native';
 import { CollapsibleDayCard } from '../components/features/CollapsibleDayCard';
 import { PendingStop } from '../contexts/PendingItineraryContext';
+import { ItineraryStop } from '../types/api.types';
 
 const makeStop = (id: string, name: string, orderIndex: number): PendingStop => ({
   tempId: id,
@@ -22,10 +23,33 @@ const makeStop = (id: string, name: string, orderIndex: number): PendingStop => 
   },
 });
 
+const makeItineraryStop = (id: string, name: string, orderIndex: number): ItineraryStop => ({
+  id,
+  orderIndex,
+  distanceToNextKm: orderIndex === 0 ? 1.5 : null,
+  userNotes: null,
+  location: {
+    id: `loc-${id}`,
+    name,
+    lat: 48.85 + orderIndex * 0.01,
+    lng: 2.29 + orderIndex * 0.01,
+    placeId: `place-${id}`,
+    category: 'iconico',
+    city: 'Paris',
+    country: 'France',
+  },
+});
+
 const mockStops = [
   makeStop('stop-1', 'Eiffel Tower', 0),
   makeStop('stop-2', 'Louvre Museum', 1),
   makeStop('stop-3', 'Arc de Triomphe', 2),
+];
+
+const mockItineraryStops = [
+  makeItineraryStop('stop-1', 'Eiffel Tower', 0),
+  makeItineraryStop('stop-2', 'Louvre Museum', 1),
+  makeItineraryStop('stop-3', 'Arc de Triomphe', 2),
 ];
 
 describe('CollapsibleDayCard', () => {
@@ -33,11 +57,12 @@ describe('CollapsibleDayCard', () => {
     dayNumber: 1,
     itineraryName: 'Day 1',
     stops: mockStops,
+    initialExpanded: true,
+    showCheckboxes: true,
     isDayChecked: true,
     onToggleDay: jest.fn(),
     checkedStopIds: new Set(['stop-1', 'stop-2', 'stop-3']),
     onToggleStop: jest.fn(),
-    initialExpanded: true,
   };
 
   beforeEach(() => {
@@ -147,5 +172,74 @@ describe('CollapsibleDayCard', () => {
     // The StopCard checkbox doesn't have a testID but uses onToggle prop
     // We need to test through the integration
     expect(onToggleStop).not.toHaveBeenCalled();
+  });
+
+  // View-only mode tests
+  describe('view-only mode (no checkboxes)', () => {
+    const viewOnlyProps = {
+      dayNumber: 1,
+      itineraryName: 'Day 1',
+      stops: mockItineraryStops,
+      initialExpanded: false,
+    };
+
+    it('renders without checkboxes', () => {
+      const { queryByTestId, getAllByText } = render(
+        <CollapsibleDayCard {...viewOnlyProps} />
+      );
+      expect(queryByTestId('day-1-checkbox')).toBeNull();
+      // "3 stops" appears in header and collapsed hint
+      expect(getAllByText('3 stops').length).toBeGreaterThanOrEqual(1);
+    });
+
+    it('shows correct stop count text (not X/Y format)', () => {
+      const { getAllByText, queryByText } = render(
+        <CollapsibleDayCard {...viewOnlyProps} />
+      );
+      expect(getAllByText('3 stops').length).toBeGreaterThanOrEqual(1);
+      expect(queryByText(/\/3/)).toBeNull();
+    });
+
+    it('shows correct collapsed hint text', () => {
+      const { getAllByText, queryByText } = render(
+        <CollapsibleDayCard {...viewOnlyProps} initialExpanded={false} />
+      );
+      // Header + collapsed hint both show "3 stops"
+      expect(getAllByText('3 stops').length).toBe(2);
+      expect(queryByText(/selected/)).toBeNull();
+    });
+
+    it('does not dim card when showCheckboxes is false', () => {
+      const { toJSON } = render(
+        <CollapsibleDayCard {...viewOnlyProps} />
+      );
+      const json = toJSON();
+      const rootStyle = Array.isArray(json?.props?.style)
+        ? json.props.style
+        : [json?.props?.style];
+      const hasOpacity = rootStyle.some(
+        (s: any) => s && s.opacity === 0.5
+      );
+      expect(hasOpacity).toBe(false);
+    });
+
+    it('renders ItineraryStop[] stops when expanded', () => {
+      const { getByText } = render(
+        <CollapsibleDayCard {...viewOnlyProps} initialExpanded={true} />
+      );
+      act(() => { jest.advanceTimersByTime(500); });
+      expect(getByText('Eiffel Tower')).toBeTruthy();
+      expect(getByText('Louvre Museum')).toBeTruthy();
+      expect(getByText('Arc de Triomphe')).toBeTruthy();
+    });
+
+    it('collapse toggle works in view-only mode', () => {
+      const { getByTestId, getByText } = render(
+        <CollapsibleDayCard {...viewOnlyProps} initialExpanded={false} />
+      );
+      expect(getByText('Show 3 stops')).toBeTruthy();
+      fireEvent.press(getByTestId('day-1-collapse'));
+      expect(getByText('Hide stops')).toBeTruthy();
+    });
   });
 });

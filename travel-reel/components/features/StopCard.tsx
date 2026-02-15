@@ -4,6 +4,7 @@ import { Navigation, CheckCircle2, Circle } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, spacing, borderRadius, typography, shadows, gradients } from '@/constants';
 import { CategoryBadge, Category } from './CategoryBadge';
+import { isValidCategory } from '../../utils/categories';
 import { ItineraryStop } from '../../types/api.types';
 
 interface StopCardProps {
@@ -14,16 +15,14 @@ interface StopCardProps {
   showDistance?: boolean;
 }
 
-const isValidCategory = (category: string): category is Category => {
-  return ['cultura', 'gastronomia', 'naturaleza', 'iconico', 'compras'].includes(category);
-};
-
 const CATEGORY_LABELS: Record<Category, string> = {
-  cultura: 'Culture',
-  gastronomia: 'Food',
-  naturaleza: 'Nature',
-  iconico: 'Iconic',
-  compras: 'Shopping',
+  gastronomy: 'Food',
+  landmarks: 'Landmarks',
+  culture: 'Culture',
+  activities: 'Activities',
+  shopping: 'Shopping',
+  nightlife: 'Nightlife',
+  nature: 'Nature',
 };
 
 export const StopCard: React.FC<StopCardProps> = ({
@@ -40,7 +39,7 @@ export const StopCard: React.FC<StopCardProps> = ({
   const categoryType: Category =
     stop.location.category && isValidCategory(stop.location.category)
       ? stop.location.category
-      : 'iconico';
+      : 'activities';
 
   return (
     <View style={[styles.wrapper, isUnchecked && styles.unchecked]}>

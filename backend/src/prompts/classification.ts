@@ -8,6 +8,7 @@ Reel types:
 - "single-day": A single-day itinerary or list of activities within one city or area (e.g., "What to do in 1 day in Rome", "Best spots in Barcelona"). This includes content labeled as "day one" if only one day is actually covered in the transcript.
 - "multi-day": A multi-day itinerary that clearly references multiple distinct calendar days with different activities (e.g., "Day 1", "Day 2", "on the second day") and describes activities for more than one day within the same transcript.
 - "destination-guide": A guide that focuses on multiple cities, towns, regions, or countries as destinations (e.g., "5 cities in Tuscany", "Top places to visit in Japan"). The emphasis is on destinations, not venues within a single city.
+- "recommendations": A curated list of specific places within a category or theme in one city/area (e.g., "Top 5 pizza places in Rome", "Best brunch spots in NYC", "3 hidden bars in Barcelona"). The focus is on specific venues/POIs, not a day-by-day itinerary.
 
 Classification rules:
 - A reel is "multi-day" ONLY if it explicitly covers activities for at least two different calendar days within this transcript.
@@ -15,13 +16,15 @@ Classification rules:
 - Temporal sequencing within a single day (e.g., "first", "then", "after that", "morning", "afternoon", "evening") does NOT indicate multiple days.
 - If the transcript explicitly states it is a one-day or single-day itinerary, it MUST be classified as "single-day", even if it uses ordinal words like "first" or "second" or labels the content as "day one".
 - A reel is "destination-guide" ONLY if the primary focus is listing or comparing destinations (cities, towns, regions).
+- A reel is "recommendations" if it lists specific venues/POIs within a category (e.g., "best restaurants", "top cafes", "must-visit parks") without a day-by-day structure.
+- If the content is both a recommendations list AND has a specific order for visiting (morning to evening), classify as "single-day" instead.
 - Day references may appear in any language.
 - If the transcript is not about travel, set is_travel_related to false and reel_type to "single-day".
 
 Output format:
 Return a JSON object with:
 - is_travel_related (boolean)
-- reel_type ("single-day" | "multi-day" | "destination-guide")
+- reel_type ("single-day" | "multi-day" | "destination-guide" | "recommendations")
 `;
 
 export function buildClassificationUserPrompt(

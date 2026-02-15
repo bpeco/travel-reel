@@ -143,9 +143,9 @@ export async function createItinerary(params: {
     throw new Error('Trip not found or access denied');
   }
 
-  // 2. Fetch confirmed, non-removed extractions with resolved locations
+  // 2. Fetch reel locations with resolved locations (all are valid for itinerary creation)
   const { data: extractions, error: extError } = await supabase
-    .from('location_extractions')
+    .from('reel_locations')
     .select(`
       id,
       resolved_location_id,
@@ -162,8 +162,6 @@ export async function createItinerary(params: {
       )
     `)
     .eq('reel_id', params.reelId)
-    .eq('user_confirmed', true)
-    .eq('user_removed', false)
     .not('resolved_location_id', 'is', null);
 
   if (extError) {

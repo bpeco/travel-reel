@@ -9,6 +9,8 @@ import {
   buildMultiDayExtractionUserPrompt,
   DESTINATION_GUIDE_EXTRACTION_SYSTEM_PROMPT,
   buildDestinationGuideExtractionUserPrompt,
+  RECOMMENDATIONS_EXTRACTION_SYSTEM_PROMPT,
+  buildRecommendationsExtractionUserPrompt,
 } from '../prompts/location-extraction';
 
 let _openai: OpenAI | null = null;
@@ -35,11 +37,20 @@ export interface ExtractedDestinationItem {
   context: string;
 }
 
+export interface ExtractedRecommendationItem {
+  name: string;
+  category: string;
+  creatorTip: string;
+}
+
 export interface ExtractionResult {
   isTravelRelated: boolean;
   locations: ExtractedLocationItem[];
   destinations?: ExtractedDestinationItem[];
+  recommendations?: ExtractedRecommendationItem[];
   recommendedStartLocationName?: string;
+  city?: string;
+  country?: string;
 }
 
 // --- Single-day extraction (existing behavior) ---
@@ -67,13 +78,14 @@ const SINGLE_DAY_TOOL: OpenAI.Chat.Completions.ChatCompletionTool = {
               },
               category: {
                 type: 'string',
+                enum: ['gastronomy', 'landmarks', 'culture', 'activities', 'shopping', 'nightlife', 'nature'],
                 description:
-                  'Category: restaurant, hotel, landmark, beach, park, museum, cafe, bar, shop, or other',
+                  'Category of the place',
               },
               context: {
                 type: 'string',
                 description:
-                  'A concise tip or recommendation the video creator mentioned about this place. Empty string if nothing specific was said.',
+                  'A concise description of the place itself based on what the creator mentioned. Write in third person about the place, never in first person. Empty string if nothing specific was said.',
               },
             },
             required: ['name', 'category', 'context'],
@@ -115,13 +127,14 @@ const MULTI_DAY_TOOL: OpenAI.Chat.Completions.ChatCompletionTool = {
               },
               category: {
                 type: 'string',
+                enum: ['gastronomy', 'landmarks', 'culture', 'activities', 'shopping', 'nightlife', 'nature'],
                 description:
-                  'Category: restaurant, hotel, landmark, beach, park, museum, cafe, bar, shop, or other',
+                  'Category of the place',
               },
               context: {
                 type: 'string',
                 description:
-                  'A concise tip or recommendation about this place. Empty string if nothing specific was said.',
+                  'A concise description of the place itself based on what the creator mentioned. Write in third person about the place, never in first person. Empty string if nothing specific was said.',
               },
               day_number: {
                 type: 'integer',
@@ -206,6 +219,56 @@ const DESTINATION_GUIDE_TOOL: OpenAI.Chat.Completions.ChatCompletionTool = {
   },
 };
 
+// --- Recommendations extraction tool ---
+
+const RECOMMENDATIONS_TOOL: OpenAI.Chat.Completions.ChatCompletionTool = {
+  type: 'function',
+  function: {
+    name: 'extract_recommendations',
+    description: 'Extract recommended places from a curated list or recommendations transcript',
+    parameters: {
+      type: 'object',
+      properties: {
+        is_travel_related: {
+          type: 'boolean',
+          description: 'Whether the transcript is about travel',
+        },
+        places: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              name: {
+                type: 'string',
+                description: 'The exact name of the place',
+              },
+              category: {
+                type: 'string',
+                enum: ['gastronomy', 'landmarks', 'culture', 'activities', 'shopping', 'nightlife', 'nature'],
+                description: 'The category of the place',
+              },
+              creator_tip: {
+                type: 'string',
+                description: 'A concise description of the place itself based on what the creator mentioned. Write in third person about the place (e.g., "Known for affordable beers and a classic atmosphere"), never in first person. Empty string if nothing specific was said.',
+              },
+            },
+            required: ['name', 'category'],
+          },
+        },
+        city: {
+          type: 'string',
+          description: 'The city these places are in (if mentioned or can be inferred)',
+        },
+        country: {
+          type: 'string',
+          description: 'The country these places are in',
+        },
+      },
+      required: ['is_travel_related', 'places'],
+    },
+  },
+};
+
 export async function extractLocations(
   transcript: string,
   reelType: ReelType = 'single-day',
@@ -215,6 +278,10 @@ export async function extractLocations(
 ): Promise<ExtractionResult> {
   if (reelType === 'destination-guide') {
     return extractDestinations(transcript, country, subtitleText);
+  }
+
+  if (reelType === 'recommendations') {
+    return extractRecommendations(transcript, country, subtitleText);
   }
 
   const isMultiDay = reelType === 'multi-day';
@@ -405,7 +472,7 @@ async function extractDestinations(
 
       const locations: ExtractedLocationItem[] = args.destinations.map((d) => ({
         name: d.name,
-        category: 'landmark', // cities geocode best as landmarks
+        category: 'landmarks', // cities geocode best as landmarks
         context: d.context,
       }));
 
@@ -413,6 +480,79 @@ async function extractDestinations(
         isTravelRelated: args.is_travel_related,
         locations,
         destinations,
+      };
+    },
+    { maxAttempts: 3, baseDelayMs: 2000 }
+  );
+
+  return result;
+}
+
+async function extractRecommendations(
+  transcript: string,
+  country?: string,
+  subtitleText?: string
+): Promise<ExtractionResult> {
+  const result = await withRetry(
+    async () => {
+      const response = await getOpenAI().chat.completions.create({
+        model: 'gpt-4.1-mini',
+        temperature: 0,
+        messages: [
+          { role: 'system', content: RECOMMENDATIONS_EXTRACTION_SYSTEM_PROMPT },
+          { role: 'user', content: buildRecommendationsExtractionUserPrompt(transcript, country, subtitleText) },
+        ],
+        tools: [RECOMMENDATIONS_TOOL],
+        tool_choice: {
+          type: 'function',
+          function: { name: 'extract_recommendations' },
+        },
+      });
+
+      const toolCalls = response.choices[0]?.message?.tool_calls;
+      if (!toolCalls || toolCalls.length === 0) {
+        throw new Error('No function call response from OpenAI');
+      }
+
+      const functionCall = toolCalls[0];
+      if (functionCall.function.name !== 'extract_recommendations') {
+        throw new Error(
+          `Unexpected function called: ${functionCall.function.name}`
+        );
+      }
+
+      const args = JSON.parse(functionCall.function.arguments) as {
+        is_travel_related: boolean;
+        places: Array<{
+          name: string;
+          category: string;
+          creator_tip?: string;
+        }>;
+        city?: string;
+        country?: string;
+      };
+
+      // Map recommendations into both the recommendations array (for metadata)
+      // and locations array (for geocoding)
+      const recommendations: ExtractedRecommendationItem[] = args.places.map((p) => ({
+        name: p.name,
+        category: p.category,
+        creatorTip: p.creator_tip ?? '',
+      }));
+
+      // Categories now match directly — LLM returns valid app categories
+      const locations: ExtractedLocationItem[] = args.places.map((p) => ({
+        name: p.name,
+        category: p.category,
+        context: p.creator_tip ?? '',
+      }));
+
+      return {
+        isTravelRelated: args.is_travel_related,
+        locations,
+        recommendations,
+        city: args.city,
+        country: args.country,
       };
     },
     { maxAttempts: 3, baseDelayMs: 2000 }

@@ -10,15 +10,17 @@ interface CustomMapMarkerProps {
 }
 
 const CATEGORY_COLORS: Record<string, string> = {
-  cultura: colors.categories.cultura.base,
-  gastronomia: colors.categories.gastronomia.base,
-  naturaleza: colors.categories.naturaleza.base,
-  iconico: colors.categories.iconico.base,
-  compras: colors.categories.compras.base,
+  gastronomy: colors.categories.gastronomy.base,
+  landmarks: colors.categories.landmarks.base,
+  culture: colors.categories.culture.base,
+  activities: colors.categories.activities.base,
+  shopping: colors.categories.shopping.base,
+  nightlife: colors.categories.nightlife.base,
+  nature: colors.categories.nature.base,
 };
 
 export function CustomMapMarker({ orderIndex, category, color, isSelected }: CustomMapMarkerProps) {
-  const markerColor = color || CATEGORY_COLORS[category] || CATEGORY_COLORS.iconico;
+  const markerColor = color || CATEGORY_COLORS[category] || CATEGORY_COLORS.activities;
   const size = isSelected ? 32 : 28;
 
   return (

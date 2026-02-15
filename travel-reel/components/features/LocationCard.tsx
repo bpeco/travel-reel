@@ -3,22 +3,19 @@ import { View, Text, StyleSheet, TouchableOpacity, useColorScheme, Linking } fro
 import { CheckCircle2, Circle, Trash2, MapPin } from 'lucide-react-native';
 import { colors, spacing, borderRadius, textStyles, shadows } from '@/constants';
 import { CategoryBadge, Category } from './CategoryBadge';
+import { isValidCategory } from '../../utils/categories';
 import { LocationExtractionWithLocation } from '../../hooks/useLocations';
 
 interface LocationCardProps {
   extraction: LocationExtractionWithLocation;
-  onConfirm: (id: string) => void;
-  onRemove: (id: string) => void;
+  onToggle: (id: string) => void;
+  onRemove?: (id: string) => void;
   isHighlighted?: boolean;
 }
 
-const isValidCategory = (category: string): category is Category => {
-  return ['cultura', 'gastronomia', 'naturaleza', 'iconico', 'compras'].includes(category);
-};
-
 export const LocationCard: React.FC<LocationCardProps> = ({
   extraction,
-  onConfirm,
+  onToggle,
   onRemove,
   isHighlighted,
 }) => {
@@ -33,7 +30,7 @@ export const LocationCard: React.FC<LocationCardProps> = ({
       : undefined;
 
   const isGeocoded = !!extraction.resolvedLocation;
-  const categoryType: Category = category && isValidCategory(category) ? category : 'iconico';
+  const categoryType: Category = category && isValidCategory(category) ? category : 'activities';
 
   return (
     <TouchableOpacity
@@ -46,13 +43,13 @@ export const LocationCard: React.FC<LocationCardProps> = ({
         },
         systemColorScheme === 'light' ? shadows.sm : undefined,
       ]}
-      onPress={() => onConfirm(extraction.id)}
+      onPress={() => onToggle(extraction.id)}
       activeOpacity={0.7}
     >
       <View style={styles.row}>
         {/* Checkbox Icon */}
         <View style={styles.checkboxContainer}>
-          {extraction.userConfirmed ? (
+          {extraction.selected ? (
             <CheckCircle2 size={24} color="#10B981" strokeWidth={2} />
           ) : (
             <Circle size={24} color={c.mutedForeground} strokeWidth={2} />
@@ -100,13 +97,15 @@ export const LocationCard: React.FC<LocationCardProps> = ({
         )}
 
         {/* Delete Button */}
-        <TouchableOpacity
-          style={styles.actionButton}
-          onPress={() => onRemove(extraction.id)}
-          hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
-        >
-          <Trash2 size={20} color={c.destructive} strokeWidth={2} />
-        </TouchableOpacity>
+        {onRemove && (
+          <TouchableOpacity
+            style={styles.actionButton}
+            onPress={() => onRemove(extraction.id)}
+            hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
+          >
+            <Trash2 size={20} color={c.destructive} strokeWidth={2} />
+          </TouchableOpacity>
+        )}
       </View>
     </TouchableOpacity>
   );

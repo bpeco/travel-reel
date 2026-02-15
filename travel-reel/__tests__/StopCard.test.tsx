@@ -16,7 +16,7 @@ describe('StopCard', () => {
       lat: 48.8584,
       lng: 2.2945,
       placeId: 'place-123',
-      category: 'iconico',
+      category: 'activities',
       city: 'Paris',
       country: 'France',
     },
@@ -164,13 +164,13 @@ describe('StopCard', () => {
 
     it('renders category label text', () => {
       const { getByText } = render(<StopCard stop={mockStop} isLast={false} />);
-      expect(getByText('Iconic')).toBeTruthy();
+      expect(getByText('Activities')).toBeTruthy();
     });
 
-    it('renders Food category label for gastronomia', () => {
+    it('renders Food category label for gastronomy', () => {
       const foodStop = {
         ...mockStop,
-        location: { ...mockStop.location, category: 'gastronomia' },
+        location: { ...mockStop.location, category: 'gastronomy' },
       };
       const { getByText } = render(<StopCard stop={foodStop as any} isLast={false} />);
       expect(getByText('Food')).toBeTruthy();
@@ -189,7 +189,7 @@ describe('StopCard', () => {
       const { UNSAFE_getByType } = render(<StopCard stop={mockStop} isLast={false} />);
       const categoryBadge = UNSAFE_getByType(require('../components/features/CategoryBadge').CategoryBadge);
       expect(categoryBadge).toBeTruthy();
-      expect(categoryBadge.props.category).toBe('iconico');
+      expect(categoryBadge.props.category).toBe('activities');
     });
   });
 

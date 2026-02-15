@@ -49,11 +49,11 @@ export function ItineraryCard({
 
   // Filter categories to only include valid Category type values
   const validCategories: Category[] = [
-    'cultura',
-    'gastronomia',
-    'naturaleza',
-    'iconico',
-    'compras',
+    'gastronomy',
+    'activities',
+    'shopping',
+    'nightlife',
+    'nature',
   ];
   const uniqueCategories = [...new Set(itinerary.categories)]
     .filter((cat): cat is Category => validCategories.includes(cat as Category));

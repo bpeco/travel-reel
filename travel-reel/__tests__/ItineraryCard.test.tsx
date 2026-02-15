@@ -10,7 +10,7 @@ const mockItinerary: ItinerarySummary = {
   createdAt: '2026-01-15T10:00:00Z',
   reelId: 'reel-1',
   dayCount: 1,
-  categories: ['cultura', 'gastronomia', 'naturaleza'],
+  categories: ['activities', 'gastronomy', 'nature'],
   stopCount: 5,
 };
 
@@ -85,7 +85,7 @@ describe('ItineraryCard', () => {
   it('filters out invalid categories', () => {
     const withInvalid: ItinerarySummary = {
       ...mockItinerary,
-      categories: ['cultura', 'invalid-category', 'gastronomia'],
+      categories: ['activities', 'invalid-category', 'gastronomy'],
     };
 
     const { UNSAFE_getAllByType } = render(
@@ -105,7 +105,7 @@ describe('ItineraryCard', () => {
   it('deduplicates categories', () => {
     const withDupes: ItinerarySummary = {
       ...mockItinerary,
-      categories: ['cultura', 'cultura', 'gastronomia'],
+      categories: ['activities', 'activities', 'gastronomy'],
     };
 
     const { UNSAFE_getAllByType } = render(
@@ -159,7 +159,7 @@ describe('ItineraryCard', () => {
   it('renders with all five category types', () => {
     const allCategories: ItinerarySummary = {
       ...mockItinerary,
-      categories: ['cultura', 'gastronomia', 'naturaleza', 'iconico', 'compras'],
+      categories: ['activities', 'gastronomy', 'nature', 'nightlife', 'shopping'],
     };
 
     const { UNSAFE_getAllByType } = render(

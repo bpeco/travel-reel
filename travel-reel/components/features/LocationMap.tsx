@@ -14,7 +14,7 @@ export const LocationMap: React.FC<LocationMapProps> = ({ locations }) => {
   const c = colors[systemColorScheme];
 
   const resolvedLocations = locations.filter(
-    (loc) => loc.resolvedLocation && !loc.userRemoved
+    (loc) => loc.resolvedLocation && loc.selected
   );
 
   // Determine primary city/country from resolved locations

@@ -19,7 +19,45 @@ interface PlacesApiResponse {
       longText: string;
       types: string[];
     }>;
+    photos?: Array<{
+      name: string;
+    }>;
+    rating?: number;
+    priceLevel?: string;
   }>;
+}
+
+interface PlaceDetailsResponse {
+  photos?: Array<{
+    name: string;
+  }>;
+  rating?: number;
+  priceLevel?: string;
+}
+
+/**
+ * Convert Google's PRICE_LEVEL_* string to numeric 0-4 scale.
+ */
+function parsePriceLevel(priceLevel?: string): number | undefined {
+  if (!priceLevel) return undefined;
+
+  const priceLevelMap: Record<string, number> = {
+    'PRICE_LEVEL_FREE': 0,
+    'PRICE_LEVEL_INEXPENSIVE': 1,
+    'PRICE_LEVEL_MODERATE': 2,
+    'PRICE_LEVEL_EXPENSIVE': 3,
+    'PRICE_LEVEL_VERY_EXPENSIVE': 4,
+  };
+
+  return priceLevelMap[priceLevel];
+}
+
+/**
+ * Build photo URL from photo resource name.
+ */
+function buildPhotoUrl(photoName: string): string {
+  const apiKey = getEnv().GOOGLE_PLACES_API_KEY;
+  return `https://places.googleapis.com/v1/${photoName}/media?maxHeightPx=400&maxWidthPx=400&key=${apiKey}`;
 }
 
 export async function geocodeLocation(
@@ -31,7 +69,12 @@ export async function geocodeLocation(
     async () => {
       try {
         const apiKey = getEnv().GOOGLE_PLACES_API_KEY;
-        const query = category ? `${name} ${category}` : name;
+
+        // Build query: include category and country context for disambiguation
+        let query = category ? `${name} ${category}` : name;
+        if (countryBias) {
+          query += `, ${countryBias}`;
+        }
 
         const requestBody: Record<string, unknown> = {
           textQuery: query,
@@ -41,7 +84,7 @@ export async function geocodeLocation(
         if (countryBias) {
           const bounds = getCountryBounds(countryBias);
           if (bounds) {
-            requestBody.locationBias = { rectangle: bounds };
+            requestBody.locationRestriction = { rectangle: bounds };
           }
         }
 
@@ -53,7 +96,7 @@ export async function geocodeLocation(
               'Content-Type': 'application/json',
               'X-Goog-Api-Key': apiKey,
               'X-Goog-FieldMask':
-                'places.id,places.displayName,places.location,places.primaryType,places.addressComponents',
+                'places.id,places.displayName,places.location,places.primaryType,places.addressComponents,places.photos,places.rating,places.priceLevel',
             },
             body: JSON.stringify(requestBody),
           }
@@ -86,6 +129,11 @@ export async function geocodeLocation(
           }
         }
 
+        // Extract photo URL from first photo if available
+        const photoUrl = place.photos?.[0]?.name
+          ? buildPhotoUrl(place.photos[0].name)
+          : undefined;
+
         return {
           name: place.displayName.text,
           lat: place.location.latitude,
@@ -94,6 +142,9 @@ export async function geocodeLocation(
           category: mapGoogleTypeToCategory(place.primaryType, category),
           city,
           country,
+          photoUrl,
+          rating: place.rating,
+          priceLevel: parsePriceLevel(place.priceLevel),
         };
       } catch (error) {
         // Don't crash the pipeline - return null on error
@@ -121,7 +172,7 @@ export async function searchPlaces(
               'Content-Type': 'application/json',
               'X-Goog-Api-Key': apiKey,
               'X-Goog-FieldMask':
-                'places.id,places.displayName,places.location,places.primaryType,places.addressComponents',
+                'places.id,places.displayName,places.location,places.primaryType,places.addressComponents,places.photos,places.rating,places.priceLevel',
             },
             body: JSON.stringify({
               textQuery: query,
@@ -155,6 +206,10 @@ export async function searchPlaces(
             }
           }
 
+          const photoUrl = place.photos?.[0]?.name
+            ? buildPhotoUrl(place.photos[0].name)
+            : undefined;
+
           return {
             name: place.displayName.text,
             lat: place.location.latitude,
@@ -163,6 +218,9 @@ export async function searchPlaces(
             category: mapGoogleTypeToCategory(place.primaryType),
             city,
             country,
+            photoUrl,
+            rating: place.rating,
+            priceLevel: parsePriceLevel(place.priceLevel),
           };
         });
       } catch {

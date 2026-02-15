@@ -10,6 +10,7 @@ import {
   ItinerarySummary,
   ItinerarySummaryWithStops,
   ConfirmItineraryRequest,
+  TripPlace,
 } from '../types/api.types';
 import { TripContext, PendingAction, ChatResponse } from '../types/chat.types';
 
@@ -82,7 +83,7 @@ export const api = {
 
   addLocation(
     reelId: string,
-    params: { name: string; userId: string }
+    params: { name: string; userId: string; tripId: string }
   ): Promise<ApiResponse<{ location: ExtractedLocation }>> {
     return request<{ location: ExtractedLocation }>(
       'POST',
@@ -263,5 +264,47 @@ export const api = {
     confirmAction?: { confirmed: boolean; action: PendingAction };
   }): Promise<ApiResponse<ChatResponse>> {
     return request<ChatResponse>('POST', '/chat', params);
+  },
+
+  getTripPlaces(
+    tripId: string,
+    userId: string,
+    category?: string
+  ): Promise<ApiResponse<{ places: TripPlace[] }>> {
+    const categoryParam = category ? `&category=${category}` : '';
+    return request<{ places: TripPlace[] }>(
+      'GET',
+      `/trips/${tripId}/places?userId=${userId}${categoryParam}`
+    );
+  },
+
+  saveTripPlaces(
+    tripId: string,
+    params: {
+      userId: string;
+      reelId?: string;
+      places: Array<{
+        locationId: string;
+        category: string;
+        creatorTip?: string;
+      }>;
+    }
+  ): Promise<ApiResponse<{ places: TripPlace[] }>> {
+    return request<{ places: TripPlace[] }>(
+      'POST',
+      `/trips/${tripId}/places`,
+      params
+    );
+  },
+
+  deleteTripPlace(
+    tripId: string,
+    placeId: string,
+    userId: string
+  ): Promise<ApiResponse<void>> {
+    return request<void>(
+      'DELETE',
+      `/trips/${tripId}/places/${placeId}?userId=${userId}`
+    );
   },
 };

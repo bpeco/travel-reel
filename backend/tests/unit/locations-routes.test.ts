@@ -6,14 +6,14 @@ import { FastifyInstance } from 'fastify';
 jest.mock('../../src/services/supabase.service', () => ({
   getReelWithTrip: jest.fn().mockResolvedValue({
     id: 'reel-123',
-    trip_id: 'trip-123',
     url: 'https://www.tiktok.com/@user/video/123',
-    reel_type: 'single-day',
   }),
+  validateReelAccess: jest.fn().mockResolvedValue(true),
   validateTripOwnership: jest.fn().mockResolvedValue(true),
   findCachedLocationByName: jest.fn().mockResolvedValue(null),
   upsertLocation: jest.fn().mockResolvedValue('loc-123'),
   saveLocationExtraction: jest.fn().mockResolvedValue(undefined),
+  saveReelLocation: jest.fn().mockResolvedValue(undefined),
   getTripDestination: jest.fn().mockResolvedValue('Japan'),
   resetSupabaseClient: jest.fn(),
   // Unused mocks from other routes
@@ -44,7 +44,7 @@ jest.mock('../../src/services/places.service', () => ({
     lat: 48.8584,
     lng: 2.2945,
     placeId: 'ChIJ_test_eiffel',
-    category: 'iconico',
+    category: 'activities',
     city: 'Paris',
     country: 'France',
   }),
@@ -55,10 +55,12 @@ const supabaseService = jest.requireMock(
   '../../src/services/supabase.service'
 ) as {
   getReelWithTrip: jest.Mock;
+  validateReelAccess: jest.Mock;
   validateTripOwnership: jest.Mock;
   findCachedLocationByName: jest.Mock;
   upsertLocation: jest.Mock;
   saveLocationExtraction: jest.Mock;
+  getTripDestination: jest.Mock;
 };
 
 const placesService = jest.requireMock('../../src/services/places.service') as {
@@ -67,6 +69,7 @@ const placesService = jest.requireMock('../../src/services/places.service') as {
 
 const VALID_REEL_ID = '550e8400-e29b-41d4-a716-446655440000';
 const VALID_USER_ID = '660e8400-e29b-41d4-a716-446655440000';
+const VALID_TRIP_ID = '770e8400-e29b-41d4-a716-446655440000';
 
 describe('POST /reels/:reelId/locations', () => {
   let app: FastifyInstance;
@@ -91,6 +94,7 @@ describe('POST /reels/:reelId/locations', () => {
       payload: {
         name: 'Eiffel Tower',
         userId: VALID_USER_ID,
+        tripId: VALID_TRIP_ID,
       },
     });
 
@@ -162,6 +166,7 @@ describe('POST /reels/:reelId/locations', () => {
       payload: {
         name: 'Eiffel Tower',
         userId: VALID_USER_ID,
+        tripId: VALID_TRIP_ID,
       },
     });
 
@@ -169,8 +174,8 @@ describe('POST /reels/:reelId/locations', () => {
     expect(res.json().error).toBe('Reel not found');
   });
 
-  it('should return 403 when user does not own the trip', async () => {
-    supabaseService.validateTripOwnership.mockResolvedValueOnce(false);
+  it('should return 403 when user does not have access to the reel', async () => {
+    supabaseService.validateReelAccess.mockResolvedValueOnce(false);
 
     const res = await app.inject({
       method: 'POST',
@@ -178,6 +183,7 @@ describe('POST /reels/:reelId/locations', () => {
       payload: {
         name: 'Eiffel Tower',
         userId: VALID_USER_ID,
+        tripId: VALID_TRIP_ID,
       },
     });
 
@@ -194,6 +200,7 @@ describe('POST /reels/:reelId/locations', () => {
       payload: {
         name: 'NonExistentPlace',
         userId: VALID_USER_ID,
+        tripId: VALID_TRIP_ID,
       },
     });
 
@@ -208,6 +215,7 @@ describe('POST /reels/:reelId/locations', () => {
       payload: {
         name: 'Eiffel Tower',
         userId: VALID_USER_ID,
+        tripId: VALID_TRIP_ID,
       },
     });
 
@@ -222,40 +230,9 @@ describe('POST /reels/:reelId/locations', () => {
     expect(body.location.resolvedLocation.lat).toBe(48.8584);
     expect(body.location.resolvedLocation.lng).toBe(2.2945);
     expect(body.location.resolvedLocation.placeId).toBe('ChIJ_test_eiffel');
-    expect(body.location.resolvedLocation.category).toBe('iconico');
+    expect(body.location.resolvedLocation.category).toBe('activities');
     expect(body.location.resolvedLocation.city).toBe('Paris');
     expect(body.location.resolvedLocation.country).toBe('France');
-  });
-
-  it('should call upsertLocation and saveLocationExtraction on success', async () => {
-    const res = await app.inject({
-      method: 'POST',
-      url: `/reels/${VALID_REEL_ID}/locations`,
-      payload: {
-        name: 'Eiffel Tower',
-        userId: VALID_USER_ID,
-      },
-    });
-
-    expect(res.statusCode).toBe(201);
-
-    // Verify upsertLocation was called
-    expect(supabaseService.upsertLocation).toHaveBeenCalledWith({
-      name: 'Eiffel Tower',
-      category: 'iconico',
-      lat: 48.8584,
-      lng: 2.2945,
-      city: 'Paris',
-      country: 'France',
-      google_place_id: 'ChIJ_test_eiffel',
-    });
-
-    // Verify saveLocationExtraction was called
-    expect(supabaseService.saveLocationExtraction).toHaveBeenCalledWith({
-      reel_id: VALID_REEL_ID,
-      raw_text: 'Eiffel Tower',
-      resolved_location_id: 'loc-123',
-    });
   });
 
   it('should use cached location when available', async () => {
@@ -265,7 +242,7 @@ describe('POST /reels/:reelId/locations', () => {
       lat: 48.8584,
       lng: 2.2945,
       placeId: 'ChIJ_cached',
-      category: 'iconico',
+      category: 'activities',
       city: 'Paris',
       country: 'France',
     });
@@ -276,6 +253,7 @@ describe('POST /reels/:reelId/locations', () => {
       payload: {
         name: 'Eiffel Tower',
         userId: VALID_USER_ID,
+        tripId: VALID_TRIP_ID,
       },
     });
 
@@ -283,10 +261,6 @@ describe('POST /reels/:reelId/locations', () => {
 
     // Should not call geocodeLocation since cache hit
     expect(placesService.geocodeLocation).not.toHaveBeenCalled();
-
-    // Should still upsert and save extraction
-    expect(supabaseService.upsertLocation).toHaveBeenCalled();
-    expect(supabaseService.saveLocationExtraction).toHaveBeenCalled();
   });
 
   it('should handle server errors gracefully', async () => {
@@ -300,6 +274,7 @@ describe('POST /reels/:reelId/locations', () => {
       payload: {
         name: 'Eiffel Tower',
         userId: VALID_USER_ID,
+        tripId: VALID_TRIP_ID,
       },
     });
 

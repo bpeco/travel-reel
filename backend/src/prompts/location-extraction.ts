@@ -27,12 +27,20 @@ Hard rules:
 - When possible, include the city or neighborhood in the location name to help with geocoding (e.g., "La Pergola Roma" instead of just "La Pergola").
 
 Tip field:
-- If the creator shares a tip, recommendation, or personal comment about this place, write a concise one-sentence summary.
+- Write a concise one-sentence description of the place itself, based on what the creator mentioned.
+- Write in third person about the place (e.g., "Famous for its truffle pasta, considered the best in Florence"), NEVER in first person or quoting the creator directly.
 - If nothing specific is said about the place beyond its name, return an empty string.
-- Keep it practical and actionable (e.g., "Try the truffle pasta – the creator says it's the best in Florence").
+- Keep it practical and actionable.
 
 Category:
-- Use ONLY: restaurant, hotel, landmark, beach, park, museum, cafe, bar, shop, or other.
+- Use ONLY: gastronomy, landmarks, culture, activities, shopping, nightlife, nature.
+- gastronomy = restaurants, cafes, bakeries, food spots.
+- landmarks = iconic places, monuments, plazas, fountains, historical buildings, viewpoints.
+- culture = museums, galleries, theaters, churches, temples, libraries.
+- activities = tours, experiences, entertainment, sports, anything else.
+- shopping = shops, markets, malls.
+- nightlife = bars, clubs, pubs.
+- nature = parks, beaches, hiking, gardens, outdoor.
 
 Recommended starting point:
 - Identify which location should be the recommended starting point for a tourist visiting these places.
@@ -101,11 +109,19 @@ Hard rules:
 - If the transcript is not about travel, set is_travel_related=false and return locations=[].
 
 Tip field:
-- If the creator shares a tip or recommendation about this place, write a concise one-sentence summary.
+- Write a concise one-sentence description of the place itself, based on what the creator mentioned.
+- Write in third person about the place, NEVER in first person or quoting the creator directly.
 - If nothing specific is said, return an empty string.
 
 Category:
-- Use ONLY: restaurant, hotel, landmark, beach, park, museum, cafe, bar, shop, or other.
+- Use ONLY: gastronomy, landmarks, culture, activities, shopping, nightlife, nature.
+- gastronomy = restaurants, cafes, bakeries, food spots.
+- landmarks = iconic places, monuments, plazas, fountains, historical buildings, viewpoints.
+- culture = museums, galleries, theaters, churches, temples, libraries.
+- activities = tours, experiences, entertainment, sports, anything else.
+- shopping = shops, markets, malls.
+- nightlife = bars, clubs, pubs.
+- nature = parks, beaches, hiking, gardens, outdoor.
 
 Recommended starting point:
 - For each day, identify which location should be the recommended starting point for a tourist.
@@ -184,6 +200,72 @@ export function buildDestinationGuideExtractionUserPrompt(
     : '';
 
   let prompt = `${countryLine}Extract all destination cities/towns/regions recommended in the transcript below.
+
+Transcript:
+${transcript}`;
+
+  if (subtitleText) {
+    const subWords = subtitleText.split(/\s+/);
+    const truncatedSubs = subWords.length > 300 ? subWords.slice(0, 300).join(' ') + '...' : subtitleText;
+    prompt += `
+
+Additional context from video subtitles:
+${truncatedSubs}`;
+  }
+
+  return prompt;
+}
+
+// --- Recommendations extraction ---
+
+export const RECOMMENDATIONS_EXTRACTION_SYSTEM_PROMPT = `You are a strict travel recommendations extractor.
+
+Task:
+Extract ONLY specific, named places mentioned in the transcript as part of a curated recommendations list.
+
+Definition of "place":
+A specific venue or POI that can be searched on a map (restaurant, cafe, bar, park, shop, landmark, museum, beach).
+
+Address/location exclusion rule (CRITICAL):
+- Do NOT extract places mentioned only as the address, location, or neighborhood WHERE another recommendation is situated.
+- If a creator says "Restaurant X is located in Y square" or "Cafe A is in B neighborhood", extract ONLY the actual recommendation (Restaurant X or Cafe A), NOT the parent location (Y square or B neighborhood).
+- Only extract a parent location if it is ITSELF being recommended as a place to visit, not just mentioned as directional context.
+
+Examples of what to EXCLUDE:
+- Streets, plazas, or neighborhoods mentioned only to describe where a recommendation is
+- Districts or areas mentioned only as the address of a venue
+- Parent complexes mentioned only as the location containing a recommended venue
+
+Hard rules:
+- Extract ONLY named places (e.g., "Pizzeria Da Michele", not just "pizza place").
+- Do NOT include generic references without specific names.
+- Preserve the exact name as mentioned in the transcript.
+- Deduplicate repeated mentions of the same place.
+- When a country context is provided, use it to disambiguate names.
+- When possible, include the city or neighborhood in the location name to help with geocoding (e.g., "Pizzeria Da Michele Napoli").
+- If the transcript is not about travel, set is_travel_related=false and return places=[].
+
+For each place extract:
+- name: The exact name of the place as mentioned
+- category: Use ONLY: gastronomy, landmarks, culture, activities, shopping, nightlife, nature
+- creator_tip: A concise one-sentence description of the place based on what the creator mentioned. Write about the place itself in third person (e.g., "Known for affordable Peroni beers and a classic Roman atmosphere"), NEVER in first person or quoting the creator (e.g., NOT "One of my favorite spots"). Leave empty string if nothing specific was said.
+
+City and country:
+- Extract the city and country these places are located in (if mentioned).
+- If not explicitly stated, infer from context.
+
+If additional subtitle context is provided, use it to identify place names shown on screen but not spoken aloud. The transcript is the primary source.`;
+
+export function buildRecommendationsExtractionUserPrompt(
+  transcript: string,
+  country?: string,
+  subtitleText?: string
+): string {
+  const countryLine = country
+    ? `This video is a recommendations list about places in ${country}.\n\n`
+    : '';
+
+  let prompt = `${countryLine}Extract all specific named places from the recommendations list in the transcript below.
 
 Transcript:
 ${transcript}`;

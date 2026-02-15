@@ -127,46 +127,64 @@ export const gradientOverlayFull: GradientConfig = {
  * Category-specific gradients (light variants)
  */
 export const gradientCategories = {
-  cultura: {
+  gastronomy: {
     colors: [
-      colors.categories.cultura.background,
-      colors.categories.cultura.base,
+      colors.categories.gastronomy.background,
+      colors.categories.gastronomy.base,
     ],
     start: { x: 0, y: 0 },
     end: { x: 1, y: 1 },
   } as GradientConfig,
 
-  gastronomia: {
+  landmarks: {
     colors: [
-      colors.categories.gastronomia.background,
-      colors.categories.gastronomia.base,
+      colors.categories.landmarks.background,
+      colors.categories.landmarks.base,
     ],
     start: { x: 0, y: 0 },
     end: { x: 1, y: 1 },
   } as GradientConfig,
 
-  naturaleza: {
+  culture: {
     colors: [
-      colors.categories.naturaleza.background,
-      colors.categories.naturaleza.base,
+      colors.categories.culture.background,
+      colors.categories.culture.base,
     ],
     start: { x: 0, y: 0 },
     end: { x: 1, y: 1 },
   } as GradientConfig,
 
-  iconico: {
+  activities: {
     colors: [
-      colors.categories.iconico.background,
-      colors.categories.iconico.base,
+      colors.categories.activities.background,
+      colors.categories.activities.base,
     ],
     start: { x: 0, y: 0 },
     end: { x: 1, y: 1 },
   } as GradientConfig,
 
-  compras: {
+  shopping: {
     colors: [
-      colors.categories.compras.background,
-      colors.categories.compras.base,
+      colors.categories.shopping.background,
+      colors.categories.shopping.base,
+    ],
+    start: { x: 0, y: 0 },
+    end: { x: 1, y: 1 },
+  } as GradientConfig,
+
+  nightlife: {
+    colors: [
+      colors.categories.nightlife.background,
+      colors.categories.nightlife.base,
+    ],
+    start: { x: 0, y: 0 },
+    end: { x: 1, y: 1 },
+  } as GradientConfig,
+
+  nature: {
+    colors: [
+      colors.categories.nature.background,
+      colors.categories.nature.base,
     ],
     start: { x: 0, y: 0 },
     end: { x: 1, y: 1 },

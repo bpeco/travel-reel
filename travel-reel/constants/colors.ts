@@ -95,33 +95,44 @@ export const colors = {
 
   sand: '#F5E6CC',              // hsl(38 50% 90%)
   sky: '#5CADCC',               // hsl(200 80% 60%)
+  tripPlaces: '#14B8A6',        // Teal — saved places overlay on maps
 
   // ===== CATEGORY COLORS =====
   categories: {
-    cultura: {
-      background: '#F3E8FF',    // hsl(280 70% 95%)
-      text: '#7C3AED',          // hsl(280 70% 40%)
-      base: '#A855F7',          // hsl(280 70% 55%)
-    },
-    gastronomia: {
+    gastronomy: {
       background: '#FFF4E6',    // hsl(25 90% 95%)
       text: '#C2410C',          // hsl(25 90% 40%)
       base: '#F97316',          // hsl(25 90% 55%)
     },
-    naturaleza: {
-      background: '#ECFDF5',    // hsl(145 60% 92%)
-      text: '#166534',          // hsl(145 60% 30%)
-      base: '#34B759',          // hsl(145 60% 45%)
+    landmarks: {
+      background: '#FEF3C7',    // Warm amber tint
+      text: '#92400E',          // Dark amber
+      base: '#D97706',          // Amber
     },
-    iconico: {
-      background: '#FFF1ED',    // hsl(12 85% 95%)
-      text: '#C23D1F',          // hsl(12 75% 45%)
-      base: '#E85D3F',          // hsl(12 85% 60%)
+    culture: {
+      background: '#F3E8FF',    // hsl(280 70% 95%)
+      text: '#7C3AED',          // hsl(280 70% 40%)
+      base: '#A855F7',          // hsl(280 70% 55%)
     },
-    compras: {
+    activities: {
+      background: '#EDE9FE',    // Lighter indigo tint
+      text: '#4338CA',          // Indigo dark
+      base: '#6366F1',          // Indigo
+    },
+    shopping: {
       background: '#F0F9FF',    // hsl(200 80% 95%)
       text: '#0369A1',          // hsl(200 80% 35%)
       base: '#29A3D1',          // hsl(200 80% 50%)
+    },
+    nightlife: {
+      background: '#FDF2F8',    // Pink tint
+      text: '#9D174D',          // Dark pink
+      base: '#EC4899',          // Pink
+    },
+    nature: {
+      background: '#ECFDF5',    // hsl(145 60% 92%)
+      text: '#166534',          // hsl(145 60% 30%)
+      base: '#34B759',          // hsl(145 60% 45%)
     },
   },
 

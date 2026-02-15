@@ -101,14 +101,15 @@ export function useTrips(): UseTripsReturn {
         }
 
         // Fetch total completed reels count across all trips
+        // Reels are linked to trips via trip_reels junction table
         const tripIds = tripsData.map((t) => t.id);
         if (tripIds.length > 0) {
           const { count: reelsCount } = await supabase
-            .from('reels')
-            .select('*', { count: 'exact', head: true })
+            .from('trip_reels')
+            .select('*, reels!inner(*)', { count: 'exact', head: true })
             .in('trip_id', tripIds)
-            .is('deleted_at', null)
-            .eq('processing_status', 'completed');
+            .is('reels.deleted_at', null)
+            .eq('reels.processing_status', 'completed');
           setTotalReels(reelsCount || 0);
         } else {
           setTotalReels(0);

@@ -387,8 +387,8 @@ export const BoardingPassAnimation: React.FC<BoardingPassAnimationProps> = ({
     transform: [{ translateY: successTextTranslateY.value }],
   }));
 
-  // Stamp green color from design system (naturaleza category)
-  const stampGreen = colors.categories.naturaleza.base;
+  // Stamp green color from design system (nature category)
+  const stampGreen = colors.categories.nature.base;
   const stampGreenBg = addOpacity(stampGreen, 0.1);
 
   return (

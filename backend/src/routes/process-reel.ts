@@ -7,6 +7,7 @@ import {
   validateTripOwnership,
   checkReelExistsInTrip,
   createReel,
+  linkReelToTrip,
   updateReelStatus,
   updateReelType,
   updateRecommendedStart,
@@ -14,10 +15,9 @@ import {
   cacheRejectedUrl,
   findCachedLocationByName,
   upsertLocation,
-  saveLocationExtraction,
+  saveReelLocation,
   findCompletedReelByUrl,
-  copyLocationExtractions,
-  getLocationsFromExtractions,
+  getLocationsFromReel,
   getTripDestination,
 } from '../services/supabase.service';
 import { downloadAudio, SubtitleTier } from '../services/ytdlp.service';
@@ -27,7 +27,7 @@ import { extractLocations, ExtractedDestinationItem } from '../services/location
 import { geocodeLocation } from '../services/places.service';
 import { withRetry } from '../utils/retry';
 import { getCountryBounds, isLocationInBounds } from '../utils/country-coordinates';
-import { ExtractedLocation, ExtractedDestination, DayGroup } from '../types/job.types';
+import { ExtractedLocation, ExtractedDestination, DayGroup, ExtractedPlace } from '../types/job.types';
 
 export async function processReelRoute(app: FastifyInstance): Promise<void> {
   app.post('/process-reel', async (request, reply) => {
@@ -126,40 +126,28 @@ async function reuseExistingReel(
       isReusing: true,
     });
 
-    // Create new reel record for this trip
-    const newReel = await createReel(tripId, url);
+    // Just link the existing reel to this trip (no need to create a new reel record)
+    await linkReelToTrip(existingReel.reel.id, tripId, userId);
 
-    // Copy reel_type from existing reel
-    const reelType = (existingReel.reel.reel_type as ReelType) || 'single-day';
-    await updateReelType(newReel.id, reelType);
-
-    // Mark as completed with existing data
-    await updateReelStatus(newReel.id, 'completed', {
-      transcript: existingReel.reel.transcript || undefined,
-      is_travel_reel: true,
-    });
-
-    // Copy location extractions (including new columns)
+    // Get full location data for response
     jobService.updateProgress(jobId, {
-      step: 'Copying location data...',
+      step: 'Loading location data...',
       percent: 60,
       isReusing: true,
     });
-    await copyLocationExtractions(existingReel.reel.id, newReel.id);
+    const locations = await getLocationsFromReel(existingReel.reel.id);
 
-    // Get full location data for response
+    // Increment user's reel count (this still counts toward their limit)
     jobService.updateProgress(jobId, {
       step: 'Finalizing...',
       percent: 90,
       isReusing: true,
     });
-    const locations = await getLocationsFromExtractions(newReel.id);
-
-    // Increment user's reel count (this still counts toward their limit)
     await incrementReelCount(userId);
 
     // Build result based on reel type
-    const result = buildJobResult(newReel.id, existingReel.reel.transcript || '', reelType, locations);
+    const reelType = (existingReel.reel.reel_type as ReelType) || 'single-day';
+    const result = buildJobResult(existingReel.reel.id, existingReel.reel.transcript || '', reelType, locations);
 
     jobService.completeJob(jobId, result);
   } catch (error) {
@@ -178,14 +166,15 @@ async function processReel(
   let reelId: string | undefined;
 
   try {
-    // Step 1: Create reel record
+    // Step 1: Create reel record (without trip_id) and link to trip
     jobService.updateProgress(jobId, {
       step: 'Preparing...',
       percent: 5,
     });
 
-    const reel = await createReel(tripId, url);
+    const reel = await createReel(url);
     reelId = reel.id;
+    await linkReelToTrip(reelId, tripId, userId);
     await updateReelStatus(reelId, 'processing');
 
     // Step 2: Download video (audio + subtitle probe)
@@ -272,6 +261,8 @@ async function processReel(
       });
 
       const destination = await getTripDestination(tripId);
+      console.log(`[Extraction Input] reelType=${reelType} | country="${destination ?? 'none'}" | dayCount=${classification.dayCount ?? 'N/A'} | subtitles=${subtitlesForContext ? subtitlesForContext.split(/\s+/).length + ' words' : 'none'}`);
+
       const extractionResult = await extractLocations(
         transcript,
         reelType,
@@ -279,6 +270,134 @@ async function processReel(
         classification.dayCount,
         subtitlesForContext
       );
+
+      console.log(`[Extraction Raw Result] ${JSON.stringify(extractionResult, null, 2)}`);
+
+      // Handle recommendations flow (no routing, just save places)
+      if (reelType === 'recommendations' && extractionResult.recommendations) {
+        console.log(`[Extraction] ${extractionResult.recommendations.length} recommendations: ${extractionResult.recommendations.map((r) => r.name).join(', ')}`);
+
+        // Geocode each recommendation
+        jobService.updateProgress(jobId, {
+          step: 'Finding places...',
+          percent: 75,
+        });
+
+        const extractedPlaces: ExtractedPlace[] = [];
+
+        // Get country from extraction or trip destination
+        const countryBias = extractionResult.country ?? destination ?? undefined;
+        const recBounds = countryBias ? getCountryBounds(countryBias) : null;
+
+        for (const recommendation of extractionResult.recommendations) {
+          // Check cache first
+          let resolvedLocation = await findCachedLocationByName(
+            recommendation.name,
+            countryBias
+          );
+
+          // If not cached, geocode
+          if (!resolvedLocation) {
+            resolvedLocation = await geocodeLocation(
+              recommendation.name,
+              recommendation.category,
+              countryBias
+            );
+
+            // Post-geocode validation: check if result is within country bounds
+            if (resolvedLocation && recBounds) {
+              if (!isLocationInBounds(resolvedLocation.lat, resolvedLocation.lng, recBounds)) {
+                // Retry with country name appended to query
+                const retryResult = await geocodeLocation(
+                  `${recommendation.name} ${countryBias}`,
+                  recommendation.category,
+                  countryBias
+                );
+                if (retryResult && isLocationInBounds(retryResult.lat, retryResult.lng, recBounds)) {
+                  resolvedLocation = retryResult;
+                } else {
+                  // Still out of bounds — prefer no pin over wrong pin
+                  resolvedLocation = null;
+                }
+              }
+            }
+
+            if (resolvedLocation) {
+              await upsertLocation({
+                name: resolvedLocation.name,
+                category: resolvedLocation.category,
+                lat: resolvedLocation.lat,
+                lng: resolvedLocation.lng,
+                city: resolvedLocation.city,
+                country: resolvedLocation.country,
+                google_place_id: resolvedLocation.placeId,
+                photo_url: resolvedLocation.photoUrl,
+                rating: resolvedLocation.rating,
+                price_level: resolvedLocation.priceLevel,
+              });
+            }
+          }
+
+          console.log(`[Geocode] "${recommendation.name}" → ${resolvedLocation ? `${resolvedLocation.name} (${resolvedLocation.city}, ${resolvedLocation.country})` : 'NOT FOUND'}`);
+
+          // Save to reel_locations table
+          const locationId = resolvedLocation
+            ? await upsertLocation({
+                name: resolvedLocation.name,
+                category: resolvedLocation.category,
+                lat: resolvedLocation.lat,
+                lng: resolvedLocation.lng,
+                city: resolvedLocation.city,
+                country: resolvedLocation.country,
+                google_place_id: resolvedLocation.placeId,
+                photo_url: resolvedLocation.photoUrl,
+                rating: resolvedLocation.rating,
+                price_level: resolvedLocation.priceLevel,
+              })
+            : undefined;
+
+          await saveReelLocation({
+            reel_id: reelId,
+            raw_text: recommendation.name,
+            resolved_location_id: locationId,
+            context: recommendation.creatorTip,
+          });
+
+          extractedPlaces.push({
+            rawText: recommendation.name,
+            category: recommendation.category,
+            creatorTip: recommendation.creatorTip,
+            resolvedLocation: resolvedLocation
+              ? { ...resolvedLocation, locationId }
+              : undefined,
+          });
+        }
+
+        // Complete job with places result
+        jobService.updateProgress(jobId, {
+          step: 'Finalizing...',
+          percent: 90,
+        });
+
+        await updateReelStatus(reelId, 'completed', {
+          transcript,
+          is_travel_reel: true,
+        });
+
+        await incrementReelCount(userId);
+
+        const result = {
+          reelId,
+          transcript,
+          isTravelReel: true as const,
+          reelType,
+          subtitleTier,
+          places: extractedPlaces,
+        };
+
+        jobService.completeJob(jobId, result);
+        return;
+      }
 
       console.log(`[Extraction] ${extractionResult.locations.length} locations: ${extractionResult.locations.map((l) => l.name).join(', ')}`);
 
@@ -346,6 +465,9 @@ async function processReel(
               city: resolvedLocation.city,
               country: resolvedLocation.country,
               google_place_id: resolvedLocation.placeId,
+              photo_url: resolvedLocation.photoUrl,
+              rating: resolvedLocation.rating,
+              price_level: resolvedLocation.priceLevel,
             });
           }
         }
@@ -362,10 +484,13 @@ async function processReel(
               city: resolvedLocation.city,
               country: resolvedLocation.country,
               google_place_id: resolvedLocation.placeId,
+              photo_url: resolvedLocation.photoUrl,
+              rating: resolvedLocation.rating,
+              price_level: resolvedLocation.priceLevel,
             })
           : undefined;
 
-        await saveLocationExtraction({
+        await saveReelLocation({
           reel_id: reelId,
           raw_text: location.name,
           resolved_location_id: locationId,
@@ -379,7 +504,9 @@ async function processReel(
         extractedLocations.push({
           rawText: location.name,
           dayNumber: location.dayNumber,
-          resolvedLocation: resolvedLocation || undefined,
+          resolvedLocation: resolvedLocation
+            ? { ...resolvedLocation, locationId }
+            : undefined,
         });
 
         if (destinationMeta) {
@@ -388,7 +515,9 @@ async function processReel(
             suggestedDays: destinationMeta.suggestedDays,
             highlights: destinationMeta.highlights,
             context: destinationMeta.context,
-            resolvedLocation: resolvedLocation || undefined,
+            resolvedLocation: resolvedLocation
+              ? { ...resolvedLocation, locationId }
+              : undefined,
           });
         }
       }

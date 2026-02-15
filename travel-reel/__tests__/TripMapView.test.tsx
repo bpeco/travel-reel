@@ -12,7 +12,7 @@ const mockItineraries: ItinerarySummaryWithStops[] = [
     createdAt: '2026-01-01T00:00:00.000Z',
     reelId: 'reel-1',
     dayCount: 1,
-    categories: ['iconico', 'cultura'],
+    categories: ['activities', 'activities'],
     stopCount: 2,
     days: [
       {
@@ -32,7 +32,7 @@ const mockItineraries: ItinerarySummaryWithStops[] = [
               lat: 48.8584,
               lng: 2.2945,
               placeId: 'ChIJ1',
-              category: 'iconico',
+              category: 'activities',
               city: 'Paris',
               country: 'France',
             },
@@ -48,7 +48,7 @@ const mockItineraries: ItinerarySummaryWithStops[] = [
               lat: 48.8606,
               lng: 2.3376,
               placeId: 'ChIJ2',
-              category: 'cultura',
+              category: 'activities',
               city: 'Paris',
               country: 'France',
             },
@@ -64,7 +64,7 @@ const mockItineraries: ItinerarySummaryWithStops[] = [
     createdAt: '2026-01-02T00:00:00.000Z',
     reelId: 'reel-2',
     dayCount: 1,
-    categories: ['gastronomia'],
+    categories: ['gastronomy'],
     stopCount: 1,
     days: [
       {
@@ -84,7 +84,7 @@ const mockItineraries: ItinerarySummaryWithStops[] = [
               lat: 48.854,
               lng: 2.3326,
               placeId: 'ChIJ3',
-              category: 'gastronomia',
+              category: 'gastronomy',
               city: 'Paris',
               country: 'France',
             },

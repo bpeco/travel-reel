@@ -14,6 +14,7 @@ from app.agent.state import AgentState
 from app.agent.tools.add_stop import add_stop_to_itinerary
 from app.agent.tools.get_itinerary_details import get_itinerary_details
 from app.agent.tools.get_trip_details import get_trip_details
+from app.agent.tools.get_trip_places import get_trip_places
 from app.agent.tools.get_user_trips import get_user_trips
 from app.agent.tools.remove_stop import remove_stop_from_itinerary
 from app.agent.tools.search_nearby_places import search_nearby_places
@@ -22,6 +23,7 @@ all_tools = [
     get_user_trips,
     get_trip_details,
     get_itinerary_details,
+    get_trip_places,
     search_nearby_places,
     add_stop_to_itinerary,
     remove_stop_from_itinerary,

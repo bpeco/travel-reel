@@ -1,68 +1,90 @@
-export type AppCategory = 'cultura' | 'gastronomia' | 'naturaleza' | 'iconico' | 'compras';
+/** Single source of truth for valid app categories */
+export const APP_CATEGORIES = ['gastronomy', 'landmarks', 'culture', 'activities', 'shopping', 'nightlife', 'nature'] as const;
+
+export type AppCategory = (typeof APP_CATEGORIES)[number];
 
 const GOOGLE_TYPE_TO_CATEGORY: Record<string, AppCategory> = {
-  // Cultura
-  museum: 'cultura',
-  art_gallery: 'cultura',
-  church: 'cultura',
-  hindu_temple: 'cultura',
-  mosque: 'cultura',
-  synagogue: 'cultura',
-  library: 'cultura',
-  cultural_center: 'cultura',
-  performing_arts_theater: 'cultura',
-  historical_landmark: 'cultura',
+  // Landmarks — iconic places, monuments, plazas, fountains, viewpoints
+  historical_landmark: 'landmarks',
+  monument: 'landmarks',
+  landmark: 'landmarks',
+  plaza: 'landmarks',
+  fountain: 'landmarks',
+  historical_place: 'landmarks',
+  tourist_attraction: 'landmarks',
+  city_hall: 'landmarks',
+  observation_deck: 'landmarks',
 
-  // Gastronomia
-  restaurant: 'gastronomia',
-  cafe: 'gastronomia',
-  bakery: 'gastronomia',
-  bar: 'gastronomia',
-  coffee_shop: 'gastronomia',
-  fast_food_restaurant: 'gastronomia',
-  meal_delivery: 'gastronomia',
-  meal_takeaway: 'gastronomia',
-  ice_cream_shop: 'gastronomia',
+  // Culture — museums, galleries, theaters, religious buildings, libraries
+  museum: 'culture',
+  art_gallery: 'culture',
+  church: 'culture',
+  hindu_temple: 'culture',
+  mosque: 'culture',
+  synagogue: 'culture',
+  library: 'culture',
+  cultural_center: 'culture',
+  performing_arts_theater: 'culture',
 
-  // Naturaleza
-  park: 'naturaleza',
-  national_park: 'naturaleza',
-  hiking_area: 'naturaleza',
-  campground: 'naturaleza',
-  beach: 'naturaleza',
-  marina: 'naturaleza',
-  zoo: 'naturaleza',
-  aquarium: 'naturaleza',
-  botanical_garden: 'naturaleza',
+  // Activities — general experiences, entertainment, sports
+  amusement_park: 'activities',
+  bowling_alley: 'activities',
+  casino: 'activities',
+  movie_theater: 'activities',
+  stadium: 'activities',
+  convention_center: 'activities',
+  spa: 'activities',
+  gym: 'activities',
+  golf_course: 'activities',
 
-  // Iconico
-  tourist_attraction: 'iconico',
-  landmark: 'iconico',
-  monument: 'iconico',
-  city_hall: 'iconico',
-  convention_center: 'iconico',
+  // Gastronomy — food & drink (non-bar)
+  restaurant: 'gastronomy',
+  cafe: 'gastronomy',
+  bakery: 'gastronomy',
+  coffee_shop: 'gastronomy',
+  fast_food_restaurant: 'gastronomy',
+  meal_delivery: 'gastronomy',
+  meal_takeaway: 'gastronomy',
+  ice_cream_shop: 'gastronomy',
 
-  // Compras
-  shopping_mall: 'compras',
-  clothing_store: 'compras',
-  department_store: 'compras',
-  market: 'compras',
-  gift_shop: 'compras',
-  jewelry_store: 'compras',
-  book_store: 'compras',
+  // Nightlife — bars, clubs, pubs
+  bar: 'nightlife',
+  night_club: 'nightlife',
+  pub: 'nightlife',
+  karaoke: 'nightlife',
+  event_venue: 'nightlife',
+
+  // Nature — parks, beaches, outdoor
+  park: 'nature',
+  national_park: 'nature',
+  hiking_area: 'nature',
+  campground: 'nature',
+  beach: 'nature',
+  marina: 'nature',
+  zoo: 'nature',
+  aquarium: 'nature',
+  botanical_garden: 'nature',
+
+  // Shopping — retail, markets
+  shopping_mall: 'shopping',
+  clothing_store: 'shopping',
+  department_store: 'shopping',
+  market: 'shopping',
+  gift_shop: 'shopping',
+  jewelry_store: 'shopping',
+  book_store: 'shopping',
 };
 
 /**
  * Maps a Google Places primaryType to an app category.
- * Falls back to 'iconico' if no match is found.
+ * Falls back to 'activities' if no match is found.
  */
 export function mapGoogleTypeToCategory(googleType: string | undefined, fallback?: string): AppCategory {
   if (googleType && GOOGLE_TYPE_TO_CATEGORY[googleType]) {
     return GOOGLE_TYPE_TO_CATEGORY[googleType];
   }
-  const validCategories: AppCategory[] = ['cultura', 'gastronomia', 'naturaleza', 'iconico', 'compras'];
-  if (fallback && validCategories.includes(fallback as AppCategory)) {
+  if (fallback && (APP_CATEGORIES as readonly string[]).includes(fallback)) {
     return fallback as AppCategory;
   }
-  return 'iconico';
+  return 'activities';
 }

@@ -24,6 +24,7 @@ describe('database.types.ts - itineraries (no planned_date/day_number)', () => {
       name: 'Test Itinerary',
       trip_id: 'trip-1',
       reel_id: null,
+      num_days: 1,
       status: 'draft',
       created_at: '2026-01-01T00:00:00.000Z',
       updated_at: '2026-01-01T00:00:00.000Z',

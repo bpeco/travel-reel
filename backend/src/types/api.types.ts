@@ -78,6 +78,23 @@ export interface JobStatusResponse {
         country?: string;
       };
     }>;
+    places?: Array<{
+      rawText: string;
+      category: string;
+      creatorTip?: string;
+      resolvedLocation?: {
+        name: string;
+        lat: number;
+        lng: number;
+        placeId: string;
+        category: string;
+        city?: string;
+        country?: string;
+        photoUrl?: string;
+        rating?: number;
+        priceLevel?: number;
+      };
+    }>;
   };
   error?: string;
 }
@@ -123,3 +140,25 @@ export const MoveStopSchema = z.object({
   targetDayId: z.string().uuid('targetDayId must be a valid UUID'),
   targetOrderIndex: z.number().int().min(0).optional(),
 });
+
+export const BulkSavePlacesSchema = z.object({
+  userId: z.string().uuid('userId must be a valid UUID'),
+  reelId: z.string().uuid('reelId must be a valid UUID').optional(),
+  places: z
+    .array(
+      z.object({
+        locationId: z.string().uuid('locationId must be a valid UUID'),
+        category: z.enum([
+          'gastronomy',
+          'activities',
+          'shopping',
+          'nightlife',
+          'nature',
+        ]),
+        creatorTip: z.string().max(500).optional(),
+      })
+    )
+    .min(1, 'At least one place is required'),
+});
+
+export type BulkSavePlacesRequest = z.infer<typeof BulkSavePlacesSchema>;

@@ -33,23 +33,26 @@ const TIMING_CONFIG = { duration: ANIMATION_DURATION, easing: Easing.out(Easing.
 interface CollapsibleDayCardProps {
   dayNumber: number;
   itineraryName: string;
-  stops: PendingStop[];
-  isDayChecked: boolean;
-  onToggleDay: (dayNumber: number) => void;
-  checkedStopIds: Set<string>;
-  onToggleStop: (tempId: string, dayNumber: number) => void;
+  stops: PendingStop[] | ItineraryStop[];
   initialExpanded: boolean;
+  // Checkbox props — optional. When omitted (or showCheckboxes=false), renders view-only.
+  showCheckboxes?: boolean;
+  isDayChecked?: boolean;
+  onToggleDay?: (dayNumber: number) => void;
+  checkedStopIds?: Set<string>;
+  onToggleStop?: (stopId: string, dayNumber: number) => void;
 }
 
 export function CollapsibleDayCard({
   dayNumber,
   itineraryName,
   stops,
+  initialExpanded,
+  showCheckboxes = false,
   isDayChecked,
   onToggleDay,
   checkedStopIds,
   onToggleStop,
-  initialExpanded,
 }: CollapsibleDayCardProps) {
   const systemColorScheme = useColorScheme() ?? 'light';
   const c = colors[systemColorScheme];
@@ -73,17 +76,25 @@ export function CollapsibleDayCard({
     }
   }, []);
 
-  const checkedCount = stops.filter((s) => checkedStopIds.has(s.tempId)).length;
   const totalCount = stops.length;
 
-  // Convert PendingStop to ItineraryStop shape for StopCard
-  const stopsAsItinerary: ItineraryStop[] = stops.map((s) => ({
-    id: s.tempId,
-    orderIndex: s.orderIndex,
-    distanceToNextKm: s.distanceToNextKm,
-    userNotes: s.userNotes,
-    location: s.location,
-  }));
+  // Normalize stops to ItineraryStop[] for rendering
+  const stopsAsItinerary: ItineraryStop[] = stops.map((s) => {
+    if ('tempId' in s) {
+      return {
+        id: s.tempId,
+        orderIndex: s.orderIndex,
+        distanceToNextKm: s.distanceToNextKm,
+        userNotes: s.userNotes,
+        location: s.location,
+      };
+    }
+    return s;
+  });
+
+  const checkedCount = showCheckboxes && checkedStopIds
+    ? stopsAsItinerary.filter((s) => checkedStopIds.has(s.id)).length
+    : totalCount;
 
   const onContentLayout = useCallback((event: LayoutChangeEvent) => {
     const measuredHeight = event.nativeEvent.layout.height;
@@ -118,10 +129,10 @@ export function CollapsibleDayCard({
           backgroundColor: c.card,
         },
         systemColorScheme === 'light' && shadows.sm,
-        !isDayChecked && styles.dimmed,
+        showCheckboxes && !isDayChecked && styles.dimmed,
       ]}
     >
-      {/* Header: Day badge + Name + Stop count + Checkbox */}
+      {/* Header: Day badge + Name + Stop count + (optional) Checkbox */}
       <View style={styles.header}>
         <LinearGradient
           colors={gradients.sunset.colors as [string, string, ...string[]]}
@@ -145,23 +156,27 @@ export function CollapsibleDayCard({
             {itineraryName}
           </Text>
           <Text style={[styles.stopCountText, { color: c.mutedForeground }]}>
-            {checkedCount}/{totalCount} {totalCount === 1 ? 'stop' : 'stops'}
+            {showCheckboxes
+              ? `${checkedCount}/${totalCount} ${totalCount === 1 ? 'stop' : 'stops'}`
+              : `${totalCount} ${totalCount === 1 ? 'stop' : 'stops'}`}
           </Text>
         </View>
 
-        <TouchableOpacity
-          onPress={() => onToggleDay(dayNumber)}
-          activeOpacity={0.6}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          style={styles.checkbox}
-          testID={`day-${dayNumber}-checkbox`}
-        >
-          {isDayChecked ? (
-            <CheckCircle2 size={24} color="#10B981" strokeWidth={2} />
-          ) : (
-            <Circle size={24} color={c.mutedForeground} strokeWidth={2} />
-          )}
-        </TouchableOpacity>
+        {showCheckboxes && onToggleDay && (
+          <TouchableOpacity
+            onPress={() => onToggleDay(dayNumber)}
+            activeOpacity={0.6}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            style={styles.checkbox}
+            testID={`day-${dayNumber}-checkbox`}
+          >
+            {isDayChecked ? (
+              <CheckCircle2 size={24} color="#10B981" strokeWidth={2} />
+            ) : (
+              <Circle size={24} color={c.mutedForeground} strokeWidth={2} />
+            )}
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Collapse toggle — pill button */}
@@ -187,8 +202,12 @@ export function CollapsibleDayCard({
               key={stop.id}
               stop={stop}
               isLast={index === stopsAsItinerary.length - 1}
-              checked={checkedStopIds.has(stop.id)}
-              onToggle={(stopId) => onToggleStop(stopId, dayNumber)}
+              {...(showCheckboxes && checkedStopIds && onToggleStop
+                ? {
+                    checked: checkedStopIds.has(stop.id),
+                    onToggle: (stopId: string) => onToggleStop(stopId, dayNumber),
+                  }
+                : {})}
             />
           ))}
         </View>
@@ -198,7 +217,9 @@ export function CollapsibleDayCard({
       {!isExpanded && totalCount > 0 && (
         <View style={[styles.collapsedHint, { borderTopColor: c.border }]}>
           <Text style={[styles.collapsedHintText, { color: c.mutedForeground }]}>
-            {checkedCount} of {totalCount} {totalCount === 1 ? 'stop' : 'stops'} selected
+            {showCheckboxes
+              ? `${checkedCount} of ${totalCount} ${totalCount === 1 ? 'stop' : 'stops'} selected`
+              : `${totalCount} ${totalCount === 1 ? 'stop' : 'stops'}`}
           </Text>
         </View>
       )}

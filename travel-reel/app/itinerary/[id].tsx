@@ -48,14 +48,19 @@ import { FloatingActionBar } from '../../components/features/FloatingActionBar';
 import { ScoutChatDrawer, ScoutMinimizedPill } from '../../components/features/ScoutChatDrawer';
 import { SearchLocationModal } from '../../components/features/SearchLocationModal';
 import { ConfirmItineraryModal } from '../../components/features/ConfirmItineraryModal';
+import { AddPlaceConfirmModal } from '../../components/features/AddPlaceConfirmModal';
 import { CollapsibleDayCard } from '../../components/features/CollapsibleDayCard';
 import { useItinerary } from '../../hooks/useItinerary';
 import { useAuth } from '../../hooks/useAuth';
 import { useChat } from '../../hooks/useChat';
+import { useTripPlaces } from '../../hooks/useTripPlaces';
+import { useDetourSuggestions } from '../../hooks/useDetourSuggestions';
 import { usePendingItinerary, PendingStop } from '../../contexts/PendingItineraryContext';
 import { ItineraryMapView } from '../../components/features/ItineraryMapView';
+import { DetourSuggestionsCard } from '../../components/features/DetourSuggestionsCard';
 import { api } from '../../services/api';
-import { ItineraryStop } from '../../types/api.types';
+import { ItineraryStop, TripPlace } from '../../types/api.types';
+import { DetourSuggestion } from '../../hooks/useDetourSuggestions';
 import { PendingAction } from '../../types/chat.types';
 import { findOptimalInsertionIndex, haversineDistance } from '../../utils/routing';
 
@@ -64,18 +69,21 @@ const GOOGLE_MAPS_MAX_STOPS = 7;
 
 function inferCategory(types: string[] = []): string {
   if (types.some((t) => ['museum', 'art_gallery', 'church', 'temple', 'synagogue', 'mosque'].includes(t))) {
-    return 'cultura';
+    return 'activities';
   }
-  if (types.some((t) => ['restaurant', 'cafe', 'bar', 'bakery', 'meal_takeaway', 'food'].includes(t))) {
-    return 'gastronomia';
+  if (types.some((t) => ['restaurant', 'cafe', 'bakery', 'meal_takeaway', 'food'].includes(t))) {
+    return 'gastronomy';
+  }
+  if (types.some((t) => ['bar', 'night_club', 'pub'].includes(t))) {
+    return 'nightlife';
   }
   if (types.some((t) => ['park', 'natural_feature', 'beach', 'campground'].includes(t))) {
-    return 'naturaleza';
+    return 'nature';
   }
   if (types.some((t) => ['shopping_mall', 'store', 'clothing_store', 'jewelry_store'].includes(t))) {
-    return 'compras';
+    return 'shopping';
   }
-  return 'iconico';
+  return 'activities';
 }
 
 function extractCity(components: any[] = []): string | undefined {
@@ -101,6 +109,7 @@ export default function ItineraryScreen() {
   const { itinerary, loading, error, fetchItinerary, silentRefetch, addStop, removeStop, reorderStops } = useItinerary();
   const chat = useChat();
   const { pendingReel, clearPending, updateDayStops } = usePendingItinerary();
+  const { places: tripPlaces, fetchPlaces: fetchTripPlaces } = useTripPlaces();
 
   const isCreationMode = id === 'new';
   const isMultiDay = isCreationMode
@@ -113,15 +122,18 @@ export default function ItineraryScreen() {
 
   // Edit mode for confirmed itineraries
   const [editMode, setEditMode] = useState(false);
-  const [editStops, setEditStops] = useState<ItineraryStop[]>([]);
+  const [editStopsMap, setEditStopsMap] = useState<Map<string, ItineraryStop[]>>(new Map());
   const [editCheckedStops, setEditCheckedStops] = useState<Set<string>>(new Set());
-  const [editDayId, setEditDayId] = useState<string | null>(null);
+  const [editActiveDayId, setEditActiveDayId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [pendingSuggestion, setPendingSuggestion] = useState<DetourSuggestion | null>(null);
+  const [addingPlace, setAddingPlace] = useState(false);
   const [scoutState, setScoutState] = useState<'closed' | 'minimized' | 'open'>('closed');
   const [viewMode, setViewMode] = useState<'timeline' | 'map'>('timeline');
+  const [dayVisibility, setDayVisibility] = useState<Record<number, boolean>>({});
 
   // Shake animation for Google Maps warning
   const scrollRef = useRef<ScrollView>(null);
@@ -148,6 +160,13 @@ export default function ItineraryScreen() {
       fetchItinerary(id);
     }
   }, [id, isCreationMode]);
+
+  // Fetch trip places when itinerary loads (non-creation mode)
+  useEffect(() => {
+    if (!isCreationMode && itinerary?.tripId) {
+      fetchTripPlaces(itinerary.tripId);
+    }
+  }, [isCreationMode, itinerary?.tripId]);
 
   // Initialize creation mode checked stops (all checked by default)
   useEffect(() => {
@@ -230,14 +249,72 @@ export default function ItineraryScreen() {
       return allStopsFlat.filter((s) => creationCheckedStops.has(s.id));
     }
     if (editMode) {
-      return editStops.filter((s) => editCheckedStops.has(s.id));
+      const allEditStops = Array.from(editStopsMap.values()).flat();
+      return allEditStops.filter((s) => editCheckedStops.has(s.id));
     }
     return allStopsFlat;
-  }, [isCreationMode, editMode, allStopsFlat, creationCheckedStops, editStops, editCheckedStops]);
+  }, [isCreationMode, editMode, allStopsFlat, creationCheckedStops, editStopsMap, editCheckedStops]);
+
+  // Day groups for multi-day map legend
+  const handleToggleMapDayVisibility = useCallback((dayNumber: number) => {
+    setDayVisibility((prev) => ({
+      ...prev,
+      [dayNumber]: !(prev[dayNumber] ?? true),
+    }));
+  }, []);
+
+  const mapDayGroups = useMemo(() => {
+    if (!isMultiDay) return undefined;
+
+    if (isCreationMode && pendingReel) {
+      return pendingReel.days.map((day, index) => ({
+        dayNumber: day.dayNumber,
+        label: day.name || `Day ${day.dayNumber}`,
+        color: colors.itineraryPalette[index % colors.itineraryPalette.length],
+        stops: day.stops
+          .filter((s) => creationCheckedStops.has(s.tempId))
+          .map((s): ItineraryStop => ({
+            id: s.tempId,
+            orderIndex: s.orderIndex,
+            distanceToNextKm: s.distanceToNextKm,
+            userNotes: s.userNotes,
+            location: s.location,
+          })),
+        visible: dayVisibility[day.dayNumber] ?? true,
+      })).filter((g) => g.stops.length > 0);
+    }
+
+    if (itinerary) {
+      return itinerary.days.map((day, index) => {
+        let stops: ItineraryStop[];
+        if (editMode) {
+          const dayStops = editStopsMap.get(day.id) ?? day.stops;
+          stops = dayStops.filter((s) => editCheckedStops.has(s.id));
+        } else {
+          stops = day.stops;
+        }
+        return {
+          dayNumber: day.dayNumber,
+          label: day.name || `Day ${day.dayNumber}`,
+          color: colors.itineraryPalette[index % colors.itineraryPalette.length],
+          stops,
+          visible: dayVisibility[day.dayNumber] ?? true,
+        };
+      }).filter((g) => g.stops.length > 0);
+    }
+
+    return undefined;
+  }, [isMultiDay, isCreationMode, editMode, pendingReel, itinerary, creationCheckedStops, editStopsMap, editCheckedStops, dayVisibility]);
 
   const foodStopsCount = useMemo(() => {
-    return allStopsFlat.filter((s) => s.location.category === 'gastronomia').length;
+    return allStopsFlat.filter((s) => s.location.category === 'gastronomy').length;
   }, [allStopsFlat]);
+
+  // Detour suggestions (view mode only, non-creation)
+  const detourSuggestions = useDetourSuggestions(
+    !isCreationMode && !editMode && itinerary ? itinerary.days : [],
+    !isCreationMode && !editMode ? tripPlaces : []
+  );
 
   const handleToggleCreationStop = (stopId: string) => {
     setCreationCheckedStops((prev) => {
@@ -258,6 +335,26 @@ export default function ItineraryScreen() {
         next.delete(stopId);
       } else {
         next.add(stopId);
+      }
+      return next;
+    });
+  };
+
+  // Toggle all stops in a day for edit mode
+  const handleToggleEditDay = (dayNumber: number) => {
+    if (!itinerary) return;
+    const day = itinerary.days.find((d) => d.dayNumber === dayNumber);
+    if (!day) return;
+    const dayStops = editStopsMap.get(day.id) ?? day.stops;
+    const dayStopIds = dayStops.map((s) => s.id);
+    const allChecked = dayStopIds.every((id) => editCheckedStops.has(id));
+
+    setEditCheckedStops((prev) => {
+      const next = new Set(prev);
+      if (allChecked) {
+        dayStopIds.forEach((id) => next.delete(id));
+      } else {
+        dayStopIds.forEach((id) => next.add(id));
       }
       return next;
     });
@@ -404,6 +501,70 @@ export default function ItineraryScreen() {
     });
   };
 
+  // Add a trip place as a stop (from map overlay or detour suggestion)
+  const handleAddPlaceAsStop = async (place: TripPlace, dayId?: string) => {
+    if (!itinerary) return;
+    const targetDayId = dayId || itinerary.days[0]?.id;
+    if (!targetDayId) return;
+
+    try {
+      const result = await addStop(itinerary.id, {
+        dayId: targetDayId,
+        placeId: place.location.placeId,
+        name: place.location.name,
+        lat: place.location.lat,
+        lng: place.location.lng,
+        category: place.location.category,
+        city: place.location.city ?? undefined,
+        country: place.location.country ?? undefined,
+      });
+      if (!result.error) {
+        await silentRefetch(itinerary.id);
+      }
+    } catch {
+      // Silently fail
+    }
+  };
+
+  const handleAddDetourSuggestion = (suggestion: DetourSuggestion) => {
+    setPendingSuggestion(suggestion);
+  };
+
+  const handleConfirmAddSuggestion = async () => {
+    if (!pendingSuggestion) return;
+    setAddingPlace(true);
+    try {
+      await handleAddPlaceAsStop(pendingSuggestion.place, pendingSuggestion.bestDayId);
+      setPendingSuggestion(null);
+    } catch {
+      Alert.alert('Error', 'Failed to add stop');
+    } finally {
+      setAddingPlace(false);
+    }
+  };
+
+  const handleAddPlaceFromMap = (place: TripPlace, dayId?: string) => {
+    // Try to find this place in detour suggestions for context
+    const matchingSuggestion = detourSuggestions.find((s) => s.place.locationId === place.locationId);
+    if (matchingSuggestion) {
+      setPendingSuggestion(matchingSuggestion);
+    } else {
+      // Build a lightweight suggestion without neighbor context
+      const targetDayId = dayId || itinerary?.days[0]?.id;
+      const targetDay = itinerary?.days.find((d) => d.id === targetDayId);
+      const lastStop = targetDay?.stops[targetDay.stops.length - 1];
+      setPendingSuggestion({
+        place,
+        detourKm: 0,
+        insertAfterStopIndex: lastStop?.orderIndex ?? 0,
+        bestDayId: targetDayId,
+        bestDayNumber: targetDay?.dayNumber,
+        insertAfterStopName: lastStop?.location.name ?? '',
+        insertBeforeStopName: undefined,
+      });
+    }
+  };
+
   // Creation mode: confirm and persist with days[]
   const handleConfirmCreation = async (customName?: string) => {
     if (!pendingReel || !user) return;
@@ -466,28 +627,36 @@ export default function ItineraryScreen() {
   // Edit mode functions
   const enterEditMode = () => {
     if (!itinerary) return;
-    // For edit mode, default to the first day
-    const firstDay = itinerary.days[0];
-    if (!firstDay) return;
-    setEditDayId(firstDay.id);
-    setEditStops([...firstDay.stops]);
-    setEditCheckedStops(new Set(firstDay.stops.map((s) => s.id)));
+    const stopsMap = new Map<string, ItineraryStop[]>();
+    const allStopIds: string[] = [];
+    for (const day of itinerary.days) {
+      stopsMap.set(day.id, [...day.stops]);
+      day.stops.forEach((s) => allStopIds.push(s.id));
+    }
+    setEditStopsMap(stopsMap);
+    setEditCheckedStops(new Set(allStopIds));
+    setEditActiveDayId(itinerary.days[0]?.id ?? null);
     setEditMode(true);
   };
 
   const cancelEditMode = () => {
-    setEditStops([]);
+    setEditStopsMap(new Map());
     setEditCheckedStops(new Set());
-    setEditDayId(null);
+    setEditActiveDayId(null);
     setEditMode(false);
   };
 
   const handleEditReorder = ({ data }: { data: ItineraryStop[] }) => {
-    setEditStops(data.map((s, i) => ({ ...s, orderIndex: i })));
+    if (!editActiveDayId) return;
+    setEditStopsMap((prev) => {
+      const next = new Map(prev);
+      next.set(editActiveDayId, data.map((s, i) => ({ ...s, orderIndex: i })));
+      return next;
+    });
   };
 
   const handleAddPlace = async (place: { description: string; placeId: string }) => {
-    if (!itinerary || !editDayId) return;
+    if (!itinerary || !editActiveDayId) return;
 
     try {
       const apiKey = process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY;
@@ -512,7 +681,7 @@ export default function ItineraryScreen() {
       const details = await detailsResponse.json();
 
       const result = await addStop(itinerary.id, {
-        dayId: editDayId,
+        dayId: editActiveDayId,
         placeId: place.placeId,
         name: place.description,
         lat: details.location?.latitude ?? 0,
@@ -527,7 +696,12 @@ export default function ItineraryScreen() {
       }
 
       if (result.stop) {
-        setEditStops((prev) => [...prev, result.stop!]);
+        setEditStopsMap((prev) => {
+          const next = new Map(prev);
+          const dayStops = next.get(editActiveDayId) ?? [];
+          next.set(editActiveDayId, [...dayStops, result.stop!]);
+          return next;
+        });
         setEditCheckedStops((prev) => new Set([...prev, result.stop!.id]));
       }
     } catch (err) {
@@ -537,44 +711,47 @@ export default function ItineraryScreen() {
   };
 
   const handleSave = async () => {
-    if (!itinerary || !editDayId) return;
+    if (!itinerary) return;
 
     setSaving(true);
 
     try {
-      // Remove unchecked stops
-      const uncheckedIds = editStops
-        .filter((s) => !editCheckedStops.has(s.id))
-        .map((s) => s.id);
+      // Process each day: remove unchecked stops and reorder checked ones
+      for (const day of itinerary.days) {
+        const dayStops = editStopsMap.get(day.id) ?? day.stops;
 
-      for (const stopId of uncheckedIds) {
-        const result = await removeStop(itinerary.id, stopId);
-        if (result.error) {
-          Alert.alert('Error', result.error);
-          setSaving(false);
-          return;
+        const uncheckedIds = dayStops
+          .filter((s) => !editCheckedStops.has(s.id))
+          .map((s) => s.id);
+
+        for (const stopId of uncheckedIds) {
+          const result = await removeStop(itinerary.id, stopId);
+          if (result.error) {
+            Alert.alert('Error', result.error);
+            setSaving(false);
+            return;
+          }
         }
-      }
 
-      // Reorder remaining checked stops within the day
-      const checkedStopIds = editStops
-        .filter((s) => editCheckedStops.has(s.id))
-        .map((s) => s.id);
+        const checkedStopIds = dayStops
+          .filter((s) => editCheckedStops.has(s.id))
+          .map((s) => s.id);
 
-      if (checkedStopIds.length > 0) {
-        const reorderResult = await reorderStops(itinerary.id, editDayId, checkedStopIds);
-        if (reorderResult.error) {
-          Alert.alert('Error', reorderResult.error);
-          setSaving(false);
-          return;
+        if (checkedStopIds.length > 0) {
+          const reorderResult = await reorderStops(itinerary.id, day.id, checkedStopIds);
+          if (reorderResult.error) {
+            Alert.alert('Error', reorderResult.error);
+            setSaving(false);
+            return;
+          }
         }
       }
 
       await fetchItinerary(itinerary.id);
       setEditMode(false);
-      setEditStops([]);
+      setEditStopsMap(new Map());
       setEditCheckedStops(new Set());
-      setEditDayId(null);
+      setEditActiveDayId(null);
     } catch (err) {
       Alert.alert('Error', 'Failed to save changes');
     } finally {
@@ -672,7 +849,7 @@ export default function ItineraryScreen() {
   const checkedCount = isCreationMode
     ? allStopsFlat.filter((s) => creationCheckedStops.has(s.id)).length
     : editMode
-      ? editStops.filter((s) => editCheckedStops.has(s.id)).length
+      ? Array.from(editStopsMap.values()).flat().filter((s) => editCheckedStops.has(s.id)).length
       : totalStopCount;
   const showManyStopsWarning = totalStopCount >= MANY_STOPS_THRESHOLD;
   const googleMapsDisabled = activeStopsForMaps.length === 0 || activeStopsForMaps.length > GOOGLE_MAPS_MAX_STOPS;
@@ -774,9 +951,9 @@ export default function ItineraryScreen() {
 
           {/* Warning for many stops */}
           {showManyStopsWarning && (
-            <View style={[styles.warningBanner, { backgroundColor: colors.categories.gastronomia.background }]}>
-              <AlertTriangle size={16} color={colors.categories.gastronomia.text} strokeWidth={2} />
-              <Text style={[styles.warningText, { color: colors.categories.gastronomia.text }]}>
+            <View style={[styles.warningBanner, { backgroundColor: colors.categories.gastronomy.background }]}>
+              <AlertTriangle size={16} color={colors.categories.gastronomy.text} strokeWidth={2} />
+              <Text style={[styles.warningText, { color: colors.categories.gastronomy.text }]}>
                 {totalStopCount} stops is a lot for one day. Consider splitting into multiple days.
               </Text>
             </View>
@@ -785,41 +962,64 @@ export default function ItineraryScreen() {
           {/* Content */}
           {viewMode === 'timeline' ? (
             editMode ? (
-              /* Edit mode: checkboxes + drag-and-drop (scoped to current day) */
-              <DraggableFlatList
-                data={editStops}
-                keyExtractor={(item) => item.id}
-                renderItem={({ item, drag, isActive, getIndex }) => {
-                  const index = getIndex() ?? 0;
-                  const isChecked = editCheckedStops.has(item.id);
-                  return (
-                    <ScaleDecorator>
-                      <View style={[styles.editRow, !isChecked && styles.uncheckedRow]}>
-                        <View style={{ flex: 1 }}>
-                          <StopCard
-                            stop={item}
-                            isLast={index === editStops.length - 1}
-                            checked={isChecked}
-                            onToggle={handleToggleEditStop}
-                          />
+              /* Edit mode: CollapsibleDayCard with checkboxes for multi-day, DraggableFlatList for single-day */
+              isMultiDay ? (
+                <View style={styles.listContent}>
+                  {(itinerary?.days ?? []).map((day, dayIndex) => {
+                    const dayStops = editStopsMap.get(day.id) ?? day.stops;
+                    return (
+                      <CollapsibleDayCard
+                        key={day.id}
+                        dayNumber={day.dayNumber}
+                        itineraryName={day.name || `Day ${day.dayNumber}`}
+                        stops={dayStops}
+                        initialExpanded={dayIndex === 0}
+                        showCheckboxes
+                        isDayChecked={dayStops.some((s) => editCheckedStops.has(s.id))}
+                        onToggleDay={handleToggleEditDay}
+                        checkedStopIds={editCheckedStops}
+                        onToggleStop={(stopId) => handleToggleEditStop(stopId)}
+                      />
+                    );
+                  })}
+                </View>
+              ) : (
+                <DraggableFlatList
+                  data={editActiveDayId ? (editStopsMap.get(editActiveDayId) ?? []) : []}
+                  keyExtractor={(item) => item.id}
+                  renderItem={({ item, drag, isActive, getIndex }) => {
+                    const dayStops = editActiveDayId ? (editStopsMap.get(editActiveDayId) ?? []) : [];
+                    const index = getIndex() ?? 0;
+                    const isChecked = editCheckedStops.has(item.id);
+                    return (
+                      <ScaleDecorator>
+                        <View style={[styles.editRow, !isChecked && styles.uncheckedRow]}>
+                          <View style={{ flex: 1 }}>
+                            <StopCard
+                              stop={item}
+                              isLast={index === dayStops.length - 1}
+                              checked={isChecked}
+                              onToggle={handleToggleEditStop}
+                            />
+                          </View>
+                          <TouchableOpacity
+                            onLongPress={drag}
+                            disabled={isActive}
+                            style={styles.dragHandle}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          >
+                            <GripVertical size={20} color={c.mutedForeground} />
+                          </TouchableOpacity>
                         </View>
-                        <TouchableOpacity
-                          onLongPress={drag}
-                          disabled={isActive}
-                          style={styles.dragHandle}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        >
-                          <GripVertical size={20} color={c.mutedForeground} />
-                        </TouchableOpacity>
-                      </View>
-                    </ScaleDecorator>
-                  );
-                }}
-                onDragEnd={handleEditReorder}
-                contentContainerStyle={styles.listContent}
-                showsVerticalScrollIndicator={false}
-                scrollEnabled={false}
-              />
+                      </ScaleDecorator>
+                    );
+                  }}
+                  onDragEnd={handleEditReorder}
+                  contentContainerStyle={styles.listContent}
+                  showsVerticalScrollIndicator={false}
+                  scrollEnabled={false}
+                />
+              )
             ) : isCreationMode ? (
               /* Creation mode: CollapsibleDayCard for multi-day, direct stops for single */
               isMultiDay ? (
@@ -830,11 +1030,12 @@ export default function ItineraryScreen() {
                       dayNumber={day.dayNumber}
                       itineraryName={day.name || `Day ${day.dayNumber}`}
                       stops={day.stops}
+                      initialExpanded={dayIndex === 0}
+                      showCheckboxes
                       isDayChecked={day.stops.some((s) => creationCheckedStops.has(s.tempId))}
                       onToggleDay={handleToggleDay}
                       checkedStopIds={creationCheckedStops}
                       onToggleStop={(stopId) => handleToggleCreationStop(stopId)}
-                      initialExpanded={dayIndex === 0}
                     />
                   ))}
                 </View>
@@ -861,42 +1062,48 @@ export default function ItineraryScreen() {
                 </View>
               )
             ) : (
-              /* View mode: render days with their stops */
-              <View style={styles.listContent}>
-                {(itinerary?.days ?? []).map((day) => (
-                  <View key={day.id}>
-                    {isMultiDay && (
-                      <View style={styles.dayHeader}>
-                        <LinearGradient
-                          colors={gradientSunset.colors as [string, string, ...string[]]}
-                          start={gradientSunset.start}
-                          end={gradientSunset.end}
-                          style={styles.dayBadge}
-                        >
-                          <Text style={styles.dayBadgeText}>Day {day.dayNumber}</Text>
-                        </LinearGradient>
-                        {day.name && (
-                          <Text style={[styles.dayName, { color: c.foreground }]}>
-                            {day.name}
-                          </Text>
-                        )}
-                      </View>
-                    )}
-                    {day.stops.map((stop, index) => (
-                      <StopCard
-                        key={stop.id}
-                        stop={stop}
-                        isLast={index === day.stops.length - 1}
+              /* View mode: CollapsibleDayCard for multi-day, direct stops for single */
+              <>
+                {/* Detour suggestions (view mode only) */}
+                {detourSuggestions.length > 0 && (
+                  <DetourSuggestionsCard
+                    suggestions={detourSuggestions}
+                    onPressSuggestion={handleAddDetourSuggestion}
+                  />
+                )}
+                {isMultiDay ? (
+                  <View style={styles.listContent}>
+                    {(itinerary?.days ?? []).map((day, dayIndex) => (
+                      <CollapsibleDayCard
+                        key={day.id}
+                        dayNumber={day.dayNumber}
+                        itineraryName={day.name || `Day ${day.dayNumber}`}
+                        stops={day.stops}
+                        initialExpanded={dayIndex === 0}
                       />
                     ))}
                   </View>
-                ))}
-              </View>
+                ) : (
+                  <View style={styles.listContent}>
+                    {(itinerary?.days[0]?.stops ?? []).map((stop, index, arr) => (
+                      <StopCard
+                        key={stop.id}
+                        stop={stop}
+                        isLast={index === arr.length - 1}
+                      />
+                    ))}
+                  </View>
+                )}
+              </>
             )
           ) : (
             <ItineraryMapView
               stops={activeStopsForMaps}
               style={styles.mapContainer}
+              dayGroups={mapDayGroups}
+              onToggleDayVisibility={isMultiDay ? handleToggleMapDayVisibility : undefined}
+              tripPlaces={!isCreationMode && !editMode ? tripPlaces : undefined}
+              onAddPlaceAsStop={!isCreationMode && !editMode ? handleAddPlaceFromMap : undefined}
             />
           )}
 
@@ -1025,6 +1232,15 @@ export default function ItineraryScreen() {
           onAddPlace={handleAddPlace}
         />
 
+        {/* Add Place Confirm Modal (detour suggestion / map callout) */}
+        <AddPlaceConfirmModal
+          visible={!!pendingSuggestion}
+          suggestion={pendingSuggestion}
+          loading={addingPlace}
+          onConfirm={handleConfirmAddSuggestion}
+          onCancel={() => setPendingSuggestion(null)}
+        />
+
         {/* Confirm Itinerary Modal (creation mode) */}
         <ConfirmItineraryModal
           visible={showConfirmModal}
@@ -1124,28 +1340,6 @@ const styles = StyleSheet.create({
   toggleText: {
     fontFamily: typography.fontFamily.semiBold,
     fontSize: 14,
-  },
-  // Day headers (view mode)
-  dayHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing[4],
-    paddingTop: spacing[4],
-    paddingBottom: spacing[2],
-    gap: spacing[3],
-  },
-  dayBadge: {
-    paddingHorizontal: spacing[3],
-    paddingVertical: spacing[1],
-    borderRadius: borderRadius.full,
-  },
-  dayBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontFamily: typography.fontFamily.bold,
-  },
-  dayName: {
-    ...typography.textStyles.h5,
   },
   // Confirm banner
   confirmBannerWrapper: {

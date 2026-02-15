@@ -27,7 +27,7 @@ describe('ItineraryMapView - Category Filter', () => {
       location: {
         id: 'loc-1',
         name: 'Louvre Museum',
-        category: 'cultura',
+        category: 'activities',
         lat: 48.8606,
         lng: 2.3376,
         city: 'Paris',
@@ -43,7 +43,7 @@ describe('ItineraryMapView - Category Filter', () => {
       location: {
         id: 'loc-2',
         name: 'Le Comptoir du Relais',
-        category: 'gastronomia',
+        category: 'gastronomy',
         lat: 48.8534,
         lng: 2.3368,
         city: 'Paris',
@@ -59,7 +59,7 @@ describe('ItineraryMapView - Category Filter', () => {
       location: {
         id: 'loc-3',
         name: 'Eiffel Tower',
-        category: 'iconico',
+        category: 'activities',
         lat: 48.8584,
         lng: 2.2945,
         city: 'Paris',
@@ -76,9 +76,8 @@ describe('ItineraryMapView - Category Filter', () => {
     );
 
     // Should show category labels in legend
-    expect(getByText('Culture')).toBeTruthy();
+    expect(getByText('Activities')).toBeTruthy();
     expect(getByText('Food')).toBeTruthy();
-    expect(getByText('Iconic')).toBeTruthy();
   });
 
   it('should not render category legend when there is only one category', () => {
@@ -88,7 +87,7 @@ describe('ItineraryMapView - Category Filter', () => {
     );
 
     // Should NOT show legend (only 1 category)
-    expect(queryByText('Culture')).toBeNull();
+    expect(queryByText('Activities')).toBeNull();
   });
 
   it('should not render category legend in multi-day mode', () => {
@@ -113,7 +112,7 @@ describe('ItineraryMapView - Category Filter', () => {
     // Should show day legend
     expect(queryByText('Day 1')).toBeTruthy();
     // Should NOT show category legend
-    expect(queryByText('Culture')).toBeNull();
+    expect(queryByText('Activities')).toBeNull();
     expect(queryByText('Food')).toBeNull();
   });
 });

@@ -15,20 +15,23 @@ jest.mock('../../src/services/supabase.service', () => ({
   checkReelExistsInTrip: jest.fn().mockResolvedValue(false),
   createReel: jest.fn().mockResolvedValue({
     id: 'reel-123',
-    trip_id: 'trip-123',
     url: 'https://www.tiktok.com/@user/video/123',
     processing_status: 'pending',
   }),
+  linkReelToTrip: jest.fn().mockResolvedValue(undefined),
   updateReelStatus: jest.fn().mockResolvedValue(undefined),
   updateReelType: jest.fn().mockResolvedValue(undefined),
+  updateRecommendedStart: jest.fn().mockResolvedValue(undefined),
   incrementReelCount: jest.fn().mockResolvedValue(undefined),
   cacheRejectedUrl: jest.fn().mockResolvedValue(undefined),
   findCachedLocationByName: jest.fn().mockResolvedValue(null),
   upsertLocation: jest.fn().mockResolvedValue('loc-123'),
   saveLocationExtraction: jest.fn().mockResolvedValue(undefined),
+  saveReelLocation: jest.fn().mockResolvedValue(undefined),
   findCompletedReelByUrl: jest.fn().mockResolvedValue(null),
   copyLocationExtractions: jest.fn().mockResolvedValue(undefined),
   getLocationsFromExtractions: jest.fn().mockResolvedValue([]),
+  getLocationsFromReel: jest.fn().mockResolvedValue([]),
   getTripDestination: jest.fn().mockResolvedValue('Japan'),
   resetSupabaseClient: jest.fn(),
 }));
@@ -92,6 +95,7 @@ const supabaseService = jest.requireMock(
   validateTripOwnership: jest.Mock;
   checkReelExistsInTrip: jest.Mock;
   createReel: jest.Mock;
+  linkReelToTrip: jest.Mock;
   updateReelStatus: jest.Mock;
   incrementReelCount: jest.Mock;
   cacheRejectedUrl: jest.Mock;
@@ -101,6 +105,7 @@ const supabaseService = jest.requireMock(
   findCompletedReelByUrl: jest.Mock;
   copyLocationExtractions: jest.Mock;
   getLocationsFromExtractions: jest.Mock;
+  getLocationsFromReel: jest.Mock;
 };
 
 const ytdlpService = jest.requireMock(
@@ -353,6 +358,10 @@ describe('API Routes', () => {
       const jobRes = await app.inject({ method: 'GET', url: `/job/${jobId}` });
       const body = jobRes.json();
 
+      if (body.status === 'failed') {
+        console.log('[TEST DEBUG] Job failed with error:', body.error);
+      }
+
       expect(body.status).toBe('completed');
       // Whisper should NOT have been called
       expect(whisperService.transcribeAudio).not.toHaveBeenCalled();
@@ -422,8 +431,8 @@ describe('API Routes', () => {
 
       supabaseService.findCompletedReelByUrl.mockResolvedValueOnce(existingReelData);
 
-      // Mock getLocationsFromExtractions to return the locations
-      supabaseService.getLocationsFromExtractions.mockResolvedValueOnce([
+      // Mock getLocationsFromReel to return the locations (renamed from getLocationsFromExtractions)
+      supabaseService.getLocationsFromReel.mockResolvedValueOnce([
         {
           rawText: 'Shibuya',
           resolvedLocation: {
@@ -480,11 +489,9 @@ describe('API Routes', () => {
       expect(extractionService.extractLocations).not.toHaveBeenCalled();
       expect(placesService.geocodeLocation).not.toHaveBeenCalled();
 
-      // Verify we DID copy data
-      expect(supabaseService.copyLocationExtractions).toHaveBeenCalledWith(
-        'existing-reel-456',
-        'reel-123'
-      );
+      // Verify we DID link the reel and fetch locations (no copy needed)
+      expect(supabaseService.linkReelToTrip).toHaveBeenCalled();
+      expect(supabaseService.getLocationsFromReel).toHaveBeenCalled();
       expect(supabaseService.incrementReelCount).toHaveBeenCalledWith(VALID_USER_ID);
     });
 

@@ -1,6 +1,6 @@
 // Frontend types mirroring backend response shapes
 
-export type ReelType = 'single-day' | 'multi-day' | 'destination-guide';
+export type ReelType = 'single-day' | 'multi-day' | 'destination-guide' | 'recommendations';
 
 export interface ProcessReelResponse {
   jobId: string;
@@ -13,6 +13,7 @@ export interface JobProgress {
 }
 
 export interface ResolvedLocation {
+  locationId?: string;
   name: string;
   lat: number;
   lng: number;
@@ -36,6 +37,42 @@ export interface ExtractedDestination {
   resolvedLocation?: ResolvedLocation;
 }
 
+export interface TripPlaceLocation {
+  name: string;
+  lat: number;
+  lng: number;
+  placeId: string;
+  category: string;
+  city: string | null;
+  country: string | null;
+  photoUrl: string | null;
+  rating: number | null;
+  priceLevel: number | null;
+}
+
+export interface TripPlace {
+  id: string;
+  tripId: string;
+  locationId: string;
+  category: string;
+  creatorTip: string | null;
+  source: 'reel_extraction' | 'manual';
+  reelId: string | null;
+  createdAt: string;
+  location: TripPlaceLocation;
+}
+
+export interface ExtractedPlace {
+  rawText: string;
+  category: string;
+  creatorTip?: string;
+  resolvedLocation?: ResolvedLocation & {
+    photoUrl?: string;
+    rating?: number;
+    priceLevel?: number;
+  };
+}
+
 export interface DayGroup {
   dayNumber: number;
   locations: ExtractedLocation[];
@@ -50,6 +87,7 @@ export interface JobResult {
   locations?: ExtractedLocation[];
   dayGroups?: DayGroup[];
   destinations?: ExtractedDestination[];
+  places?: ExtractedPlace[];
 }
 
 export interface JobStatusResponse {

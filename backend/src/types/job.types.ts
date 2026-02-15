@@ -10,6 +10,7 @@ export interface JobProgress {
 }
 
 export interface ResolvedLocation {
+  locationId?: string;
   name: string;
   lat: number;
   lng: number;
@@ -17,6 +18,9 @@ export interface ResolvedLocation {
   category: string;
   city?: string;
   country?: string;
+  photoUrl?: string;
+  rating?: number;
+  priceLevel?: number;
 }
 
 export interface ExtractedLocation {
@@ -38,6 +42,13 @@ export interface DayGroup {
   locations: ExtractedLocation[];
 }
 
+export interface ExtractedPlace {
+  rawText: string;
+  category: string;
+  creatorTip?: string;
+  resolvedLocation?: ResolvedLocation;
+}
+
 export interface JobResult {
   reelId: string;
   transcript: string;
@@ -47,6 +58,7 @@ export interface JobResult {
   locations?: ExtractedLocation[];
   dayGroups?: DayGroup[];
   destinations?: ExtractedDestination[];
+  places?: ExtractedPlace[];
   recommendedStartLocationName?: string;
 }
 

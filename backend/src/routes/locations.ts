@@ -2,17 +2,18 @@ import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
   getReelWithTrip,
-  validateTripOwnership,
+  validateReelAccess,
   getTripDestination,
   findCachedLocationByName,
   upsertLocation,
-  saveLocationExtraction,
+  saveReelLocation,
 } from '../services/supabase.service';
 import { geocodeLocation } from '../services/places.service';
 
 const AddLocationRequestSchema = z.object({
   name: z.string().min(1, 'Location name is required').max(200),
   userId: z.string().uuid('userId must be a valid UUID'),
+  tripId: z.string().uuid('tripId must be a valid UUID'),
 });
 
 export async function locationsRoute(app: FastifyInstance): Promise<void> {
@@ -33,7 +34,7 @@ export async function locationsRoute(app: FastifyInstance): Promise<void> {
       });
     }
 
-    const { name, userId } = parseResult.data;
+    const { name, userId, tripId } = parseResult.data;
 
     try {
       // Get reel and validate it exists
@@ -42,14 +43,14 @@ export async function locationsRoute(app: FastifyInstance): Promise<void> {
         return reply.status(404).send({ error: 'Reel not found' });
       }
 
-      // Validate user owns the trip
-      const ownsTrip = await validateTripOwnership(reel.trip_id, userId);
-      if (!ownsTrip) {
+      // Validate user has access to this reel via their trips
+      const hasAccess = await validateReelAccess(reelId, userId);
+      if (!hasAccess) {
         return reply.status(403).send({ error: 'Access denied' });
       }
 
       // Get trip destination for geographic bias
-      const destination = await getTripDestination(reel.trip_id);
+      const destination = await getTripDestination(tripId);
 
       // Try cache first (with country bias), then geocode
       let resolvedLocation = await findCachedLocationByName(
@@ -80,10 +81,13 @@ export async function locationsRoute(app: FastifyInstance): Promise<void> {
         city: resolvedLocation.city,
         country: resolvedLocation.country,
         google_place_id: resolvedLocation.placeId,
+        photo_url: resolvedLocation.photoUrl,
+        rating: resolvedLocation.rating,
+        price_level: resolvedLocation.priceLevel,
       });
 
-      // Save extraction record (user-added, auto-confirmed)
-      await saveLocationExtraction({
+      // Save reel location record (user-added)
+      await saveReelLocation({
         reel_id: reelId,
         raw_text: name,
         resolved_location_id: locationId,

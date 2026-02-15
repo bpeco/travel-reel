@@ -7,28 +7,51 @@ import {
   ActivityIndicator,
   Image,
   ScrollView,
+  FlatList,
   useColorScheme,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, MoreHorizontal, MapPin, Calendar, Plus } from 'lucide-react-native';
+import {
+  ArrowLeft,
+  MoreHorizontal,
+  MapPin,
+  Calendar,
+  Plus,
+  Route,
+  UtensilsCrossed,
+  Landmark,
+  ShoppingBag,
+  Wine,
+  Trees,
+} from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../services/supabase';
 import { api } from '../../services/api';
 import { Trip } from '../../types/database.types';
-import { ItinerarySummary, ItinerarySummaryWithStops } from '../../types/api.types';
-import { EmptyState } from '../../components/features';
-import { TripMapView } from '../../components/features/TripMapView';
+import { ItinerarySummary } from '../../types/api.types';
+import { TripPlace } from '../../types/api.types';
+import { EmptyState, PlaceCard } from '../../components/features';
 import { ItineraryCard } from '../../components/features/ItineraryCard';
 import { DatePickerModal } from '../../components/features/DatePickerModal';
 import { EditTripModal } from '../../components/features/EditTripModal';
 import { Button } from '../../components/common/Button';
 import { TripUpdate } from '../../types/database.types';
 import { useAuth } from '../../hooks/useAuth';
+import { useTripPlaces } from '../../hooks/useTripPlaces';
 import { colors, gradients, shadows, spacing, borderRadius, typography } from '@/constants';
 
-type TabKey = 'itineraries' | 'map';
+type TabKey = 'itineraries' | 'gastronomy' | 'activities' | 'shopping' | 'nightlife' | 'nature';
+
+const TABS: Array<{ key: TabKey; label: string; icon: React.ComponentType<any> }> = [
+  { key: 'itineraries', label: 'Itineraries', icon: Route },
+  { key: 'gastronomy', label: 'Gastronomy', icon: UtensilsCrossed },
+  { key: 'activities', label: 'Activities', icon: Landmark },
+  { key: 'shopping', label: 'Shopping', icon: ShoppingBag },
+  { key: 'nightlife', label: 'Nightlife', icon: Wine },
+  { key: 'nature', label: 'Nature', icon: Trees },
+];
 
 export default function TripDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -39,6 +62,8 @@ export default function TripDetailScreen() {
   const isDark = systemColorScheme === 'dark';
 
   const { user } = useAuth();
+  const { places, loading: placesLoading, fetchPlaces, deletePlace } = useTripPlaces();
+
   const [trip, setTrip] = useState<Trip | null>(null);
   const [itineraries, setItineraries] = useState<ItinerarySummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -47,9 +72,8 @@ export default function TripDetailScreen() {
   const [datePickerVisible, setDatePickerVisible] = useState(false);
   const [editingItinerary, setEditingItinerary] = useState<ItinerarySummary | null>(null);
   const [editTripModalVisible, setEditTripModalVisible] = useState(false);
-  const [itinerariesWithStops, setItinerariesWithStops] = useState<ItinerarySummaryWithStops[]>([]);
-  const [mapLoading, setMapLoading] = useState(false);
-  const [mapLoaded, setMapLoaded] = useState(false);
+  const [allPlaces, setAllPlaces] = useState<TripPlace[]>([]);
+  const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({});
 
   useEffect(() => {
     async function fetchData() {
@@ -60,7 +84,6 @@ export default function TripDetailScreen() {
       }
 
       try {
-        // Fetch trip
         const { data, error: fetchError } = await supabase
           .from('trips')
           .select('*')
@@ -74,12 +97,13 @@ export default function TripDetailScreen() {
         }
         setTrip(data);
 
-        // Fetch itineraries
         if (user) {
           const itinResponse = await api.getItinerariesForTrip(id, user.id);
           if (itinResponse.data) {
             setItineraries(itinResponse.data.itineraries);
           }
+
+          await fetchPlaces(id);
         }
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Failed to load trip');
@@ -91,24 +115,25 @@ export default function TripDetailScreen() {
     fetchData();
   }, [id, user]);
 
-  // Lazy-load stops when map tab is tapped
-  const handleMapTabPress = useCallback(async () => {
-    setActiveTab('map');
-    if (!mapLoaded && id && user) {
-      setMapLoading(true);
-      try {
-        const response = await api.getItinerariesWithStops(id, user.id);
-        if (response.data) {
-          setItinerariesWithStops(response.data.itineraries);
-        }
-        setMapLoaded(true);
-      } catch {
-        // Fail silently — empty map will show
-      } finally {
-        setMapLoading(false);
+  useEffect(() => {
+    setAllPlaces(places);
+
+    const counts: Record<string, number> = {
+      gastronomy: 0,
+      activities: 0,
+      shopping: 0,
+      nightlife: 0,
+      nature: 0,
+    };
+
+    places.forEach((place) => {
+      if (counts[place.category] !== undefined) {
+        counts[place.category]++;
       }
-    }
-  }, [id, user, mapLoaded]);
+    });
+
+    setCategoryCounts(counts);
+  }, [places]);
 
   const handleBack = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -131,7 +156,6 @@ export default function TripDetailScreen() {
 
   const handleEditTripSave = useCallback(async (updates: TripUpdate) => {
     if (!id) return;
-    // Optimistic update
     setTrip((prev) => (prev ? { ...prev, ...updates } : prev));
     await supabase.from('trips').update(updates).eq('id', id);
   }, [id]);
@@ -154,7 +178,6 @@ export default function TripDetailScreen() {
     if (!editingItinerary || !user) return;
     setDatePickerVisible(false);
 
-    // Optimistic update
     setItineraries((prev) =>
       prev.map((itin) =>
         itin.id === editingItinerary.id
@@ -167,7 +190,6 @@ export default function TripDetailScreen() {
     );
     setEditingItinerary(null);
 
-    // API call — only name now (dates are per-day)
     if (result.name !== undefined) {
       await api.updateItinerary(editingItinerary.id, user.id, { name: result.name });
     }
@@ -177,6 +199,24 @@ export default function TripDetailScreen() {
     setDatePickerVisible(false);
     setEditingItinerary(null);
   }, []);
+
+  const handleTabPress = (tabKey: TabKey) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setActiveTab(tabKey);
+  };
+
+  const handlePlacePress = (place: TripPlace) => {
+    // Already opens Google Maps in PlaceCard
+  };
+
+  const handleDeletePlace = async (placeId: string) => {
+    if (!id) return;
+    const result = await deletePlace(id, placeId);
+    if (result.error) {
+      // Could show a toast here
+      console.error('Failed to delete place:', result.error);
+    }
+  };
 
   const formatDate = (dateString?: string | null) => {
     if (!dateString) return '';
@@ -198,6 +238,84 @@ export default function TripDetailScreen() {
     if (!trip.end_date) return formatDate(trip.start_date);
     if (!trip.start_date) return formatDate(trip.end_date);
     return `${formatDate(trip.start_date)} - ${formatDate(trip.end_date)}`;
+  };
+
+  const getCategoryPlaces = (category: TabKey): TripPlace[] => {
+    if (category === 'itineraries') return [];
+    return allPlaces.filter((place) => place.category === category);
+  };
+
+  const renderTabContent = () => {
+    if (activeTab === 'itineraries') {
+      const itineraryCount = itineraries.length;
+      return (
+        <ScrollView style={styles.content} contentContainerStyle={styles.contentInner}>
+          {itineraryCount === 0 ? (
+            <EmptyState
+              title="No itineraries yet"
+              description="Add a travel reel to this trip to generate your first itinerary."
+              actionLabel="Add from Reel"
+              onAction={handleAddReel}
+              icon={MapPin}
+              buttonIcon={<Plus size={20} color={c.primary} strokeWidth={2.5} />}
+            />
+          ) : (
+            <View style={styles.itineraryList}>
+              {itineraries.map((itin, index) => (
+                <ItineraryCard
+                  key={itin.id}
+                  itinerary={itin}
+                  index={index}
+                  onPress={() => handleOpenItinerary(itin.id)}
+                  onEdit={() => handleEdit(itin)}
+                />
+              ))}
+            </View>
+          )}
+        </ScrollView>
+      );
+    }
+
+    const categoryPlaces = getCategoryPlaces(activeTab);
+
+    if (placesLoading) {
+      return (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={c.primary} />
+        </View>
+      );
+    }
+
+    if (categoryPlaces.length === 0) {
+      const categoryLabel = TABS.find((t) => t.key === activeTab)?.label || activeTab;
+      return (
+        <View style={styles.emptyContainer}>
+          <EmptyState
+            title={`No ${categoryLabel.toLowerCase()} places yet`}
+            description="Process a recommendations reel to discover places."
+            icon={MapPin}
+          />
+        </View>
+      );
+    }
+
+    return (
+      <FlatList
+        data={categoryPlaces}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => (
+          <PlaceCard
+            place={item}
+            onPress={handlePlacePress}
+            onDelete={handleDeletePlace}
+          />
+        )}
+        numColumns={2}
+        columnWrapperStyle={styles.columnWrapper}
+        contentContainerStyle={styles.placesContent}
+        showsVerticalScrollIndicator={false}
+      />
+    );
   };
 
   if (loading) {
@@ -228,7 +346,6 @@ export default function TripDetailScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: c.background }]}>
-      {/* Hero Header */}
       <View style={styles.heroContainer}>
         {trip.cover_image ? (
           <Image source={{ uri: trip.cover_image }} style={styles.heroImage} />
@@ -241,7 +358,6 @@ export default function TripDetailScreen() {
           />
         )}
 
-        {/* Gradient Overlay */}
         <LinearGradient
           colors={gradients.overlayBottom.colors as [string, string, string]}
           start={gradients.overlayBottom.start}
@@ -250,7 +366,6 @@ export default function TripDetailScreen() {
           style={styles.heroOverlay}
         />
 
-        {/* Top Buttons */}
         <View style={[styles.heroTopRow, { paddingTop: insets.top + spacing[2] }]}>
           <TouchableOpacity
             onPress={handleBack}
@@ -269,7 +384,6 @@ export default function TripDetailScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Trip Info at bottom of hero */}
         <View style={styles.heroBottomContent}>
           <Text style={styles.heroTitle} numberOfLines={2}>
             {trip.name}
@@ -289,117 +403,55 @@ export default function TripDetailScreen() {
         </View>
       </View>
 
-      {/* Tab Toggle */}
-      <View style={[styles.tabContainer, { backgroundColor: c.muted }]}>
-        <TouchableOpacity
-          style={[
-            styles.tab,
-            activeTab === 'itineraries' && [
-              styles.tabActive,
-              { backgroundColor: isDark ? c.card : colors.white },
-              isDark ? shadows.cardDark : shadows.card,
-            ],
-          ]}
-          onPress={() => setActiveTab('itineraries')}
-          activeOpacity={0.7}
-        >
-          <Text
-            style={[
-              styles.tabText,
-              { color: activeTab === 'itineraries' ? c.foreground : c.mutedForeground },
-            ]}
-          >
-            Itineraries ({itineraryCount})
-          </Text>
-        </TouchableOpacity>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.tabScrollView}
+        contentContainerStyle={styles.tabScrollContent}
+      >
+        {TABS.map((tab) => {
+          const isActive = activeTab === tab.key;
+          const Icon = tab.icon;
+          const count = tab.key === 'itineraries' ? itineraryCount : categoryCounts[tab.key] || 0;
+          const label = count > 0 ? `${tab.label} (${count})` : tab.label;
+          const bgColor = isActive
+            ? tab.key === 'itineraries'
+              ? c.primary
+              : colors.categories[tab.key]?.base || c.primary
+            : c.muted;
+          const textColor = isActive ? colors.white : c.mutedForeground;
 
-        <TouchableOpacity
-          style={[
-            styles.tab,
-            activeTab === 'map' && [
-              styles.tabActive,
-              { backgroundColor: isDark ? c.card : colors.white },
-              isDark ? shadows.cardDark : shadows.card,
-            ],
-          ]}
-          onPress={handleMapTabPress}
-          activeOpacity={0.7}
+          return (
+            <TouchableOpacity
+              key={tab.key}
+              style={[styles.tabPill, { backgroundColor: bgColor }]}
+              onPress={() => handleTabPress(tab.key)}
+              activeOpacity={0.7}
+            >
+              <Icon size={16} color={textColor} strokeWidth={2} />
+              <Text style={[styles.tabPillText, { color: textColor }]}>{label}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {renderTabContent()}
+
+      <View style={[styles.addReelBottomContainer, { paddingBottom: insets.bottom }]}>
+        <Button
+          variant="outline"
+          size="lg"
+          fullWidth
+          onPress={handleAddReel}
+          leftIcon={<Plus size={18} color={c.primary} strokeWidth={2.5} />}
         >
-          <Text
-            style={[
-              styles.tabText,
-              { color: activeTab === 'map' ? c.foreground : c.mutedForeground },
-            ]}
-          >
-            Map
-          </Text>
-        </TouchableOpacity>
+          Add from Reel
+        </Button>
       </View>
 
-      {/* Tab Content */}
-      {activeTab === 'itineraries' ? (
-        <ScrollView style={styles.content} contentContainerStyle={styles.contentInner}>
-          {itineraryCount === 0 ? (
-            <EmptyState
-              title="No itineraries yet"
-              description="Add a travel reel to this trip to generate your first itinerary."
-              actionLabel="Add from Reel"
-              onAction={handleAddReel}
-              icon={MapPin}
-              buttonIcon={<Plus size={20} color={c.primary} strokeWidth={2.5} />}
-            />
-          ) : (
-            <View style={styles.itineraryList}>
-              {itineraries.map((itin, index) => (
-                <ItineraryCard
-                  key={itin.id}
-                  itinerary={itin}
-                  index={index}
-                  onPress={() => handleOpenItinerary(itin.id)}
-                  onEdit={() => handleEdit(itin)}
-                />
-              ))}
-            </View>
-          )}
-        </ScrollView>
-      ) : (
-        /* Map tab — rendered outside ScrollView for proper gesture handling */
-        <View style={styles.mapContainer}>
-          {mapLoading ? (
-            <View style={styles.mapLoadingContainer}>
-              <ActivityIndicator size="large" color={c.primary} />
-            </View>
-          ) : (
-            <TripMapView
-              itineraries={itinerariesWithStops}
-              onItineraryPress={handleOpenItinerary}
-            />
-          )}
-        </View>
-      )}
-
-      {/* Add from Reel button at bottom when itineraries tab */}
-      {activeTab === 'itineraries' && itineraryCount > 0 && (
-        <View style={styles.addReelBottomContainer}>
-          <Button
-            variant="outline"
-            size="lg"
-            fullWidth
-            onPress={handleAddReel}
-          >
-            Add from Reel
-          </Button>
-        </View>
-      )}
-
-      {/* Date Picker Modal */}
       <DatePickerModal
         visible={datePickerVisible}
-        currentDate={
-          editingItinerary?.plannedDate
-            ? new Date(editingItinerary.plannedDate + 'T00:00:00')
-            : null
-        }
+        currentDate={null}
         onConfirm={handleEditConfirm}
         onSkip={handleDateSkip}
         mode="edit-itinerary"
@@ -407,7 +459,6 @@ export default function TripDetailScreen() {
         minimumDate={trip?.start_date ? new Date(trip.start_date + 'T00:00:00') : undefined}
       />
 
-      {/* Edit Trip Modal */}
       {trip && (
         <EditTripModal
           visible={editTripModalVisible}
@@ -450,7 +501,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
-  // Hero
   heroContainer: {
     height: HERO_HEIGHT,
     position: 'relative',
@@ -504,29 +554,27 @@ const styles = StyleSheet.create({
     marginLeft: spacing[1],
   },
 
-  // Tabs
-  tabContainer: {
-    flexDirection: 'row',
-    marginHorizontal: spacing[4],
+  tabScrollView: {
     marginTop: spacing[4],
-    borderRadius: borderRadius['2xl'],
-    padding: 4,
+    flexGrow: 0,
   },
-  tab: {
-    flex: 1,
-    paddingVertical: spacing[2],
+  tabScrollContent: {
+    paddingHorizontal: spacing[4],
+  },
+  tabPill: {
+    flexDirection: 'row',
     alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: borderRadius.xl,
+    marginRight: spacing[2],
   },
-  tabActive: {
-    // backgroundColor and shadow applied inline
-  },
-  tabText: {
+  tabPillText: {
     ...typography.textStyles.bodySmall,
     fontFamily: typography.fontFamily.semiBold,
+    marginLeft: spacing[1],
   },
 
-  // Content
   content: {
     flex: 1,
   },
@@ -536,25 +584,29 @@ const styles = StyleSheet.create({
     paddingBottom: spacing[8],
     flexGrow: 1,
   },
-
-  // Map container (outside ScrollView)
-  mapContainer: {
-    flex: 1,
-  },
-  mapLoadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-
-  // Itinerary list
   itineraryList: {},
 
-  // Add from Reel bottom button
+  emptyContainer: {
+    flex: 1,
+    paddingHorizontal: spacing[4],
+    paddingTop: spacing[6],
+  },
+
+  placesContent: {
+    paddingHorizontal: spacing[4],
+    paddingTop: spacing[6],
+    paddingBottom: spacing[8],
+  },
+  columnWrapper: {
+    justifyContent: 'space-between',
+    gap: spacing[3],
+  },
+
   addReelBottomContainer: {
-    position: 'absolute',
-    bottom: spacing[6],
-    left: spacing[4],
-    right: spacing[4],
+    paddingHorizontal: spacing[4],
+    paddingTop: spacing[3],
+    paddingBottom: spacing[2],
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(0,0,0,0.08)',
   },
 });

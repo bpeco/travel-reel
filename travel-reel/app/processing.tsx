@@ -12,7 +12,8 @@ import { usePendingItinerary, PendingStop, PendingDay } from '../contexts/Pendin
 import { optimizeRoute, haversineDistance, RoutableLocation } from '../utils/routing';
 import { useAuth } from '../hooks/useAuth';
 import { usePostHog } from 'posthog-react-native';
-import { ReelType, JobResult, DayGroup, ExtractedDestination } from '../types/api.types';
+import { ReelType, JobResult, DayGroup, ExtractedDestination, ExtractedPlace } from '../types/api.types';
+import { setPendingPlaces } from '../utils/pending-places';
 
 type SubmitPhase = 'idle' | 'submitting' | 'submitted' | 'failed';
 
@@ -75,7 +76,7 @@ export default function ProcessingScreen() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { jobStatus, submitReel, submitError, startPolling, stopPolling } = useProcessReel();
-  const { fetchLocations, confirmAll } = useLocations();
+  const { fetchLocations } = useLocations();
   const { setPendingReel } = usePendingItinerary();
   const posthog = usePostHog();
   const [isCreatingItinerary, setIsCreatingItinerary] = useState(false);
@@ -134,22 +135,32 @@ export default function ProcessingScreen() {
 
     (async () => {
       try {
-        await fetchLocations(reelId);
-        const confirmResult = await confirmAll(reelId, tripId);
+        // Recommendations flow: navigate to save-places screen
+        if (reelType === 'recommendations' && result.places) {
+          setPendingPlaces(reelId, result.places);
+          router.replace({
+            pathname: '/save-places',
+            params: { tripId, tripName: tripName || 'Trip' },
+          });
+          return;
+        }
 
-        if (confirmResult.error || !confirmResult.confirmedLocations || confirmResult.confirmedLocations.length === 0) {
-          Alert.alert('Error', confirmResult.error || 'No confirmed locations found');
+        const allLocations = await fetchLocations(reelId);
+        const confirmedLocations = allLocations.filter(loc => loc.selected && loc.resolvedLocation);
+
+        if (confirmedLocations.length === 0) {
+          Alert.alert('Error', 'No confirmed locations found');
           autoNavigateRef.current = false;
           setIsCreatingItinerary(false);
           return;
         }
 
         if (reelType === 'multi-day' && result.dayGroups) {
-          handleMultiDay(reelId, reelType, result.dayGroups, confirmResult.confirmedLocations);
+          handleMultiDay(reelId, reelType, result.dayGroups, confirmedLocations);
         } else if (reelType === 'destination-guide' && result.destinations) {
-          handleDestinationGuide(reelId, reelType, result.destinations, confirmResult.confirmedLocations);
+          handleDestinationGuide(reelId, reelType, result.destinations, confirmedLocations);
         } else {
-          handleSingleDay(reelId, confirmResult.confirmedLocations);
+          handleSingleDay(reelId, confirmedLocations);
         }
       } catch {
         Alert.alert('Error', 'Something went wrong creating the itinerary');
@@ -157,7 +168,7 @@ export default function ProcessingScreen() {
         setIsCreatingItinerary(false);
       }
     })();
-  }, [status, jobStatus?.result, tripId, tripName, fetchLocations, confirmAll, setPendingReel, router]);
+  }, [status, jobStatus?.result, tripId, tripName, fetchLocations, setPendingReel, router]);
 
   /**
    * Single-day: wrap stops in days: [{ dayNumber: 1, stops }]

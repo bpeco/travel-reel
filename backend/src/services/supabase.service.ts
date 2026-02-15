@@ -17,7 +17,6 @@ const FREE_TIER_MONTHLY_LIMIT = 10;
 
 export interface ReelRecord {
   id: string;
-  trip_id: string;
   url: string;
   transcript: string | null;
   is_travel_reel: boolean | null;
@@ -100,14 +99,14 @@ export async function getTripDestination(tripId: string): Promise<string | null>
 }
 
 /**
- * Get a reel with its trip_id for ownership validation.
+ * Get a reel (without trip_id, since reels are now shared globally via trip_reels).
  */
 export async function getReelWithTrip(
   reelId: string
-): Promise<{ id: string; trip_id: string; url: string } | null> {
+): Promise<{ id: string; url: string } | null> {
   const { data, error } = await getSupabase()
     .from('reels')
-    .select('id, trip_id, url')
+    .select('id, url')
     .eq('id', reelId)
     .is('deleted_at', null)
     .maybeSingle();
@@ -117,35 +116,67 @@ export async function getReelWithTrip(
 }
 
 /**
+ * Validate that a user has access to a reel via their trips through trip_reels.
+ */
+export async function validateReelAccess(
+  reelId: string,
+  userId: string
+): Promise<boolean> {
+  const { data, error } = await getSupabase()
+    .from('trip_reels')
+    .select(`
+      trip_id,
+      trips!inner(user_id)
+    `)
+    .eq('reel_id', reelId);
+
+  if (error) throw new Error(`Failed to validate reel access: ${error.message}`);
+  if (!data || data.length === 0) return false;
+
+  // Check if any of the trips belong to this user
+  return data.some((row: any) => row.trips?.user_id === userId);
+}
+
+/**
  * Check if a reel with the given URL already exists in the trip.
+ * Now uses trip_reels junction table.
  */
 export async function checkReelExistsInTrip(
   url: string,
   tripId: string
 ): Promise<boolean> {
-  const { data, error } = await getSupabase()
+  // First find the reel by URL
+  const { data: reel, error: reelError } = await getSupabase()
     .from('reels')
     .select('id')
     .eq('url', url)
-    .eq('trip_id', tripId)
     .is('deleted_at', null)
     .maybeSingle();
 
-  if (error) throw new Error(`Failed to check reel in trip: ${error.message}`);
-  return !!data;
+  if (reelError) throw new Error(`Failed to check reel: ${reelError.message}`);
+  if (!reel) return false;
+
+  // Then check if trip_reels has this combination
+  const { data: tripReel, error: tripReelError } = await getSupabase()
+    .from('trip_reels')
+    .select('id')
+    .eq('trip_id', tripId)
+    .eq('reel_id', reel.id)
+    .maybeSingle();
+
+  if (tripReelError) throw new Error(`Failed to check trip_reels: ${tripReelError.message}`);
+  return !!tripReel;
 }
 
 /**
- * Create a new reel record in pending status.
+ * Create a new reel record in pending status (without trip_id).
  */
 export async function createReel(
-  tripId: string,
   url: string
 ): Promise<ReelRecord> {
   const { data, error } = await getSupabase()
     .from('reels')
     .insert({
-      trip_id: tripId,
       url,
       processing_status: 'pending',
     })
@@ -154,6 +185,27 @@ export async function createReel(
 
   if (error) throw new Error(`Failed to create reel: ${error.message}`);
   return data as ReelRecord;
+}
+
+/**
+ * Link a reel to a trip via trip_reels junction table.
+ */
+export async function linkReelToTrip(
+  reelId: string,
+  tripId: string,
+  userId: string
+): Promise<void> {
+  const { error } = await getSupabase()
+    .from('trip_reels')
+    .upsert({
+      trip_id: tripId,
+      reel_id: reelId,
+      added_by_user_id: userId,
+    }, {
+      onConflict: 'trip_id,reel_id',
+    });
+
+  if (error) throw new Error(`Failed to link reel to trip: ${error.message}`);
 }
 
 /**
@@ -252,6 +304,9 @@ export async function findCachedLocationByName(
         category: data.category,
         city: data.city,
         country: data.country,
+        photoUrl: data.photo_url,
+        rating: data.rating,
+        priceLevel: data.price_level,
       };
     }
   }
@@ -275,6 +330,9 @@ export async function findCachedLocationByName(
     category: data.category,
     city: data.city,
     country: data.country,
+    photoUrl: data.photo_url,
+    rating: data.rating,
+    priceLevel: data.price_level,
   };
 }
 
@@ -289,6 +347,9 @@ export async function upsertLocation(location: {
   city?: string;
   country?: string;
   google_place_id: string;
+  photo_url?: string;
+  rating?: number;
+  price_level?: number;
 }): Promise<string> {
   const now = new Date();
   const expiresAt = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000); // 60 days
@@ -304,6 +365,9 @@ export async function upsertLocation(location: {
         city: location.city,
         country: location.country,
         google_place_id: location.google_place_id,
+        photo_url: location.photo_url,
+        rating: location.rating,
+        price_level: location.price_level,
         cached_at: now.toISOString(),
         expires_at: expiresAt.toISOString(),
       },
@@ -317,9 +381,9 @@ export async function upsertLocation(location: {
 }
 
 /**
- * Save a location extraction audit record.
+ * Save a reel location record (renamed from location_extractions to reel_locations).
  */
-export async function saveLocationExtraction(extraction: {
+export async function saveReelLocation(extraction: {
   reel_id: string;
   raw_text: string;
   resolved_location_id?: string;
@@ -329,7 +393,7 @@ export async function saveLocationExtraction(extraction: {
   highlights?: string[];
 }): Promise<void> {
   const { error } = await getSupabase()
-    .from('location_extractions')
+    .from('reel_locations')
     .insert({
       reel_id: extraction.reel_id,
       raw_text: extraction.raw_text,
@@ -338,16 +402,19 @@ export async function saveLocationExtraction(extraction: {
       day_number: extraction.day_number ?? null,
       suggested_days: extraction.suggested_days ?? null,
       highlights: extraction.highlights ?? null,
-      user_confirmed: false,
-      user_removed: false,
     });
 
-  if (error) throw new Error(`Failed to save location extraction: ${error.message}`);
+  if (error) throw new Error(`Failed to save reel location: ${error.message}`);
 }
 
 /**
+ * Backward compatibility alias.
+ */
+export const saveLocationExtraction = saveReelLocation;
+
+/**
  * Find a completed reel by URL (for deduplication).
- * Returns the reel record and its location extractions.
+ * Returns the reel record and its reel locations.
  */
 export async function findCompletedReelByUrl(url: string): Promise<{
   reel: ReelRecord & { reel_type?: string };
@@ -368,13 +435,13 @@ export async function findCompletedReelByUrl(url: string): Promise<{
   if (reelError) throw new Error(`Failed to find completed reel: ${reelError.message}`);
   if (!reel) return null;
 
-  // Fetch location extractions for this reel
+  // Fetch reel locations for this reel (renamed from location_extractions)
   const { data: extractions, error: extractionsError } = await getSupabase()
-    .from('location_extractions')
+    .from('reel_locations')
     .select('raw_text, resolved_location_id')
     .eq('reel_id', reel.id);
 
-  if (extractionsError) throw new Error(`Failed to fetch location extractions: ${extractionsError.message}`);
+  if (extractionsError) throw new Error(`Failed to fetch reel locations: ${extractionsError.message}`);
 
   return {
     reel: reel as ReelRecord & { reel_type?: string },
@@ -382,50 +449,15 @@ export async function findCompletedReelByUrl(url: string): Promise<{
   };
 }
 
-/**
- * Copy location extractions from one reel to another.
- */
-export async function copyLocationExtractions(
-  sourceReelId: string,
-  targetReelId: string
-): Promise<void> {
-  // Fetch source extractions
-  const { data: sourceExtractions, error: fetchError } = await getSupabase()
-    .from('location_extractions')
-    .select('raw_text, resolved_location_id, context, day_number, suggested_days, highlights')
-    .eq('reel_id', sourceReelId);
-
-  if (fetchError) throw new Error(`Failed to fetch source extractions: ${fetchError.message}`);
-  if (!sourceExtractions || sourceExtractions.length === 0) return;
-
-  // Insert copies for target reel
-  const newExtractions = sourceExtractions.map((extraction) => ({
-    reel_id: targetReelId,
-    raw_text: extraction.raw_text,
-    resolved_location_id: extraction.resolved_location_id,
-    context: extraction.context,
-    day_number: extraction.day_number,
-    suggested_days: extraction.suggested_days,
-    highlights: extraction.highlights,
-    user_confirmed: false,
-    user_removed: false,
-  }));
-
-  const { error: insertError } = await getSupabase()
-    .from('location_extractions')
-    .insert(newExtractions);
-
-  if (insertError) throw new Error(`Failed to copy location extractions: ${insertError.message}`);
-}
 
 /**
- * Get locations from extractions for a reel.
+ * Get locations from reel_locations for a reel.
  */
-export async function getLocationsFromExtractions(
+export async function getLocationsFromReel(
   reelId: string
 ): Promise<ExtractedLocation[]> {
   const { data, error } = await getSupabase()
-    .from('location_extractions')
+    .from('reel_locations')
     .select(`
       raw_text,
       day_number,
@@ -436,16 +468,19 @@ export async function getLocationsFromExtractions(
         google_place_id,
         category,
         city,
-        country
+        country,
+        photo_url,
+        rating,
+        price_level
       )
     `)
     .eq('reel_id', reelId);
 
-  if (error) throw new Error(`Failed to get locations from extractions: ${error.message}`);
+  if (error) throw new Error(`Failed to get locations from reel: ${error.message}`);
   if (!data) return [];
 
   // Type assertion because Supabase typing doesn't infer joins well
-  type ExtractionRow = {
+  type ReelLocationRow = {
     raw_text: string;
     day_number: number | null;
     locations: {
@@ -456,10 +491,13 @@ export async function getLocationsFromExtractions(
       category: string;
       city: string | null;
       country: string | null;
+      photo_url: string | null;
+      rating: number | null;
+      price_level: number | null;
     } | null;
   };
 
-  return (data as unknown as ExtractionRow[]).map((row) => ({
+  return (data as unknown as ReelLocationRow[]).map((row) => ({
     rawText: row.raw_text,
     dayNumber: row.day_number ?? undefined,
     resolvedLocation: row.locations
@@ -471,10 +509,18 @@ export async function getLocationsFromExtractions(
           category: row.locations.category,
           city: row.locations.city || undefined,
           country: row.locations.country || undefined,
+          photoUrl: row.locations.photo_url || undefined,
+          rating: row.locations.rating || undefined,
+          priceLevel: row.locations.price_level || undefined,
         }
       : undefined,
   }));
 }
+
+/**
+ * Backward compatibility alias.
+ */
+export const getLocationsFromExtractions = getLocationsFromReel;
 
 /**
  * Update the reel_type for a reel.

@@ -4,12 +4,15 @@ import {
   Landmark,
   UtensilsCrossed,
   Trees,
-  Star,
+  Wine,
   ShoppingBag,
+  Theater,
+  Compass,
 } from 'lucide-react-native';
 import { colors, borderRadius } from '@/constants';
+import { AppCategory } from '../../utils/categories';
 
-export type Category = 'cultura' | 'gastronomia' | 'naturaleza' | 'iconico' | 'compras';
+export type Category = AppCategory;
 export type BadgeSize = 'sm' | 'default';
 
 interface CategoryBadgeProps {
@@ -19,11 +22,13 @@ interface CategoryBadgeProps {
 }
 
 const CATEGORY_ICONS: Record<Category, React.ComponentType<{ size: number; color: string }>> = {
-  cultura: Landmark,
-  gastronomia: UtensilsCrossed,
-  naturaleza: Trees,
-  iconico: Star,
-  compras: ShoppingBag,
+  gastronomy: UtensilsCrossed,
+  landmarks: Landmark,
+  culture: Theater,
+  activities: Compass,
+  shopping: ShoppingBag,
+  nightlife: Wine,
+  nature: Trees,
 };
 
 export function CategoryBadge({
