@@ -67,7 +67,7 @@ async def get_trip_with_itineraries(trip_id: str, user_id: str) -> dict[str, Any
         .eq("id", trip_id)
         .eq("user_id", user_id)
         .is_("deleted_at", "null")
-        .single()
+        .maybe_single()
         .execute()
     )
 
@@ -137,7 +137,7 @@ async def get_itinerary_with_stops(itinerary_id: str, user_id: str) -> dict[str,
         .select("id, name, status, reel_id, trip_id, created_at, num_days, trips!inner(user_id)")
         .eq("id", itinerary_id)
         .is_("deleted_at", "null")
-        .single()
+        .maybe_single()
         .execute()
     )
 
