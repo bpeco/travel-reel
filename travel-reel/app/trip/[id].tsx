@@ -409,7 +409,15 @@ export default function TripDetailScreen() {
         style={styles.tabScrollView}
         contentContainerStyle={styles.tabScrollContent}
       >
-        {TABS.map((tab) => {
+        {[...TABS]
+          .sort((a, b) => {
+            const countA = a.key === 'itineraries' ? itineraryCount : categoryCounts[a.key] || 0;
+            const countB = b.key === 'itineraries' ? itineraryCount : categoryCounts[b.key] || 0;
+            const hasA = countA > 0 ? 0 : 1;
+            const hasB = countB > 0 ? 0 : 1;
+            return hasA - hasB;
+          })
+          .map((tab) => {
           const isActive = activeTab === tab.key;
           const Icon = tab.icon;
           const count = tab.key === 'itineraries' ? itineraryCount : categoryCounts[tab.key] || 0;

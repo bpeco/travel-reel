@@ -313,7 +313,6 @@ export type Database = {
           itinerary_id: string
           location_id: string
           order_index: number
-          removed_at: string | null
           user_notes: string | null
         }
         Insert: {
@@ -324,7 +323,6 @@ export type Database = {
           itinerary_id: string
           location_id: string
           order_index: number
-          removed_at?: string | null
           user_notes?: string | null
         }
         Update: {
@@ -335,7 +333,6 @@ export type Database = {
           itinerary_id?: string
           location_id?: string
           order_index?: number
-          removed_at?: string | null
           user_notes?: string | null
         }
         Relationships: [

@@ -97,7 +97,6 @@ async def get_trip_with_itineraries(trip_id: str, user_id: str) -> dict[str, Any
             .select("itinerary_id, locations:location_id (category)")
             .in_("itinerary_id", itin_ids)
             .is_("deleted_at", "null")
-            .is_("removed_at", "null")
             .execute()
         )
 
@@ -168,7 +167,6 @@ async def get_itinerary_with_stops(itinerary_id: str, user_id: str) -> dict[str,
         .select("id, order_index, user_notes, day_id, locations:location_id (id, name, lat, lng, google_place_id, category, city, country)")
         .eq("itinerary_id", itinerary_id)
         .is_("deleted_at", "null")
-        .is_("removed_at", "null")
         .order("order_index", desc=False)
         .execute()
     )
@@ -321,7 +319,6 @@ async def validate_stop_in_itinerary(stop_id: str, itinerary_id: str) -> dict[st
         .eq("id", stop_id)
         .eq("itinerary_id", itinerary_id)
         .is_("deleted_at", "null")
-        .is_("removed_at", "null")
         .maybe_single()
         .execute()
     )
@@ -394,11 +391,11 @@ async def insert_stop(itinerary_id: str, location_id: str, order_index: int) -> 
 
 
 async def soft_delete_stop(stop_id: str, itinerary_id: str) -> None:
-    """Soft-delete a stop (using removed_at to match itinerary queries)."""
+    """Soft-delete a stop using deleted_at."""
     sb = get_supabase()
 
     sb.table("stops").update(
-        {"removed_at": datetime.now(timezone.utc).isoformat()}
+        {"deleted_at": datetime.now(timezone.utc).isoformat()}
     ).eq("id", stop_id).eq("itinerary_id", itinerary_id).execute()
 
 

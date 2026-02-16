@@ -366,7 +366,6 @@ export async function getItinerary(
       .eq('itinerary_id', itineraryId)
       .in('day_id', dayIds)
       .is('deleted_at', null)
-      .is('removed_at', null)
       .order('order_index', { ascending: true });
 
     if (stopsError) {
@@ -446,8 +445,7 @@ export async function getItinerariesForTrip(
       .from('stops')
       .select('itinerary_id, locations:location_id (category)')
       .in('itinerary_id', itineraryIds)
-      .is('deleted_at', null)
-      .is('removed_at', null);
+      .is('deleted_at', null);
 
     if (!stopsError && stopsData) {
       type StopCategoryRow = {
@@ -547,7 +545,6 @@ export async function getItinerariesWithStopsForTrip(
       `)
       .in('itinerary_id', itineraryIds)
       .is('deleted_at', null)
-      .is('removed_at', null)
       .order('order_index', { ascending: true });
 
     if (stopsError) {
@@ -652,7 +649,6 @@ export async function validateStopInItinerary(
     .eq('id', stopId)
     .eq('itinerary_id', itineraryId)
     .is('deleted_at', null)
-    .is('removed_at', null)
     .maybeSingle();
 
   if (error || !stop) {
@@ -754,7 +750,6 @@ export async function addStop(params: {
     .eq('itinerary_id', params.itineraryId)
     .eq('day_id', params.dayId)
     .is('deleted_at', null)
-    .is('removed_at', null)
     .order('order_index', { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -828,10 +823,10 @@ export async function removeStop(params: {
 
   const dayId = stopData?.day_id;
 
-  // Soft-remove
+  // Soft-delete stop
   const { error: deleteError } = await supabase
     .from('stops')
-    .update({ removed_at: new Date().toISOString() })
+    .update({ deleted_at: new Date().toISOString() })
     .eq('id', params.stopId);
 
   if (deleteError) {
@@ -846,7 +841,6 @@ export async function removeStop(params: {
       .eq('itinerary_id', params.itineraryId)
       .eq('day_id', dayId)
       .is('deleted_at', null)
-      .is('removed_at', null)
       .order('order_index', { ascending: true });
 
     if (fetchError) {
@@ -1140,10 +1134,10 @@ export async function removeDay(params: {
   // Soft-delete stops in this day
   await supabase
     .from('stops')
-    .update({ removed_at: new Date().toISOString() })
+    .update({ deleted_at: new Date().toISOString() })
     .eq('itinerary_id', params.itineraryId)
     .eq('day_id', params.dayId)
-    .is('removed_at', null);
+    .is('deleted_at', null);
 
   // Soft-delete the day
   const { error } = await supabase
@@ -1287,7 +1281,6 @@ export async function moveStopBetweenDays(params: {
       .eq('itinerary_id', params.itineraryId)
       .eq('day_id', params.targetDayId)
       .is('deleted_at', null)
-      .is('removed_at', null)
       .order('order_index', { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -1313,7 +1306,6 @@ export async function moveStopBetweenDays(params: {
       .eq('itinerary_id', params.itineraryId)
       .eq('day_id', sourceDayId)
       .is('deleted_at', null)
-      .is('removed_at', null)
       .order('order_index', { ascending: true });
 
     if (sourceStops) {

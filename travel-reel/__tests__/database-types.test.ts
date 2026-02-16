@@ -142,7 +142,6 @@ describe('database.types.ts - stops has day_id', () => {
       user_notes: null,
       created_at: '2026-01-01T00:00:00.000Z',
       deleted_at: null,
-      removed_at: null,
     };
     expect(stop.day_id).toBe('day-1');
   });
@@ -157,7 +156,6 @@ describe('database.types.ts - stops has day_id', () => {
       user_notes: null,
       created_at: '2026-01-01T00:00:00.000Z',
       deleted_at: null,
-      removed_at: null,
     };
     expect(stop.day_id).toBeNull();
   });

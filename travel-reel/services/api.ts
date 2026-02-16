@@ -17,14 +17,17 @@ import { TripContext, PendingAction, ChatResponse } from '../types/chat.types';
 const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000';
 
-async function getAuthHeaders(): Promise<Record<string, string>> {
+async function getAuthHeaders(includeContentType: boolean = true): Promise<Record<string, string>> {
   const {
     data: { session },
   } = await supabase.auth.getSession();
 
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
+  const headers: Record<string, string> = {};
+
+  // Only set Content-Type when sending a body (fixes Fastify parse error on DELETE)
+  if (includeContentType) {
+    headers['Content-Type'] = 'application/json';
+  }
 
   if (session?.access_token) {
     headers['Authorization'] = `Bearer ${session.access_token}`;
@@ -39,7 +42,8 @@ async function request<T>(
   body?: unknown
 ): Promise<ApiResponse<T>> {
   try {
-    const headers = await getAuthHeaders();
+    // Only include Content-Type header when body is present
+    const headers = await getAuthHeaders(body !== undefined);
 
     const response = await fetch(`${API_BASE_URL}${path}`, {
       method,
