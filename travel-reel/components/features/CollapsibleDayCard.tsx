@@ -24,6 +24,7 @@ import {
   gradients,
 } from '@/constants';
 import { StopCard } from './StopCard';
+import { AddStopButton } from './AddStopButton';
 import { PendingStop } from '../../contexts/PendingItineraryContext';
 import { ItineraryStop } from '../../types/api.types';
 
@@ -41,6 +42,8 @@ interface CollapsibleDayCardProps {
   onToggleDay?: (dayNumber: number) => void;
   checkedStopIds?: Set<string>;
   onToggleStop?: (stopId: string, dayNumber: number) => void;
+  // Add Stop button — optional. Renders dashed button at bottom of stop list.
+  onAddStop?: () => void;
 }
 
 export function CollapsibleDayCard({
@@ -53,6 +56,7 @@ export function CollapsibleDayCard({
   onToggleDay,
   checkedStopIds,
   onToggleStop,
+  onAddStop,
 }: CollapsibleDayCardProps) {
   const systemColorScheme = useColorScheme() ?? 'light';
   const c = colors[systemColorScheme];
@@ -201,7 +205,7 @@ export function CollapsibleDayCard({
             <StopCard
               key={stop.id}
               stop={stop}
-              isLast={index === stopsAsItinerary.length - 1}
+              isLast={index === stopsAsItinerary.length - 1 && !onAddStop}
               {...(showCheckboxes && checkedStopIds && onToggleStop
                 ? {
                     checked: checkedStopIds.has(stop.id),
@@ -210,6 +214,7 @@ export function CollapsibleDayCard({
                 : {})}
             />
           ))}
+          {onAddStop && <AddStopButton onPress={onAddStop} />}
         </View>
       </Animated.View>
 

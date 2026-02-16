@@ -164,7 +164,7 @@ export default function TripDetailScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.push({
       pathname: '/itinerary/[id]',
-      params: { id: itineraryId },
+      params: { id: itineraryId, tripCoverImage: trip?.cover_image ?? '' },
     });
   };
 

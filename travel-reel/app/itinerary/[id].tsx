@@ -10,10 +10,13 @@ import {
   Alert,
   TouchableOpacity,
   Pressable,
+  Image,
 } from 'react-native';
 import ReAnimated, {
   useSharedValue,
   useAnimatedStyle,
+  useAnimatedScrollHandler,
+  interpolateColor,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
@@ -43,10 +46,11 @@ import {
 } from '@/constants';
 import { Button } from '../../components/common/Button';
 import { StopCard } from '../../components/features/StopCard';
-import { StatsCards } from '../../components/features/StatsCards';
+import { ItineraryStatsBar } from '../../components/features/ItineraryStatsBar';
+import { AddStopButton } from '../../components/features/AddStopButton';
 import { FloatingActionBar } from '../../components/features/FloatingActionBar';
 import { ScoutChatDrawer, ScoutMinimizedPill } from '../../components/features/ScoutChatDrawer';
-import { SearchLocationModal } from '../../components/features/SearchLocationModal';
+import { SearchLocationModal, ConfirmAddParams } from '../../components/features/SearchLocationModal';
 import { ConfirmItineraryModal } from '../../components/features/ConfirmItineraryModal';
 import { AddPlaceConfirmModal } from '../../components/features/AddPlaceConfirmModal';
 import { CollapsibleDayCard } from '../../components/features/CollapsibleDayCard';
@@ -63,43 +67,13 @@ import { ItineraryStop, TripPlace } from '../../types/api.types';
 import { DetourSuggestion } from '../../hooks/useDetourSuggestions';
 import { PendingAction } from '../../types/chat.types';
 import { findOptimalInsertionIndex, haversineDistance } from '../../utils/routing';
+import { inferCategory, extractCity, extractCountry } from '../../utils/place-details';
 
 const MANY_STOPS_THRESHOLD = 15;
 const GOOGLE_MAPS_MAX_STOPS = 7;
 
-function inferCategory(types: string[] = []): string {
-  if (types.some((t) => ['museum', 'art_gallery', 'church', 'temple', 'synagogue', 'mosque'].includes(t))) {
-    return 'activities';
-  }
-  if (types.some((t) => ['restaurant', 'cafe', 'bakery', 'meal_takeaway', 'food'].includes(t))) {
-    return 'gastronomy';
-  }
-  if (types.some((t) => ['bar', 'night_club', 'pub'].includes(t))) {
-    return 'nightlife';
-  }
-  if (types.some((t) => ['park', 'natural_feature', 'beach', 'campground'].includes(t))) {
-    return 'nature';
-  }
-  if (types.some((t) => ['shopping_mall', 'store', 'clothing_store', 'jewelry_store'].includes(t))) {
-    return 'shopping';
-  }
-  return 'activities';
-}
-
-function extractCity(components: any[] = []): string | undefined {
-  const cityComponent = components.find((c: any) =>
-    c.types.includes('locality') || c.types.includes('administrative_area_level_2')
-  );
-  return cityComponent?.longText;
-}
-
-function extractCountry(components: any[] = []): string | undefined {
-  const countryComponent = components.find((c: any) => c.types.includes('country'));
-  return countryComponent?.longText;
-}
-
 export default function ItineraryScreen() {
-  const { id, tripId } = useLocalSearchParams<{ id: string; tripId?: string }>();
+  const { id, tripId, tripCoverImage } = useLocalSearchParams<{ id: string; tripId?: string; tripCoverImage?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const systemColorScheme = useColorScheme() ?? 'light';
@@ -134,6 +108,30 @@ export default function ItineraryScreen() {
   const [scoutState, setScoutState] = useState<'closed' | 'minimized' | 'open'>('closed');
   const [viewMode, setViewMode] = useState<'timeline' | 'map'>('timeline');
   const [dayVisibility, setDayVisibility] = useState<Record<number, boolean>>({});
+
+  // Add Stop context (which day was tapped for inline add)
+  const [addStopContext, setAddStopContext] = useState<{
+    dayId: string;
+    dayNumber: number;
+    stops: ItineraryStop[];
+  } | null>(null);
+
+  // Scroll tracking for animated header
+  const scrollY = useSharedValue(0);
+  const HERO_HEIGHT = 220;
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollY.value = event.contentOffset.y;
+    },
+  });
+
+  const headerBgStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(
+      scrollY.value,
+      [HERO_HEIGHT - 100, HERO_HEIGHT - 40],
+      ['transparent', c.background],
+    ),
+  }));
 
   // Shake animation for Google Maps warning
   const scrollRef = useRef<ScrollView>(null);
@@ -785,6 +783,90 @@ export default function ItineraryScreen() {
     }
   };
 
+  // ---- Add Stop inline flow ----
+  const handleOpenAddStop = useCallback((targetDayId: string, targetDayNumber: number, dayStops: ItineraryStop[]) => {
+    setAddStopContext({ dayId: targetDayId, dayNumber: targetDayNumber, stops: dayStops });
+    setShowSearchModal(true);
+  }, []);
+
+  const handleConfirmAddStop = async (params: ConfirmAddParams) => {
+    const { placeDetails, dayId: targetDayId, dayNumber: targetDayNumber, insertionIndex: targetIndex } = params;
+
+    if (isCreationMode && pendingReel) {
+      // Creation mode: in-memory splice
+      const targetDay = pendingReel.days.find((d) => d.dayNumber === targetDayNumber);
+      if (!targetDay) return;
+
+      const tempId = `inline_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const newStop: PendingStop = {
+        tempId,
+        orderIndex: targetDay.stops.length,
+        distanceToNextKm: null,
+        userNotes: null,
+        locationId: placeDetails.placeId,
+        location: {
+          id: placeDetails.placeId,
+          name: placeDetails.name,
+          lat: placeDetails.lat,
+          lng: placeDetails.lng,
+          placeId: placeDetails.placeId,
+          category: placeDetails.category,
+          city: placeDetails.city ?? null,
+          country: placeDetails.country ?? null,
+        },
+      };
+
+      const newStops = [...targetDay.stops];
+      newStops.splice(targetIndex, 0, newStop);
+      const reindexed = newStops.map((s, i) => ({ ...s, orderIndex: i }));
+
+      for (let i = 0; i < reindexed.length - 1; i++) {
+        reindexed[i] = {
+          ...reindexed[i],
+          distanceToNextKm: haversineDistance(reindexed[i].location, reindexed[i + 1].location),
+        };
+      }
+      if (reindexed.length > 0) {
+        reindexed[reindexed.length - 1] = { ...reindexed[reindexed.length - 1], distanceToNextKm: null };
+      }
+
+      updateDayStops(targetDay.dayNumber, reindexed);
+      setCreationCheckedStops((prev) => new Set([...prev, tempId]));
+    } else if (itinerary) {
+      // View mode: addStop + reorderStops for correct position
+      const result = await addStop(itinerary.id, {
+        dayId: targetDayId,
+        placeId: placeDetails.placeId,
+        name: placeDetails.name,
+        lat: placeDetails.lat,
+        lng: placeDetails.lng,
+        category: placeDetails.category,
+        city: placeDetails.city,
+        country: placeDetails.country,
+      });
+
+      if (result.error) {
+        throw new Error(result.error);
+      }
+
+      // If not appended at end, reorder to correct position
+      if (result.stop) {
+        const day = itinerary.days.find((d) => d.id === targetDayId);
+        if (day) {
+          const currentStopIds = day.stops.map((s) => s.id);
+          // Insert new stop at targetIndex position
+          const newOrder = [...currentStopIds];
+          newOrder.splice(targetIndex, 0, result.stop.id);
+          await reorderStops(itinerary.id, targetDayId, newOrder);
+        }
+      }
+
+      await silentRefetch(itinerary.id);
+    }
+
+    setAddStopContext(null);
+  };
+
   // Loading state (only for view/edit modes)
   if (!isCreationMode && loading) {
     return (
@@ -851,6 +933,10 @@ export default function ItineraryScreen() {
     : editMode
       ? Array.from(editStopsMap.values()).flat().filter((s) => editCheckedStops.has(s.id)).length
       : totalStopCount;
+  const daysCount = isCreationMode
+    ? (pendingReel?.days?.length ?? 1)
+    : (itinerary?.days?.length ?? 1);
+  const coverImageUri = tripCoverImage || undefined;
   const showManyStopsWarning = totalStopCount >= MANY_STOPS_THRESHOLD;
   const googleMapsDisabled = activeStopsForMaps.length === 0 || activeStopsForMaps.length > GOOGLE_MAPS_MAX_STOPS;
 
@@ -858,8 +944,8 @@ export default function ItineraryScreen() {
     <>
       <Stack.Screen options={{ headerShown: false }} />
       <GestureHandlerRootView style={[styles.container, { backgroundColor: c.background }]}>
-        {/* Sticky Header */}
-        <View style={[styles.stickyHeader, { paddingTop: insets.top + spacing[2] }]}>
+        {/* Animated Sticky Header */}
+        <ReAnimated.View style={[styles.stickyHeader, { paddingTop: insets.top + spacing[2] }, headerBgStyle]}>
           <TouchableOpacity
             style={[styles.circleButton, { backgroundColor: c.card }]}
             onPress={handleBack}
@@ -883,24 +969,42 @@ export default function ItineraryScreen() {
               </TouchableOpacity>
             )}
           </View>
-        </View>
+        </ReAnimated.View>
 
-        <ScrollView
-          ref={scrollRef}
+        <ReAnimated.ScrollView
+          ref={scrollRef as any}
           style={styles.scrollView}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
+          onScroll={scrollHandler}
+          scrollEventThrottle={16}
         >
-          {/* Hero Section */}
-          <View style={[styles.heroSection, { paddingTop: insets.top + 56 }]}>
-            <Text style={[styles.titleText, { color: c.foreground }]}>
-              {displayName}
-            </Text>
+          {/* Hero Cover Photo */}
+          <View style={styles.heroContainer}>
+            {coverImageUri ? (
+              <Image source={{ uri: coverImageUri }} style={styles.heroCoverImage} />
+            ) : (
+              <LinearGradient
+                colors={gradientSunset.colors as [string, string, ...string[]]}
+                start={gradientSunset.start}
+                end={gradientSunset.end}
+                style={styles.heroCoverImage}
+              />
+            )}
+            <LinearGradient
+              colors={['transparent', c.background]}
+              style={styles.heroGradientOverlay}
+            />
+            <View style={[styles.heroContent, { paddingTop: insets.top + 56 }]}>
+              <Text style={[styles.titleText, coverImageUri ? styles.titleTextOnImage : { color: c.foreground }]}>
+                {displayName}
+              </Text>
+            </View>
           </View>
 
-          {/* Stats Cards */}
+          {/* Stats Bar */}
           <View style={styles.statsSection}>
-            <StatsCards totalStops={totalStopCount} foodStops={foodStopsCount} />
+            <ItineraryStatsBar days={daysCount} totalStops={totalStopCount} foodStops={foodStopsCount} />
           </View>
 
           {/* View Toggle */}
@@ -1024,20 +1128,34 @@ export default function ItineraryScreen() {
               /* Creation mode: CollapsibleDayCard for multi-day, direct stops for single */
               isMultiDay ? (
                 <View style={styles.listContent}>
-                  {pendingReel!.days.map((day, dayIndex) => (
-                    <CollapsibleDayCard
-                      key={day.dayNumber}
-                      dayNumber={day.dayNumber}
-                      itineraryName={day.name || `Day ${day.dayNumber}`}
-                      stops={day.stops}
-                      initialExpanded={dayIndex === 0}
-                      showCheckboxes
-                      isDayChecked={day.stops.some((s) => creationCheckedStops.has(s.tempId))}
-                      onToggleDay={handleToggleDay}
-                      checkedStopIds={creationCheckedStops}
-                      onToggleStop={(stopId) => handleToggleCreationStop(stopId)}
-                    />
-                  ))}
+                  {pendingReel!.days.map((day, dayIndex) => {
+                    const dayStopsAsItinerary: ItineraryStop[] = day.stops.map((s) => ({
+                      id: s.tempId,
+                      orderIndex: s.orderIndex,
+                      distanceToNextKm: s.distanceToNextKm,
+                      userNotes: s.userNotes,
+                      location: s.location,
+                    }));
+                    return (
+                      <CollapsibleDayCard
+                        key={day.dayNumber}
+                        dayNumber={day.dayNumber}
+                        itineraryName={day.name || `Day ${day.dayNumber}`}
+                        stops={day.stops}
+                        initialExpanded={dayIndex === 0}
+                        showCheckboxes
+                        isDayChecked={day.stops.some((s) => creationCheckedStops.has(s.tempId))}
+                        onToggleDay={handleToggleDay}
+                        checkedStopIds={creationCheckedStops}
+                        onToggleStop={(stopId) => handleToggleCreationStop(stopId)}
+                        onAddStop={() => handleOpenAddStop(
+                          `creation-day-${day.dayNumber}`,
+                          day.dayNumber,
+                          dayStopsAsItinerary,
+                        )}
+                      />
+                    );
+                  })}
                 </View>
               ) : (
                 <View style={styles.listContent}>
@@ -1059,6 +1177,21 @@ export default function ItineraryScreen() {
                       />
                     );
                   })}
+                  {pendingReel!.days[0] && (
+                    <AddStopButton
+                      onPress={() => {
+                        const day = pendingReel!.days[0];
+                        const stopsAsItinerary: ItineraryStop[] = day.stops.map((s) => ({
+                          id: s.tempId,
+                          orderIndex: s.orderIndex,
+                          distanceToNextKm: s.distanceToNextKm,
+                          userNotes: s.userNotes,
+                          location: s.location,
+                        }));
+                        handleOpenAddStop(`creation-day-${day.dayNumber}`, day.dayNumber, stopsAsItinerary);
+                      }}
+                    />
+                  )}
                 </View>
               )
             ) : (
@@ -1080,6 +1213,7 @@ export default function ItineraryScreen() {
                         itineraryName={day.name || `Day ${day.dayNumber}`}
                         stops={day.stops}
                         initialExpanded={dayIndex === 0}
+                        onAddStop={() => handleOpenAddStop(day.id, day.dayNumber, day.stops)}
                       />
                     ))}
                   </View>
@@ -1092,6 +1226,15 @@ export default function ItineraryScreen() {
                         isLast={index === arr.length - 1}
                       />
                     ))}
+                    {itinerary?.days[0] && (
+                      <AddStopButton
+                        onPress={() => handleOpenAddStop(
+                          itinerary.days[0].id,
+                          itinerary.days[0].dayNumber,
+                          itinerary.days[0].stops,
+                        )}
+                      />
+                    )}
                   </View>
                 )}
               </>
@@ -1153,7 +1296,7 @@ export default function ItineraryScreen() {
             </ReAnimated.View>
           )}
 
-        </ScrollView>
+        </ReAnimated.ScrollView>
 
         {/* Edit Mode Footer */}
         {editMode && (
@@ -1227,9 +1370,18 @@ export default function ItineraryScreen() {
         {/* Search Location Modal */}
         <SearchLocationModal
           visible={showSearchModal}
-          onClose={() => setShowSearchModal(false)}
+          onClose={() => {
+            setShowSearchModal(false);
+            setAddStopContext(null);
+          }}
           onAdd={async () => {}}
-          onAddPlace={handleAddPlace}
+          onAddPlace={addStopContext ? undefined : handleAddPlace}
+          mode={addStopContext ? 'with-position' : 'simple'}
+          dayId={addStopContext?.dayId}
+          dayNumber={addStopContext?.dayNumber}
+          existingStops={addStopContext?.stops}
+          isMultiDay={isMultiDay}
+          onConfirmAdd={addStopContext ? handleConfirmAddStop : undefined}
         />
 
         {/* Add Place Confirm Modal (detour suggestion / map callout) */}
@@ -1305,13 +1457,33 @@ const styles = StyleSheet.create({
     paddingBottom: spacing[24],
   },
   // Hero
-  heroSection: {
+  heroContainer: {
+    height: 220,
+    position: 'relative',
+  },
+  heroCoverImage: {
+    ...StyleSheet.absoluteFillObject,
+    width: '100%',
+    height: '100%',
+  },
+  heroGradientOverlay: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  heroContent: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'flex-end',
     paddingHorizontal: spacing[4],
     paddingBottom: spacing[4],
   },
   titleText: {
     ...textStyles.h2,
     marginBottom: spacing[2],
+  },
+  titleTextOnImage: {
+    color: '#FFFFFF',
+    textShadowColor: 'rgba(0, 0, 0, 0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
   },
   // Stats
   statsSection: {

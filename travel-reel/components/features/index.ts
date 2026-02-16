@@ -19,6 +19,8 @@ export { EditTripModal } from './EditTripModal';
 export { FloatingActionBar } from './FloatingActionBar';
 export { ScoutChatDrawer, ScoutMinimizedPill } from './ScoutChatDrawer';
 export { StatsCards } from './StatsCards';
+export { ItineraryStatsBar } from './ItineraryStatsBar';
+export { AddStopButton } from './AddStopButton';
 export { ConfirmItineraryModal } from './ConfirmItineraryModal';
 export { AnimatedSplash } from './AnimatedSplash';
 export { BoardingPassCard } from './BoardingPassCard';
