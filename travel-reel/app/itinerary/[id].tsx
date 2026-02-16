@@ -24,7 +24,6 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MapPin,
-  AlertTriangle,
   GripVertical,
   Plus,
   ArrowLeft,
@@ -69,7 +68,6 @@ import { PendingAction } from '../../types/chat.types';
 import { findOptimalInsertionIndex, haversineDistance } from '../../utils/routing';
 import { inferCategory, extractCity, extractCountry } from '../../utils/place-details';
 
-const MANY_STOPS_THRESHOLD = 15;
 const GOOGLE_MAPS_MAX_STOPS = 7;
 
 export default function ItineraryScreen() {
@@ -863,8 +861,6 @@ export default function ItineraryScreen() {
 
       await silentRefetch(itinerary.id);
     }
-
-    setAddStopContext(null);
   };
 
   // Loading state (only for view/edit modes)
@@ -937,7 +933,6 @@ export default function ItineraryScreen() {
     ? (pendingReel?.days?.length ?? 1)
     : (itinerary?.days?.length ?? 1);
   const coverImageUri = tripCoverImage || undefined;
-  const showManyStopsWarning = totalStopCount >= MANY_STOPS_THRESHOLD;
   const googleMapsDisabled = activeStopsForMaps.length === 0 || activeStopsForMaps.length > GOOGLE_MAPS_MAX_STOPS;
 
   return (
@@ -1052,16 +1047,6 @@ export default function ItineraryScreen() {
               </Text>
             </Pressable>
           </View>
-
-          {/* Warning for many stops */}
-          {showManyStopsWarning && (
-            <View style={[styles.warningBanner, { backgroundColor: colors.categories.gastronomy.background }]}>
-              <AlertTriangle size={16} color={colors.categories.gastronomy.text} strokeWidth={2} />
-              <Text style={[styles.warningText, { color: colors.categories.gastronomy.text }]}>
-                {totalStopCount} stops is a lot for one day. Consider splitting into multiple days.
-              </Text>
-            </View>
-          )}
 
           {/* Content */}
           {viewMode === 'timeline' ? (
@@ -1558,21 +1543,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: typography.fontFamily.medium,
     textAlign: 'center',
-  },
-  // Warning
-  warningBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: spacing[4],
-    marginBottom: spacing[3],
-    padding: spacing[3],
-    borderRadius: borderRadius.lg,
-    gap: spacing[2],
-  },
-  warningText: {
-    flex: 1,
-    fontSize: 13,
-    fontFamily: typography.fontFamily.medium,
   },
   // List content
   listContent: {

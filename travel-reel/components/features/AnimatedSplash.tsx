@@ -229,7 +229,7 @@ export const AnimatedSplash: React.FC<AnimatedSplashProps> = ({
         {/* Tagline */}
         <Animated.View style={taglineStyle}>
           <Text style={styles.tagline}>
-            From <Text style={styles.taglineBold}>Reels</Text> to <Text style={styles.taglineBold}>Itineraries</Text>
+            <Text style={styles.taglineBold}>Scroll.</Text> <Text style={styles.taglineBold}>Plan.</Text> <Text style={styles.taglineBold}>Travel.</Text>
           </Text>
         </Animated.View>
       </View>

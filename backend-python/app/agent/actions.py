@@ -1,4 +1,4 @@
-"""Execute confirmed pending actions (add/remove stop)."""
+"""Execute confirmed pending actions (add/remove stop, create itinerary)."""
 
 from __future__ import annotations
 
@@ -18,6 +18,8 @@ async def execute_confirmed_action(action: PendingAction, user_id: str) -> str:
         return await _execute_add_stop(action, user_id)
     elif action.type == "remove_stop":
         return await _execute_remove_stop(action, user_id)
+    elif action.type == "create_itinerary":
+        return await _execute_create_itinerary(action, user_id)
     return "Unknown action type."
 
 
@@ -158,3 +160,48 @@ async def _execute_remove_stop(action: PendingAction, user_id: str) -> str:
 
     name = params.stop_name or "the stop"
     return f'Successfully removed "{name}" from your itinerary.'
+
+
+async def _execute_create_itinerary(action: PendingAction, user_id: str) -> str:
+    params = action.params
+
+    if not params.trip_id or not params.itinerary_name or not params.days:
+        logger.error("[actions:create_itinerary] Missing required params: %s", params)
+        return "Missing required information. Please try again."
+
+    # Validate trip ownership
+    trip_validation = await supabase_service.validate_trip_ownership(
+        params.trip_id, user_id
+    )
+    if not trip_validation.get("valid"):
+        logger.error(
+            "[actions:create_itinerary] Trip ownership validation failed: trip=%s user=%s error=%s",
+            params.trip_id,
+            user_id,
+            trip_validation.get("error"),
+        )
+        return "Trip not found. It may have been deleted. Please ask the assistant to look up your trips again."
+
+    try:
+        itinerary_id = await supabase_service.create_full_itinerary(
+            trip_id=params.trip_id,
+            itinerary_name=params.itinerary_name,
+            days=params.days,
+        )
+
+        total_stops = sum(len(d.get("stops", [])) for d in params.days)
+        num_days = params.num_days or len(params.days)
+
+        logger.info(
+            "[actions:create_itinerary] Successfully created itinerary: id=%s name=%s stops=%d days=%d",
+            itinerary_id,
+            params.itinerary_name,
+            total_stops,
+            num_days,
+        )
+
+        return f'Successfully created "{params.itinerary_name}" with {total_stops} stops across {num_days} day(s).'
+
+    except Exception as e:
+        logger.error("[actions:create_itinerary] Failed to create itinerary: %s", e)
+        return f"Failed to create itinerary: {e}"

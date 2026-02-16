@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   Modal,
   View,
@@ -12,7 +12,6 @@ import {
   ActivityIndicator,
   Keyboard,
   Alert,
-  ScrollView,
   Dimensions,
 } from 'react-native';
 import Animated, {
@@ -22,7 +21,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useAudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
-import { X, MapPin, Search, ArrowDown, Check } from 'lucide-react-native';
+import { X, MapPin, Search, Check, ChevronUp, ChevronDown } from 'lucide-react-native';
 import { colors, typography, spacing, borderRadius, shadows, addOpacity } from '@/constants';
 import { CategoryBadge, Category } from './CategoryBadge';
 import { isValidCategory } from '../../utils/categories';
@@ -110,17 +109,36 @@ export const SearchLocationModal: React.FC<SearchLocationModalProps> = ({
     transform: [{ scale: checkScale.value }],
   }));
 
-  // Position picker labels
-  const positionLabels = useMemo(() => {
-    if (confirmStops.length === 0) return [{ label: 'First stop', index: 0 }];
-    const items: { label: string; index: number }[] = [];
-    items.push({ label: `Before ${confirmStops[0]?.location.name ?? 'first stop'}`, index: 0 });
-    for (let i = 0; i < confirmStops.length; i++) {
-      const stopName = confirmStops[i]?.location.name ?? `Stop ${i + 1}`;
-      items.push({ label: `After ${stopName}`, index: i + 1 });
+  // Arrow handlers for position picker
+  const canMoveUp = insertionIndex > 0;
+  const canMoveDown = insertionIndex < confirmStops.length;
+
+  const handleMoveUp = useCallback(() => {
+    if (insertionIndex > 0) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      setInsertionIndex((i) => i - 1);
     }
-    return items;
-  }, [confirmStops]);
+  }, [insertionIndex]);
+
+  const handleMoveDown = useCallback(() => {
+    if (insertionIndex < confirmStops.length) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      setInsertionIndex((i) => i + 1);
+    }
+  }, [insertionIndex, confirmStops.length]);
+
+  // Get the stop at a given offset from the insertion point
+  const getWheelStop = useCallback(
+    (offset: number): ItineraryStop | null => {
+      if (offset < 0) {
+        const idx = insertionIndex + offset;
+        return idx >= 0 ? confirmStops[idx] : null;
+      }
+      const idx = insertionIndex + offset - 1;
+      return idx < confirmStops.length ? confirmStops[idx] : null;
+    },
+    [insertionIndex, confirmStops],
+  );
 
   // Reset all state when modal closes
   const resetState = useCallback(() => {
@@ -296,10 +314,6 @@ export const SearchLocationModal: React.FC<SearchLocationModalProps> = ({
     onClose();
   };
 
-  // Get prev/next stop names for insertion context
-  const prevStopName = insertionIndex > 0 ? confirmStops[insertionIndex - 1]?.location.name : null;
-  const nextStopName = insertionIndex < confirmStops.length ? confirmStops[insertionIndex]?.location.name : null;
-
   useEffect(() => {
     return () => {
       if (debounceTimer.current) {
@@ -325,10 +339,7 @@ export const SearchLocationModal: React.FC<SearchLocationModalProps> = ({
     >
       <View style={styles.overlay}>
         <Pressable style={styles.overlayTouchArea} onPress={handleClose} />
-        <Pressable
-          style={[styles.sheet, { backgroundColor: c.background }]}
-          onPress={Keyboard.dismiss}
-        >
+        <View style={[styles.sheet, { backgroundColor: c.background }]}>
           {/* Drag handle */}
           <View style={styles.handleContainer}>
             <View style={[styles.handle, { backgroundColor: c.muted }]} />
@@ -356,11 +367,7 @@ export const SearchLocationModal: React.FC<SearchLocationModalProps> = ({
                 </TouchableOpacity>
               </View>
 
-              <ScrollView
-                style={styles.confirmContent}
-                contentContainerStyle={styles.confirmContentInner}
-                keyboardDismissMode="on-drag"
-              >
+              <View style={styles.confirmContent}>
                 {/* Place Info */}
                 <View style={styles.placeInfoSection}>
                   <View style={styles.placeRow}>
@@ -381,7 +388,7 @@ export const SearchLocationModal: React.FC<SearchLocationModalProps> = ({
                   </View>
                 </View>
 
-                {/* Position Section */}
+                {/* Position Section with Scroll Wheel */}
                 <View style={[styles.positionSection, { backgroundColor: addOpacity(colors.tripPlaces, 0.06) }]}>
                   {isMultiDay && (
                     <View style={styles.dayBadge}>
@@ -389,82 +396,106 @@ export const SearchLocationModal: React.FC<SearchLocationModalProps> = ({
                     </View>
                   )}
 
-                  <Text style={[styles.positionLabel, { color: c.mutedForeground }]}>
-                    Insert position
+                  <Text style={[styles.positionLabel, { color: c.foreground }]}>
+                    Where should this stop go?
+                  </Text>
+                  <Text style={[styles.positionHint, { color: c.mutedForeground }]}>
+                    We've placed this stop where it fits best in your day.
                   </Text>
 
-                  {/* Context flow */}
-                  <View style={styles.contextFlow}>
-                    {prevStopName && (
-                      <Text style={[styles.contextStop, { color: c.foreground }]} numberOfLines={1}>
-                        {prevStopName}
-                      </Text>
-                    )}
-                    {prevStopName && (
-                      <ArrowDown size={14} color={colors.tripPlaces} strokeWidth={2} />
-                    )}
-                    <View style={[styles.contextHighlight, { backgroundColor: addOpacity(colors.tripPlaces, 0.12) }]}>
-                      <Text style={styles.contextNew} numberOfLines={1}>
-                        {selectedPlace!.name}
-                      </Text>
-                    </View>
-                    {nextStopName && (
-                      <ArrowDown size={14} color={colors.tripPlaces} strokeWidth={2} />
-                    )}
-                    {nextStopName && (
-                      <Text style={[styles.contextStop, { color: c.foreground }]} numberOfLines={1}>
-                        {nextStopName}
-                      </Text>
-                    )}
-
-                    {!prevStopName && !nextStopName && (
-                      <Text style={[styles.contextHint, { color: c.mutedForeground }]}>
+                  {confirmStops.length === 0 ? (
+                    <View style={styles.wheelCenter}>
+                      <View style={[styles.centerSlot, { backgroundColor: addOpacity(colors.tripPlaces, 0.12) }]}>
+                        <Text style={styles.centerSlotText} numberOfLines={1}>
+                          {selectedPlace!.name}
+                        </Text>
+                      </View>
+                      <Text style={[styles.wheelHint, { color: c.mutedForeground }]}>
                         First stop in this day
                       </Text>
-                    )}
-                  </View>
+                    </View>
+                  ) : (
+                    <View style={styles.wheelContainer}>
+                      {/* Up arrow */}
+                      <TouchableOpacity
+                        onPress={handleMoveUp}
+                        disabled={!canMoveUp}
+                        style={[styles.arrowButton, !canMoveUp && styles.arrowDisabled]}
+                        hitSlop={{ top: 8, bottom: 4, left: 20, right: 20 }}
+                      >
+                        <ChevronUp size={22} color={canMoveUp ? colors.tripPlaces : c.muted} />
+                      </TouchableOpacity>
 
-                  {/* Position picker: tappable list of positions */}
-                  {confirmStops.length > 0 && (
-                    <View style={styles.positionPicker}>
-                      {positionLabels.map((item) => {
-                        const isSelected = item.index === insertionIndex;
-                        return (
-                          <TouchableOpacity
-                            key={`pos-${item.index}`}
-                            style={[
-                              styles.positionItem,
-                              { borderColor: isSelected ? colors.tripPlaces : c.border },
-                              isSelected && { backgroundColor: addOpacity(colors.tripPlaces, 0.08) },
-                            ]}
-                            activeOpacity={0.7}
-                            onPress={() => setInsertionIndex(item.index)}
-                          >
-                            <View style={[
-                              styles.positionRadio,
-                              { borderColor: isSelected ? colors.tripPlaces : c.mutedForeground },
-                            ]}>
-                              {isSelected && (
-                                <View style={[styles.positionRadioInner, { backgroundColor: colors.tripPlaces }]} />
-                              )}
-                            </View>
-                            <Text
-                              style={[
-                                styles.positionItemText,
-                                { color: isSelected ? colors.tripPlaces : c.foreground },
-                                isSelected && styles.positionItemTextSelected,
-                              ]}
-                              numberOfLines={1}
-                            >
-                              {item.label}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
+                      {/* Slot -2 (far before) */}
+                      <View style={styles.slotFar}>
+                        {getWheelStop(-2) ? (
+                          <Text style={[styles.slotText, styles.slotTextFar, { color: c.mutedForeground }]} numberOfLines={1}>
+                            {getWheelStop(-2)!.location.name}
+                          </Text>
+                        ) : (
+                          <View style={styles.slotPlaceholder} />
+                        )}
+                      </View>
+
+                      {/* Slot -1 (near before) */}
+                      <View style={styles.slotNear}>
+                        {getWheelStop(-1) ? (
+                          <Text style={[styles.slotText, styles.slotTextNear, { color: c.foreground }]} numberOfLines={1}>
+                            {getWheelStop(-1)!.location.name}
+                          </Text>
+                        ) : (
+                          <View style={styles.slotPlaceholder} />
+                        )}
+                      </View>
+
+                      {/* Dotted line */}
+                      <View style={[styles.dottedLine, { borderColor: addOpacity(colors.tripPlaces, 0.4) }]} />
+
+                      {/* Center: New Place */}
+                      <View style={[styles.centerSlot, { backgroundColor: addOpacity(colors.tripPlaces, 0.12) }]}>
+                        <Text style={styles.centerSlotText} numberOfLines={1}>
+                          {selectedPlace!.name}
+                        </Text>
+                      </View>
+
+                      {/* Dotted line */}
+                      <View style={[styles.dottedLine, { borderColor: addOpacity(colors.tripPlaces, 0.4) }]} />
+
+                      {/* Slot +1 (near after) */}
+                      <View style={styles.slotNear}>
+                        {getWheelStop(1) ? (
+                          <Text style={[styles.slotText, styles.slotTextNear, { color: c.foreground }]} numberOfLines={1}>
+                            {getWheelStop(1)!.location.name}
+                          </Text>
+                        ) : (
+                          <View style={styles.slotPlaceholder} />
+                        )}
+                      </View>
+
+                      {/* Slot +2 (far after) */}
+                      <View style={styles.slotFar}>
+                        {getWheelStop(2) ? (
+                          <Text style={[styles.slotText, styles.slotTextFar, { color: c.mutedForeground }]} numberOfLines={1}>
+                            {getWheelStop(2)!.location.name}
+                          </Text>
+                        ) : (
+                          <View style={styles.slotPlaceholder} />
+                        )}
+                      </View>
+
+                      {/* Down arrow */}
+                      <TouchableOpacity
+                        onPress={handleMoveDown}
+                        disabled={!canMoveDown}
+                        style={[styles.arrowButton, !canMoveDown && styles.arrowDisabled]}
+                        hitSlop={{ top: 4, bottom: 8, left: 20, right: 20 }}
+                      >
+                        <ChevronDown size={22} color={canMoveDown ? colors.tripPlaces : c.muted} />
+                      </TouchableOpacity>
                     </View>
                   )}
                 </View>
-              </ScrollView>
+              </View>
 
               {/* Confirm Button */}
               <View style={[styles.confirmFooter, { borderTopColor: c.border }]}>
@@ -490,8 +521,8 @@ export const SearchLocationModal: React.FC<SearchLocationModalProps> = ({
               </View>
             </>
           ) : (
-            /* ===== SEARCH PHASE ===== */
-            <>
+            /* ===== SEARCH PHASE (Pressable wraps for keyboard dismiss) ===== */
+            <Pressable style={styles.searchPhaseWrapper} onPress={Keyboard.dismiss}>
               {/* Header */}
               <View style={[styles.header, { borderBottomColor: c.border }]}>
                 <Text style={[styles.headerTitle, { color: c.foreground }]}>Add Location</Text>
@@ -577,9 +608,9 @@ export const SearchLocationModal: React.FC<SearchLocationModalProps> = ({
                   </Text>
                 </View>
               )}
-            </>
+            </Pressable>
           )}
-        </Pressable>
+        </View>
       </View>
     </Modal>
   );
@@ -636,6 +667,9 @@ const styles = StyleSheet.create({
   backText: {
     fontSize: 16,
     fontFamily: typography.fontFamily.medium,
+  },
+  searchPhaseWrapper: {
+    flex: 1,
   },
   searchContainer: {
     padding: spacing[4],
@@ -710,10 +744,7 @@ const styles = StyleSheet.create({
   // Confirm phase styles
   confirmContent: {
     flex: 1,
-  },
-  confirmContentInner: {
     paddingTop: spacing[4],
-    paddingBottom: spacing[4],
   },
   placeInfoSection: {
     paddingHorizontal: spacing[5],
@@ -757,67 +788,87 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   positionLabel: {
-    fontFamily: typography.fontFamily.medium,
-    fontSize: 13,
-    marginBottom: spacing[3],
-  },
-  contextFlow: {
-    alignItems: 'center',
-    gap: spacing[1],
-  },
-  contextStop: {
-    fontFamily: typography.fontFamily.medium,
-    fontSize: 13,
-  },
-  contextHighlight: {
-    borderRadius: borderRadius.md,
-    paddingHorizontal: spacing[3],
-    paddingVertical: spacing[1],
-  },
-  contextNew: {
     fontFamily: typography.fontFamily.semiBold,
     fontSize: 14,
-    color: colors.tripPlaces,
+    marginBottom: spacing[1],
   },
-  contextHint: {
-    fontFamily: typography.fontFamily.regular,
-    fontSize: 13,
+  positionHint: {
     fontStyle: 'italic',
+    fontSize: 12,
+    marginBottom: spacing[3],
   },
-  // Position picker (radio-style list)
-  positionPicker: {
-    marginTop: spacing[4],
-    gap: spacing[2],
-  },
-  positionItem: {
-    flexDirection: 'row',
+  // Position picker
+  wheelCenter: {
     alignItems: 'center',
     paddingVertical: spacing[3],
-    paddingHorizontal: spacing[3],
-    borderRadius: borderRadius.lg,
-    borderWidth: 1.5,
-    gap: spacing[3],
   },
-  positionRadio: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
+  wheelContainer: {
+    alignItems: 'center',
+    paddingVertical: spacing[1],
+  },
+  arrowButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: addOpacity(colors.tripPlaces, 0.1),
     alignItems: 'center',
     justifyContent: 'center',
   },
-  positionRadioInner: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+  arrowDisabled: {
+    opacity: 0.3,
   },
-  positionItemText: {
-    flex: 1,
+  slotFar: {
+    height: 32,
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: '100%',
+    opacity: 0.35,
+    transform: [{ scale: 0.8 }],
+  },
+  slotNear: {
+    height: 38,
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: '100%',
+    opacity: 0.7,
+    transform: [{ scale: 0.92 }],
+  },
+  slotPlaceholder: {
+    height: '100%',
+  },
+  slotText: {
+    fontFamily: typography.fontFamily.medium,
+    textAlign: 'center',
+  },
+  slotTextFar: {
+    fontSize: 12,
+  },
+  slotTextNear: {
     fontSize: 14,
-    fontFamily: typography.fontFamily.regular,
   },
-  positionItemTextSelected: {
+  dottedLine: {
+    width: '55%',
+    borderBottomWidth: 1.5,
+    borderStyle: 'dashed',
+    marginVertical: spacing[1],
+  },
+  centerSlot: {
+    borderRadius: borderRadius.md,
+    paddingHorizontal: spacing[4],
+    paddingVertical: spacing[2],
+    alignSelf: 'center',
+  },
+  centerSlotText: {
     fontFamily: typography.fontFamily.semiBold,
+    fontSize: 15,
+    color: colors.tripPlaces,
+    textAlign: 'center',
+  },
+  wheelHint: {
+    fontSize: 11,
+    fontFamily: typography.fontFamily.regular,
+    marginTop: spacing[3],
+    textAlign: 'center',
   },
   confirmFooter: {
     paddingHorizontal: spacing[5],

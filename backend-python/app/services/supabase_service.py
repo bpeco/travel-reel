@@ -487,6 +487,119 @@ async def get_saved_place_location(place_id: str, user_id: str) -> dict[str, Any
     }
 
 
+async def get_locations_by_ids(location_ids: list[str]) -> list[dict[str, Any]]:
+    """Fetch location data for multiple location IDs."""
+    sb = get_supabase()
+
+    result = (
+        sb.table("locations")
+        .select("id, name, lat, lng, category, city, country, google_place_id")
+        .in_("id", location_ids)
+        .execute()
+    )
+
+    return result.data or []
+
+
+async def validate_trip_ownership(trip_id: str, user_id: str) -> dict[str, Any]:
+    """Validate that a trip belongs to a given user."""
+    sb = get_supabase()
+
+    result = (
+        sb.table("trips")
+        .select("id, name")
+        .eq("id", trip_id)
+        .eq("user_id", user_id)
+        .is_("deleted_at", "null")
+        .maybe_single()
+        .execute()
+    )
+
+    if not result.data:
+        return {
+            "valid": False,
+            "error": f'Trip not found for ID "{trip_id}". Use get_user_trips to find valid trip IDs.',
+        }
+
+    return {"valid": True, "tripName": result.data.get("name")}
+
+
+async def create_full_itinerary(
+    trip_id: str,
+    itinerary_name: str,
+    days: list[dict[str, Any]],
+) -> str:
+    """Create a full itinerary with days and stops in the database.
+
+    Args:
+        trip_id: Trip UUID
+        itinerary_name: Name for the itinerary
+        days: List of day objects, each with dayNumber and stops list.
+              Each stop has locationId and orderIndex.
+
+    Returns:
+        The created itinerary UUID.
+    """
+    sb = get_supabase()
+
+    # 1. Create itinerary row (reel_id is null for Scout-created itineraries)
+    itin_result = (
+        sb.table("itineraries")
+        .insert({
+            "trip_id": trip_id,
+            "reel_id": None,
+            "name": itinerary_name,
+            "status": "confirmed",
+        })
+        .select("id")
+        .single()
+        .execute()
+    )
+
+    if not itin_result.data:
+        raise ValueError("Failed to create itinerary")
+
+    itinerary_id = itin_result.data["id"]
+
+    # 2. Create days and stops
+    for day_data in days:
+        day_number = day_data.get("dayNumber", 1)
+        stops = day_data.get("stops", [])
+
+        # Create itinerary_days row
+        day_result = (
+            sb.table("itinerary_days")
+            .insert({
+                "itinerary_id": itinerary_id,
+                "day_number": day_number,
+            })
+            .select("id")
+            .single()
+            .execute()
+        )
+
+        if not day_result.data:
+            raise ValueError(f"Failed to create day {day_number}")
+
+        day_id = day_result.data["id"]
+
+        # Batch-insert stops for this day
+        if stops:
+            stop_inserts = [
+                {
+                    "itinerary_id": itinerary_id,
+                    "day_id": day_id,
+                    "location_id": stop["locationId"],
+                    "order_index": stop.get("orderIndex", idx),
+                }
+                for idx, stop in enumerate(stops)
+            ]
+
+            sb.table("stops").insert(stop_inserts).execute()
+
+    return itinerary_id
+
+
 def reset_client() -> None:
     """Reset cached client (for testing)."""
     global _client

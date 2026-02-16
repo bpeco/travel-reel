@@ -17,7 +17,7 @@ class TripContext(BaseModel):
 
 
 class PendingActionParams(BaseModel):
-    itinerary_id: str = Field(alias="itineraryId")
+    itinerary_id: str | None = Field(default=None, alias="itineraryId")
     place_name: str | None = Field(default=None, alias="placeName")
     place_id: str | None = Field(default=None, alias="placeId")
     position: int | None = None
@@ -30,12 +30,17 @@ class PendingActionParams(BaseModel):
     day_number: int | None = Field(default=None, alias="dayNumber")
     stop_id: str | None = Field(default=None, alias="stopId")
     stop_name: str | None = Field(default=None, alias="stopName")
+    # Fields for create_itinerary action
+    trip_id: str | None = Field(default=None, alias="tripId")
+    itinerary_name: str | None = Field(default=None, alias="itineraryName")
+    num_days: int | None = Field(default=None, alias="numDays")
+    days: list[dict] | None = None
 
     model_config = {"populate_by_name": True}
 
 
 class PendingAction(BaseModel):
-    type: Literal["add_stop", "remove_stop"]
+    type: Literal["add_stop", "remove_stop", "create_itinerary"]
     description: str
     params: PendingActionParams
 

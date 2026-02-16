@@ -14,7 +14,7 @@ async def get_trip_places(trip_id: str, category: str | None = None, config: Run
 
     Args:
         trip_id: The trip ID (UUID)
-        category: Optional category filter. One of: gastronomy, activities, shopping, nightlife, nature
+        category: Optional category filter. One of: gastronomy, landmarks, culture, activities, shopping, nightlife, nature
     """
     user_id = config.get("configurable", {}).get("user_id")
     if not user_id:

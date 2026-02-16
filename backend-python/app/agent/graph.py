@@ -12,6 +12,7 @@ from langgraph.prebuilt import ToolNode
 from app.agent.prompts import SYSTEM_PROMPT
 from app.agent.state import AgentState
 from app.agent.tools.add_stop import add_stop_to_itinerary
+from app.agent.tools.create_itinerary import create_itinerary
 from app.agent.tools.get_itinerary_details import get_itinerary_details
 from app.agent.tools.get_trip_details import get_trip_details
 from app.agent.tools.get_trip_places import get_trip_places
@@ -27,6 +28,7 @@ all_tools = [
     search_nearby_places,
     add_stop_to_itinerary,
     remove_stop_from_itinerary,
+    create_itinerary,
 ]
 
 llm = ChatOpenAI(model="gpt-4.1-mini", temperature=0.5).bind_tools(all_tools)

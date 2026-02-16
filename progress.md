@@ -3,7 +3,81 @@
 ## Status: IN PROGRESS
 **Total Features:** 6 (with sub-features)
 **Completed:** 3/6
-**Last Updated:** 2026-02-10
+**Last Updated:** 2026-02-16
+
+---
+
+## Scout AI: Saved Places Integration + Itinerary Creation from Places
+- **Status:** Complete
+- **Date:** 2026-02-16
+- **Tests:** 76 passed (21 new routing + 55 existing)
+
+### Task 1: Port Routing Algorithm to Python
+- **Status:** Complete
+- **Files Created:**
+  - backend-python/app/utils/__init__.py
+  - backend-python/app/utils/routing.py
+  - backend-python/tests/unit/test_routing.py
+- **Tests:** 21 passed
+- **Completion Criteria:**
+  - [x] Faithful port of backend/src/utils/routing.ts to Python
+  - [x] haversine_distance, total_distance, _two_opt, optimize_route
+  - [x] RoutableLocation TypedDict (id, lat, lng)
+  - [x] 21 comprehensive unit tests passing
+
+### Task 2: Unify Categories Across Prompt and DB
+- **Status:** Complete
+- **Files Modified:** backend-python/app/agent/prompts.py
+- **Completion Criteria:**
+  - [x] System prompt uses DB categories: gastronomia, cultura, naturaleza, iconico, compras
+  - [x] Category Mapping section for bilingual understanding (English/Spanish)
+  - [x] DB values unchanged (source of truth)
+
+### Task 3: Create create_itinerary Tool
+- **Status:** Complete
+- **Files Created:** backend-python/app/agent/tools/create_itinerary.py
+- **Files Modified:** backend-python/app/agent/graph.py, backend-python/app/services/supabase_service.py
+- **Completion Criteria:**
+  - [x] Tool accepts trip_id, itinerary_name, location_ids, num_days
+  - [x] Fetches locations, optimizes route, returns __pending_action__
+  - [x] Multi-day proximity clustering for num_days > 1
+  - [x] Registered in graph.py all_tools
+  - [x] get_locations_by_ids + validate_trip_ownership helpers added
+
+### Task 4: Implement execute_create_itinerary in actions.py
+- **Status:** Complete
+- **Files Modified:** backend-python/app/agent/actions.py, backend-python/app/services/supabase_service.py
+- **Completion Criteria:**
+  - [x] create_itinerary case in execute_confirmed_action()
+  - [x] Direct Supabase writes via create_full_itinerary() helper
+  - [x] Creates itinerary row + itinerary_days + batch stops
+  - [x] Trip ownership validation before execution
+
+### Task 5: Extend PendingAction Types
+- **Status:** Complete
+- **Files Modified:** backend-python/app/types/chat.py
+- **Completion Criteria:**
+  - [x] PendingAction.type includes "create_itinerary"
+  - [x] PendingActionParams: trip_id, itinerary_name, num_days, days fields (all optional)
+  - [x] Backward-compatible with add_stop/remove_stop
+
+### Task 6: Update System Prompt for Saved Places Merging
+- **Status:** Complete
+- **Files Modified:** backend-python/app/agent/prompts.py
+- **Completion Criteria:**
+  - [x] Tool #8 create_itinerary documented
+  - [x] "Creating Itineraries from Saved Places" workflow section
+  - [x] Editing rules (proposals vs confirmed itineraries)
+  - [x] Multi-day distribution guidelines
+  - [x] Confirmation rules updated for create_itinerary
+
+### Task 7: Data Consistency Check
+- **Status:** Complete (PASS WITH WARNINGS)
+- **Warnings:** Pre-existing DB CHECK constraint uses English category values but code writes Spanish. Out of scope.
+
+### Task 8: Integration Validation
+- **Status:** Complete (PASS WITH WARNINGS)
+- **Validated:** Tool output → chat.py parsing → PendingActionParams → actions.py execution flow
 
 ---
 
