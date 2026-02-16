@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   Image,
   useColorScheme,
   Linking,
+  LayoutChangeEvent,
 } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -22,6 +23,9 @@ import { TripPlace } from '../../types/api.types';
 import { CategoryBadge, Category } from './CategoryBadge';
 import { colors, gradients, shadows, spacing, borderRadius, typography } from '@/constants';
 
+const COLLAPSED_TIP_HEIGHT = 32; // 2 lines * 16px lineHeight
+const ANIM_CONFIG = { duration: 350, easing: Easing.bezier(0.4, 0, 0.2, 1) };
+
 interface PlaceCardProps {
   place: TripPlace;
   onPress: (place: TripPlace) => void;
@@ -34,6 +38,7 @@ export function PlaceCard({ place, onPress, onDelete }: PlaceCardProps) {
   const isDark = systemColorScheme === 'dark';
 
   const [tipExpanded, setTipExpanded] = useState(false);
+  const [tipFullHeight, setTipFullHeight] = useState(0);
   const [imageLoaded, setImageLoaded] = useState(false);
 
   // Shimmer pulse animation
@@ -53,17 +58,21 @@ export function PlaceCard({ place, onPress, onDelete }: PlaceCardProps) {
     opacity: shimmerOpacity.value,
   }));
 
-  // At ~fontSize 12 in a half-width card, 2 lines hold roughly 50-60 chars
-  const isTipClamped = !!place.creatorTip && place.creatorTip.length > 55;
-
-  // Animate tip container maxHeight: 32px = 2 lines (lineHeight 16)
-  const COLLAPSED_HEIGHT = 32;
-  const EXPANDED_HEIGHT = 300;
-  const tipHeight = useSharedValue(COLLAPSED_HEIGHT);
+  // Tip expand animation
+  const tipHeight = useSharedValue(COLLAPSED_TIP_HEIGHT);
   const tipAnimStyle = useAnimatedStyle(() => ({
-    maxHeight: tipHeight.value,
+    height: tipHeight.value,
     overflow: 'hidden' as const,
   }));
+
+  const isTipClamped = tipFullHeight > COLLAPSED_TIP_HEIGHT;
+
+  const handleTipMeasure = useCallback((e: LayoutChangeEvent) => {
+    const h = e.nativeEvent.layout.height;
+    if (h > COLLAPSED_TIP_HEIGHT && tipFullHeight === 0) {
+      setTipFullHeight(h);
+    }
+  }, [tipFullHeight]);
 
   const handlePress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -85,10 +94,10 @@ export function PlaceCard({ place, onPress, onDelete }: PlaceCardProps) {
   const toggleTipExpand = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const next = !tipExpanded;
-    tipHeight.value = withTiming(next ? EXPANDED_HEIGHT : COLLAPSED_HEIGHT, {
-      duration: 400,
-      easing: Easing.inOut(Easing.ease),
-    });
+    tipHeight.value = withTiming(
+      next ? tipFullHeight : COLLAPSED_TIP_HEIGHT,
+      ANIM_CONFIG,
+    );
     setTipExpanded(next);
   };
 
@@ -203,12 +212,20 @@ export function PlaceCard({ place, onPress, onDelete }: PlaceCardProps) {
         )}
 
         {place.creatorTip && (
-          <Animated.View style={tipAnimStyle}>
+          <View>
+            {/* Hidden text to measure full height */}
             <Text
-              style={[styles.tipText, { color: c.mutedForeground }]}
+              style={[styles.tipText, styles.measureText]}
+              onLayout={handleTipMeasure}
             >
               {place.creatorTip}
             </Text>
+            {/* Animated visible text */}
+            <Animated.View style={tipAnimStyle}>
+              <Text style={[styles.tipText, { color: c.mutedForeground }]}>
+                {place.creatorTip}
+              </Text>
+            </Animated.View>
             {isTipClamped && (
               <TouchableOpacity
                 onPress={toggleTipExpand}
@@ -226,7 +243,7 @@ export function PlaceCard({ place, onPress, onDelete }: PlaceCardProps) {
                 )}
               </TouchableOpacity>
             )}
-          </Animated.View>
+          </View>
         )}
       </View>
     </TouchableOpacity>
@@ -316,6 +333,12 @@ const styles = StyleSheet.create({
     ...typography.textStyles.bodySmall,
     fontSize: 12,
     fontFamily: typography.fontFamily.semiBold,
+  },
+  measureText: {
+    position: 'absolute',
+    opacity: 0,
+    left: 0,
+    right: 0,
   },
   tipText: {
     ...typography.textStyles.bodySmall,

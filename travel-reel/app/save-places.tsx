@@ -9,6 +9,7 @@ import {
   useColorScheme,
   ActivityIndicator,
   Alert,
+  LayoutChangeEvent,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -30,39 +31,52 @@ interface SelectablPlace extends ExtractedPlace {
 }
 
 const COLLAPSED_TIP_HEIGHT = 32;
-const EXPANDED_TIP_HEIGHT = 300;
+const ANIM_CONFIG = { duration: 350, easing: Easing.bezier(0.4, 0, 0.2, 1) };
 
-function ExpandableTip({ tip, isDark, mutedForeground, cardBg }: {
+function ExpandableTip({ tip, isDark, mutedForeground }: {
   tip: string;
   isDark: boolean;
   mutedForeground: string;
-  cardBg: string;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const isClamped = tip.length > 55;
+  const [fullHeight, setFullHeight] = useState(0);
   const tipHeight = useSharedValue(COLLAPSED_TIP_HEIGHT);
   const animStyle = useAnimatedStyle(() => ({
-    maxHeight: tipHeight.value,
+    height: tipHeight.value,
     overflow: 'hidden' as const,
   }));
+
+  const isClamped = fullHeight > COLLAPSED_TIP_HEIGHT;
+
+  const handleMeasure = useCallback((e: LayoutChangeEvent) => {
+    const h = e.nativeEvent.layout.height;
+    if (h > COLLAPSED_TIP_HEIGHT && fullHeight === 0) {
+      setFullHeight(h);
+    }
+  }, [fullHeight]);
 
   const toggle = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const next = !expanded;
-    tipHeight.value = withTiming(next ? EXPANDED_TIP_HEIGHT : COLLAPSED_TIP_HEIGHT, {
-      duration: 400,
-      easing: Easing.inOut(Easing.ease),
-    });
+    tipHeight.value = withTiming(next ? fullHeight : COLLAPSED_TIP_HEIGHT, ANIM_CONFIG);
     setExpanded(next);
   };
 
   return (
-    <Animated.View style={animStyle}>
+    <View>
+      {/* Hidden measurement text */}
       <Text
-        style={[styles.tipText, { color: mutedForeground }]}
+        style={[styles.tipText, styles.measureText]}
+        onLayout={handleMeasure}
       >
         {tip}
       </Text>
+      {/* Animated visible text */}
+      <Animated.View style={animStyle}>
+        <Text style={[styles.tipText, { color: mutedForeground }]}>
+          {tip}
+        </Text>
+      </Animated.View>
       {isClamped && (
         <TouchableOpacity
           onPress={(e) => {
@@ -83,7 +97,7 @@ function ExpandableTip({ tip, isDark, mutedForeground, cardBg }: {
           )}
         </TouchableOpacity>
       )}
-    </Animated.View>
+    </View>
   );
 }
 
@@ -258,7 +272,6 @@ export default function SavePlacesScreen() {
               tip={item.creatorTip}
               isDark={isDark}
               mutedForeground={c.mutedForeground}
-              cardBg={c.card}
             />
           ) : null}
         </View>
@@ -445,6 +458,12 @@ const styles = StyleSheet.create({
     ...typography.textStyles.bodySmall,
     fontSize: 12,
     fontFamily: typography.fontFamily.semiBold,
+  },
+  measureText: {
+    position: 'absolute' as const,
+    opacity: 0,
+    left: 0,
+    right: 0,
   },
   tipText: {
     ...typography.textStyles.bodySmall,
