@@ -379,15 +379,13 @@ async def insert_stop(itinerary_id: str, location_id: str, order_index: int) -> 
             "location_id": location_id,
             "order_index": order_index,
         })
-        .select("id")
-        .single()
         .execute()
     )
 
     if not result.data:
         raise ValueError("Failed to insert stop")
 
-    return result.data["id"]
+    return result.data[0]["id"]
 
 
 async def soft_delete_stop(stop_id: str, itinerary_id: str) -> None:
@@ -551,15 +549,13 @@ async def create_full_itinerary(
             "name": itinerary_name,
             "status": "confirmed",
         })
-        .select("id")
-        .single()
         .execute()
     )
 
     if not itin_result.data:
         raise ValueError("Failed to create itinerary")
 
-    itinerary_id = itin_result.data["id"]
+    itinerary_id = itin_result.data[0]["id"]
 
     # 2. Create days and stops
     for day_data in days:
@@ -573,15 +569,13 @@ async def create_full_itinerary(
                 "itinerary_id": itinerary_id,
                 "day_number": day_number,
             })
-            .select("id")
-            .single()
             .execute()
         )
 
         if not day_result.data:
             raise ValueError(f"Failed to create day {day_number}")
 
-        day_id = day_result.data["id"]
+        day_id = day_result.data[0]["id"]
 
         # Batch-insert stops for this day
         if stops:
