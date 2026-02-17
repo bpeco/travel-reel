@@ -47,6 +47,12 @@ export async function checkRejectedUrl(
 export async function checkMonthlyLimit(
   userId: string
 ): Promise<{ allowed: boolean; used: number; limit: number }> {
+  // Bypass limit check if DISABLE_REEL_LIMIT is enabled
+  const env = getEnv();
+  if (env.DISABLE_REEL_LIMIT === true) {
+    return { allowed: true, used: 0, limit: Infinity };
+  }
+
   const { data, error } = await getSupabase()
     .from('profiles')
     .select('reels_processed_this_month, subscription_tier')

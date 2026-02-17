@@ -124,3 +124,67 @@ class TestChatRateLimit:
 
         # Cleanup
         chat_rate_limiter.reset("rate-limit-user")
+
+    def test_confirm_action_bypasses_rate_limit(self):
+        """Verify that confirming/canceling actions does not consume chat rate limit."""
+        from app.agent.rate_limiter import chat_rate_limiter
+        from app.agent.session import session_manager
+        from app.types.chat import PendingAction, PendingActionParams
+
+        token = _make_token("confirm-bypass-user")
+        user_id = "confirm-bypass-user"
+
+        with TestClient(app) as client:
+            # Create a session with a pending action
+            session = session_manager.create_session(user_id)
+            pending = PendingAction(
+                type="add_stop",
+                description="Add Eiffel Tower to Day 1",
+                params=PendingActionParams(
+                    itinerary_id="test-itin-123",
+                    location_name="Eiffel Tower",
+                ),
+            )
+            session_manager.set_pending_action(session.id, pending)
+
+            # Exhaust chat rate limit
+            for _ in range(20):
+                chat_rate_limiter.check(user_id)
+
+            # Regular message should be blocked
+            resp = client.post(
+                "/chat",
+                json={"message": "hello"},
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            assert resp.status_code == 429
+
+            # But confirmAction should bypass rate limit
+            # Mock execute_confirmed_action to avoid database calls
+            with patch("app.routes.chat.execute_confirmed_action", new_callable=AsyncMock) as mock_execute:
+                mock_execute.return_value = "Stop added successfully"
+
+                resp = client.post(
+                    "/chat",
+                    json={
+                        "sessionId": session.id,
+                        "confirmAction": {
+                            "confirmed": True,
+                            "action": {
+                                "type": "add_stop",
+                                "description": "Add Eiffel Tower to Day 1",
+                                "params": {
+                                    "itineraryId": "test-itin-123",
+                                    "locationName": "Eiffel Tower",
+                                },
+                            },
+                        },
+                    },
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+                # Should succeed despite rate limit exhaustion
+                assert resp.status_code == 200
+
+        # Cleanup
+        chat_rate_limiter.reset(user_id)
+        session_manager.clear_all()

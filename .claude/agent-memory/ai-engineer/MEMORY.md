@@ -77,6 +77,36 @@ Added validation in `location-extraction.service.ts` after LLM returns function 
 - Fallback prioritizes tourist-focused categories to maintain user intent
 - Warnings enable monitoring of LLM accuracy without breaking functionality
 
+## Scout AI Session Management (2026-02-17)
+
+### Session Window Expansion
+- **MAX_MESSAGES increased from 15 to 25** in `backend-python/app/agent/session.py`
+- Allows ~12-13 exchanges before summarization (vs 7-8 previously)
+- Reduces summarization frequency for better context retention
+
+### Summarization Improvements
+- **max_tokens increased from 200 to 300** for summarization LLM calls
+- **Enhanced summarization prompt** to preserve critical identifiers:
+  - Explicitly asks to preserve UUIDs (trip IDs, itinerary IDs, stop IDs)
+  - Preserves trip names, location names, itinerary names
+  - Preserves actions taken (add/remove operations)
+  - Example format: `User asked about trip "Paris Adventure" (ID: a1b2c3d4-...). Added stops: Eiffel Tower (stop ID: e5f6g7h8-...), Louvre Museum.`
+- **Rationale**: Previous summaries lost critical IDs, causing Scout AI to lose track of which trip/itinerary was being discussed
+
+### Rate Limiting Refinement
+- **confirmAction requests bypass chat rate limit** (`backend-python/app/routes/chat.py`)
+- Chat rate limiter (20 msgs/min) only applies to new user messages, not confirmations
+- Mutations already have their own rate limiter (15 ops/min) enforced in individual tools
+- **ChatRequest schema update**: `message` field now optional when `confirm_action` is present
+- Validation ensures either `message` or `confirmAction` is provided (422 error if both null)
+- **Rationale**: User shouldn't be penalized for confirming pending actions — only for generating new LLM responses
+
+### Test Coverage
+- Added `test_summarization_triggers_at_25_messages` — verifies summarization triggers when exceeding 25 messages
+- Added `test_summarization_preserves_ids` — verifies prompt includes instructions to preserve UUIDs and names
+- Added `test_confirm_action_bypasses_rate_limit` — verifies confirmAction bypasses chat rate limit when exhausted
+- All 79 tests pass (including new tests for session improvements)
+
 ## Testing Recommendations
 - Verify LLM returns valid location names from the extracted list
 - Test with 0 locations (should return null)
@@ -84,6 +114,8 @@ Added validation in `location-extraction.service.ts` after LLM returns function 
 - Test edge cases: single location (should return that location), all equally popular (LLM chooses one)
 - Test validation fallback: intentionally provide mismatched recommended_start to verify fallback logic
 - Measure token cost impact (minimal — single string field)
+- Test Scout AI conversations lasting 20+ messages to verify summarization preserves IDs
+- Test rate limit bypass: exhaust chat rate limit, confirm action should succeed
 
 ## File Locations
 - Prompts: `/Users/Bauti/Development/TravelReel/backend/src/prompts/location-extraction.ts`
@@ -91,3 +123,7 @@ Added validation in `location-extraction.service.ts` after LLM returns function 
 - Backend types: `/Users/Bauti/Development/TravelReel/backend/src/types/job.types.ts`, `api.types.ts`
 - Frontend types: `/Users/Bauti/Development/TravelReel/travel-reel/types/api.types.ts`
 - Route: `/Users/Bauti/Development/TravelReel/backend/src/routes/process-reel.ts`
+- Scout AI session: `/Users/Bauti/Development/TravelReel/backend-python/app/agent/session.py`
+- Scout AI chat route: `/Users/Bauti/Development/TravelReel/backend-python/app/routes/chat.py`
+- Scout AI types: `/Users/Bauti/Development/TravelReel/backend-python/app/types/chat.py`
+- Scout AI tests: `/Users/Bauti/Development/TravelReel/backend-python/tests/unit/test_session.py`, `/Users/Bauti/Development/TravelReel/backend-python/tests/integration/test_chat.py`

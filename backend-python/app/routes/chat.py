@@ -38,19 +38,27 @@ async def chat(
     body: ChatRequest,
     user_id: str = Depends(get_current_user_id),
 ) -> ChatResponse:
-    # --- Rate limit check ---
-    rate_result = chat_rate_limiter.check(user_id)
-    if not rate_result.allowed:
-        log_audit(
-            "rate_limited",
-            user_id,
-            session_id=body.session_id,
-            detail={"retryAfterMs": rate_result.retry_after_ms},
-        )
+    # Validate that either message or confirmAction is provided
+    if body.message is None and body.confirm_action is None:
         raise HTTPException(
-            status_code=429,
-            detail="You're sending messages too quickly. Please wait a moment.",
+            status_code=422,
+            detail="Either 'message' or 'confirmAction' must be provided",
         )
+
+    # --- Rate limit check (skip for confirmAction since mutations have their own rate limiter) ---
+    if body.confirm_action is None:
+        rate_result = chat_rate_limiter.check(user_id)
+        if not rate_result.allowed:
+            log_audit(
+                "rate_limited",
+                user_id,
+                session_id=body.session_id,
+                detail={"retryAfterMs": rate_result.retry_after_ms},
+            )
+            raise HTTPException(
+                status_code=429,
+                detail="You're sending messages too quickly. Please wait a moment.",
+            )
 
     try:
         # Get or create session
@@ -162,6 +170,13 @@ async def chat(
                 )
 
         # --- Input guardrails ---
+        # At this point, message must be present (confirmAction returned early)
+        if body.message is None:
+            raise HTTPException(
+                status_code=422,
+                detail="Message is required when not confirming an action",
+            )
+
         guardrail_result = run_input_guardrails(body.message)
         if not guardrail_result.passed:
             log_audit(

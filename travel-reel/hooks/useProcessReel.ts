@@ -15,7 +15,7 @@ function getUserFriendlyError(status: number, errorMessage: string): string {
     case 422:
       return 'This reel was previously rejected as non-travel content';
     case 429:
-      return 'Monthly reel limit reached (10/month)';
+      return 'Monthly reel limit reached';
     case 409:
       return 'This reel is already in your trip';
     case 403:

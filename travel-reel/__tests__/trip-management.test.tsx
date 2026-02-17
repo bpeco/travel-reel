@@ -114,7 +114,7 @@ describe('Trip Management', () => {
 
       expect(getByText('No trips yet')).toBeTruthy();
       expect(getByText(/Create your first trip/)).toBeTruthy();
-      expect(getByText('3/10 reels used this month')).toBeTruthy();
+      expect(getByText('3 reels processed this month')).toBeTruthy();
     });
 
     it('should render trip list when trips exist', () => {

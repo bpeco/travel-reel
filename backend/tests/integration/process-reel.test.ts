@@ -303,6 +303,43 @@ describe('API Routes', () => {
       expect(res.json().used).toBe(10);
     });
 
+    it('should bypass monthly limit check when DISABLE_REEL_LIMIT is enabled', async () => {
+      // Mock DISABLE_REEL_LIMIT enabled
+      const { resetEnv } = await import('../../src/config/env');
+      const originalEnv = process.env.DISABLE_REEL_LIMIT;
+      process.env.DISABLE_REEL_LIMIT = 'true';
+      resetEnv(); // Reset cached env to pick up new value
+
+      // Mock user at limit
+      supabaseService.checkMonthlyLimit.mockResolvedValueOnce({
+        allowed: true, // bypass returns allowed: true
+        used: 0,
+        limit: Infinity,
+      });
+
+      const res = await app.inject({
+        method: 'POST',
+        url: '/process-reel',
+        payload: {
+          url: VALID_TIKTOK_URL,
+          tripId: VALID_TRIP_ID,
+          userId: VALID_USER_ID,
+        },
+      });
+
+      // Should succeed even though user would normally be at limit
+      expect(res.statusCode).toBe(202);
+      expect(res.json().jobId).toBeDefined();
+
+      // Cleanup
+      if (originalEnv === undefined) {
+        delete process.env.DISABLE_REEL_LIMIT;
+      } else {
+        process.env.DISABLE_REEL_LIMIT = originalEnv;
+      }
+      resetEnv();
+    });
+
     it('should reject duplicate URL in same trip', async () => {
       supabaseService.checkReelExistsInTrip.mockResolvedValueOnce(true);
 

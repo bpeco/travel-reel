@@ -51,7 +51,7 @@ class ConfirmAction(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    message: str = Field(min_length=1, max_length=2000)
+    message: str | None = Field(default=None, min_length=1, max_length=2000)
     session_id: str | None = Field(default=None, alias="sessionId")
     trip_context: TripContext | None = Field(default=None, alias="tripContext")
     confirm_action: ConfirmAction | None = Field(default=None, alias="confirmAction")

@@ -10,7 +10,7 @@ from langchain_openai import ChatOpenAI
 
 from app.types.chat import PendingAction
 
-MAX_MESSAGES = 15
+MAX_MESSAGES = 25
 SESSION_TTL_S = 30 * 60  # 30 minutes
 
 
@@ -88,7 +88,7 @@ class SessionManager:
 
 
 async def _summarize_messages(messages: list[BaseMessage]) -> str:
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0, max_tokens=200)
+    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0, max_tokens=300)
 
     conversation_text = "\n".join(
         f"{'User' if isinstance(m, HumanMessage) else 'Assistant' if isinstance(m, AIMessage) else 'System'}: {m.content}"
@@ -97,7 +97,13 @@ async def _summarize_messages(messages: list[BaseMessage]) -> str:
 
     result = await llm.ainvoke([
         SystemMessage(
-            content="Summarize this conversation in 2-3 concise sentences, preserving key context like trip names, locations mentioned, and actions taken."
+            content=(
+                "Summarize this conversation in 2-3 concise sentences, preserving ALL identifiers and names. "
+                "CRITICAL: Preserve exact UUIDs, trip IDs, itinerary IDs, stop IDs, trip names, location names, and actions taken. "
+                "Example format: 'User asked about trip \"Paris Adventure\" (ID: a1b2c3d4-...). "
+                "Added stops: Eiffel Tower (stop ID: e5f6g7h8-...), Louvre Museum. "
+                "Removed: Arc de Triomphe from itinerary \"Day 1\" (ID: i9j0k1l2-...).'"
+            )
         ),
         HumanMessage(content=conversation_text),
     ])

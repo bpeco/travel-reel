@@ -7,6 +7,7 @@ const envSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
   OPENAI_API_KEY: z.string().min(1),
   GOOGLE_PLACES_API_KEY: z.string().min(1),
+  DISABLE_REEL_LIMIT: z.coerce.boolean().default(false),
 });
 
 export type Env = z.infer<typeof envSchema>;

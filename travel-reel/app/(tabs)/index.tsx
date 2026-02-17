@@ -352,7 +352,7 @@ export default function HomeScreen() {
       />
       {profile && (
         <Text style={[styles.usageText, { color: c.mutedForeground }]}>
-          {profile.reels_processed_this_month}/10 reels used this month
+          {profile.reels_processed_this_month} reels processed this month
         </Text>
       )}
     </View>

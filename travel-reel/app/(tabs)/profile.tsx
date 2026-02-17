@@ -176,7 +176,7 @@ export default function ProfileScreen() {
                 <Text style={styles.infoLabel}>Reels this month</Text>
               </View>
               <Text style={styles.infoValue}>
-                {profile?.reels_processed_this_month || 0} / 10
+                {profile?.reels_processed_this_month || 0} reels
               </Text>
             </View>
           </Card.Content>

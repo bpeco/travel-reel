@@ -56,7 +56,7 @@ async function request<T>(
     if (!response.ok) {
       return {
         data: null,
-        error: data.error || `Request failed with status ${response.status}`,
+        error: data.error || data.detail || `Request failed with status ${response.status}`,
         status: response.status,
       };
     }

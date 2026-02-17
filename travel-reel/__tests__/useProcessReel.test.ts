@@ -69,7 +69,7 @@ describe('useProcessReel', () => {
         await result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1', 'user-1');
       });
 
-      expect(result.current.submitError).toBe('Monthly reel limit reached (10/month)');
+      expect(result.current.submitError).toBe('Monthly reel limit reached');
     });
 
     it('sets user-friendly error for 409 (duplicate)', async () => {
