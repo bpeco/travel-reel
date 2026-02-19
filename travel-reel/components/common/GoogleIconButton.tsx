@@ -1,7 +1,7 @@
 import React from 'react';
-import { Pressable, StyleSheet, useColorScheme } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { colors, shadows, borderRadius } from '@/constants';
+import { borderRadius, spacing, textStyles } from '@/constants';
 
 interface GoogleIconButtonProps {
   onPress: () => void;
@@ -10,7 +10,7 @@ interface GoogleIconButtonProps {
 
 function GoogleLogo() {
   return (
-    <Svg width={20} height={20} viewBox="0 0 48 48">
+    <Svg width={18} height={18} viewBox="0 0 48 48">
       <Path
         fill="#EA4335"
         d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
@@ -32,19 +32,12 @@ function GoogleLogo() {
 }
 
 export function GoogleIconButton({ onPress, disabled = false }: GoogleIconButtonProps) {
-  const systemColorScheme = useColorScheme() ?? 'light';
-  const c = colors[systemColorScheme];
-
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [
         styles.button,
-        {
-          backgroundColor: c.card,
-          borderColor: c.border,
-        },
         pressed && styles.pressed,
         disabled && styles.disabled,
       ]}
@@ -53,20 +46,28 @@ export function GoogleIconButton({ onPress, disabled = false }: GoogleIconButton
       testID="google-icon-button"
     >
       <GoogleLogo />
+      <Text style={styles.label}>Google</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   button: {
-    width: 48,
-    height: 48,
-    borderRadius: borderRadius.full,
-    borderWidth: 1,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    alignSelf: 'center',
-    ...shadows.sm,
+    gap: spacing[2],
+    paddingVertical: spacing[3],
+    paddingHorizontal: spacing[5],
+    borderRadius: borderRadius.full,
+    borderWidth: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+    flex: 1,
+  },
+  label: {
+    ...textStyles.button,
+    color: '#FFFFFF',
   },
   pressed: {
     opacity: 0.7,

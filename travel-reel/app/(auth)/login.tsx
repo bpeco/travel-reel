@@ -147,7 +147,7 @@ export default function LoginScreen() {
 
               <View style={styles.divider}>
                 <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>or</Text>
+                <Text style={styles.dividerText}>or continue with</Text>
                 <View style={styles.dividerLine} />
               </View>
 
@@ -256,8 +256,7 @@ const styles = StyleSheet.create({
   },
   oauthRow: {
     flexDirection: 'row',
-    justifyContent: 'center',
-    gap: spacing[4],
+    gap: spacing[3],
   },
   footer: {
     flexDirection: 'row',
