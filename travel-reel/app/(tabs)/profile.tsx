@@ -2,18 +2,19 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Mail, Crown, BarChart3, User, Pencil, Check, X } from 'lucide-react-native';
+import { Mail, BarChart3, User, Pencil, Check, X } from 'lucide-react-native';
 import { colors, spacing, typography, borderRadius, textStyles } from '@/constants';
 import { useAuth } from '../../contexts/AuthContext';
 import { Button, Card } from '../../components/common';
 
 export default function ProfileScreen() {
-  const { user, profile, signOut, updateDisplayName, actionLoading } = useAuth();
+  const { user, profile, signOut, updateDisplayName, deleteAccount, actionLoading } = useAuth();
 
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState('');
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   const getDisplayName = () =>
     profile?.display_name || user?.email?.split('@')[0] || 'Traveler';
@@ -61,6 +62,30 @@ export default function ProfileScreen() {
             const { error } = await signOut();
             if (error) {
               Alert.alert('Error', error.message);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      'Delete Account',
+      'This will permanently delete your account and all your data. This action cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete My Account',
+          style: 'destructive',
+          onPress: async () => {
+            setDeletingAccount(true);
+            try {
+              await deleteAccount();
+              // onAuthStateChange handles navigation to login automatically
+            } catch (error) {
+              setDeletingAccount(false);
+              Alert.alert('Error', 'Failed to delete account. Please try again.');
             }
           },
         },
@@ -160,18 +185,6 @@ export default function ProfileScreen() {
 
             <View style={styles.infoRow}>
               <View style={styles.infoLabelContainer}>
-                <Crown size={16} color={colors.light.mutedForeground} />
-                <Text style={styles.infoLabel}>Subscription</Text>
-              </View>
-              <Text style={styles.infoValue}>
-                {profile?.subscription_tier === 'premium' ? 'Premium' : 'Free'}
-              </Text>
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.infoRow}>
-              <View style={styles.infoLabelContainer}>
                 <BarChart3 size={16} color={colors.light.mutedForeground} />
                 <Text style={styles.infoLabel}>Reels this month</Text>
               </View>
@@ -190,6 +203,22 @@ export default function ProfileScreen() {
             loading={actionLoading}
             fullWidth
           />
+          <Pressable
+            testID="delete-account-btn"
+            onPress={handleDeleteAccount}
+            disabled={deletingAccount || actionLoading}
+            style={({ pressed }) => [
+              styles.deleteButton,
+              (deletingAccount || actionLoading) && styles.deleteButtonDisabled,
+              pressed && styles.deleteButtonPressed,
+            ]}
+          >
+            {deletingAccount ? (
+              <Text style={styles.deleteButtonText}>Deleting...</Text>
+            ) : (
+              <Text style={styles.deleteButtonText}>Delete Account</Text>
+            )}
+          </Pressable>
         </View>
       </View>
     </SafeAreaView>
@@ -286,5 +315,20 @@ const styles = StyleSheet.create({
   },
   actions: {
     marginTop: spacing[12],
+    gap: spacing[4],
+  },
+  deleteButton: {
+    alignItems: 'center',
+    paddingVertical: spacing[3],
+  },
+  deleteButtonDisabled: {
+    opacity: 0.5,
+  },
+  deleteButtonPressed: {
+    opacity: 0.7,
+  },
+  deleteButtonText: {
+    ...textStyles.label,
+    color: colors.light.destructive,
   },
 });

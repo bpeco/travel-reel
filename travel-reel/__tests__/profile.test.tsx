@@ -38,6 +38,7 @@ const mockUseAuth = {
   updatePassword: jest.fn(),
   updateDisplayName: mockUpdateDisplayName,
   refreshProfile: jest.fn(),
+  deleteAccount: jest.fn(),
   isPasswordRecovery: false,
 };
 

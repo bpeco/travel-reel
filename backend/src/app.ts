@@ -6,6 +6,7 @@ import { locationsRoute } from './routes/locations';
 import { itinerariesRoute } from './routes/itineraries';
 import { chatRoute } from './routes/chat';
 import { placesRoute } from './routes/places';
+import { accountRoute } from './routes/account';
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
@@ -32,6 +33,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(itinerariesRoute);
   await app.register(chatRoute);
   await app.register(placesRoute);
+  await app.register(accountRoute);
 
   return app;
 }

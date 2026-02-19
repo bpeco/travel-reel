@@ -2,10 +2,12 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { Session, User, AuthError } from '@supabase/supabase-js';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { makeRedirectUri } from 'expo-auth-session';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { usePostHog } from 'posthog-react-native';
 import { supabase } from '../services/supabase';
+import { api } from '../services/api';
 import { Profile } from '../types/database.types';
 
 const PASSWORD_RECOVERY_KEY = 'isPasswordRecovery';
@@ -25,10 +27,12 @@ interface AuthActions {
   signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>;
   signOut: () => Promise<{ error: AuthError | null }>;
   signInWithGoogle: () => Promise<{ error: AuthError | Error | null }>;
+  signInWithApple: () => Promise<{ error: AuthError | Error | null }>;
   resetPasswordForEmail: (email: string) => Promise<{ error: AuthError | null }>;
   updatePassword: (newPassword: string) => Promise<{ error: AuthError | null }>;
   updateDisplayName: (name: string) => Promise<{ error: Error | null }>;
   refreshProfile: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
   isPasswordRecovery: boolean;
 }
 
@@ -88,7 +92,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       let profile: Profile | null = null;
       if (session?.user) {
         profile = await fetchProfile(session.user.id);
-        posthogRef.current?.identify(session.user.id, { email: session.user.email });
+        posthogRef.current?.identify(session.user.id, {
+          ...(session.user.email ? { email: session.user.email } : {}),
+        });
       }
 
       setState((prev) => ({
@@ -124,7 +130,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       // Identify user in PostHog on session change
       if (session?.user) {
-        posthogRef.current?.identify(session.user.id, { email: session.user.email });
+        posthogRef.current?.identify(session.user.id, {
+          ...(session.user.email ? { email: session.user.email } : {}),
+        });
       }
 
       // Fetch profile in a detached async call - does NOT block the callback
@@ -386,16 +394,103 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const signInWithApple = useCallback(async (): Promise<{
+    error: AuthError | Error | null;
+  }> => {
+    try {
+      setState((prev) => ({ ...prev, actionLoading: true }));
+
+      const credential = await AppleAuthentication.signInAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
+      });
+
+      const { identityToken } = credential;
+
+      if (!identityToken) {
+        setState((prev) => ({ ...prev, actionLoading: false }));
+        return { error: new Error('No identity token returned from Apple') };
+      }
+
+      const { data, error } = await supabase.auth.signInWithIdToken({
+        provider: 'apple',
+        token: identityToken,
+      });
+
+      if (error) {
+        setState((prev) => ({ ...prev, actionLoading: false }));
+        return { error };
+      }
+
+      // Fire-and-forget: exchange the authorizationCode so the backend can
+      // request refresh tokens from Apple (required for account deletion).
+      // This must NOT block or fail the sign-in flow.
+      if (credential.authorizationCode) {
+        api.exchangeAppleToken(credential.authorizationCode).catch(console.error);
+      }
+
+      // On first sign-in Apple provides the full name — update user profile
+      if (credential.fullName) {
+        const { givenName, familyName } = credential.fullName;
+        const displayName = [givenName, familyName].filter(Boolean).join(' ');
+
+        if (displayName && data.user) {
+          await supabase.auth.updateUser({
+            data: { full_name: displayName },
+          });
+
+          await supabase
+            .from('profiles')
+            .update({ display_name: displayName })
+            .eq('id', data.user.id);
+        }
+      }
+
+      posthogRef.current?.capture('user_signed_in', { method: 'apple' });
+      // onAuthStateChange will clear actionLoading
+
+      return { error: null };
+    } catch (e) {
+      // User cancelled the Apple sign-in sheet — handle silently
+      if (e instanceof Error && 'code' in e && (e as { code: string }).code === 'ERR_REQUEST_CANCELED') {
+        setState((prev) => ({ ...prev, actionLoading: false }));
+        return { error: null };
+      }
+
+      setState((prev) => ({ ...prev, actionLoading: false }));
+      return { error: e instanceof Error ? e : new Error('Unknown error') };
+    }
+  }, []);
+
+  const deleteAccount = useCallback(async (): Promise<void> => {
+    setState((prev) => ({ ...prev, actionLoading: true }));
+    try {
+      const response = await api.deleteAccount();
+      if (response.error) {
+        throw new Error(response.error);
+      }
+      await supabase.auth.signOut();
+      // onAuthStateChange will clear actionLoading and update auth state
+    } catch (error) {
+      setState((prev) => ({ ...prev, actionLoading: false }));
+      throw error;
+    }
+  }, []);
+
   const value: UseAuthReturn = {
     ...state,
     signUp,
     signIn,
     signOut,
     signInWithGoogle,
+    signInWithApple,
     resetPasswordForEmail,
     updatePassword,
     updateDisplayName,
     refreshProfile,
+    deleteAccount,
     isPasswordRecovery,
   };
 

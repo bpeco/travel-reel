@@ -43,6 +43,7 @@ const mockUseAuth = {
   signUp: jest.fn(),
   signOut: jest.fn(),
   signInWithGoogle: jest.fn(),
+  signInWithApple: jest.fn(),
   refreshProfile: jest.fn(),
 };
 
@@ -68,6 +69,7 @@ describe('Auth Flow', () => {
     mockUseAuth.signIn.mockResolvedValue({ error: null });
     mockUseAuth.signUp.mockResolvedValue({ error: null });
     mockUseAuth.signInWithGoogle.mockResolvedValue({ error: null });
+    mockUseAuth.signInWithApple.mockResolvedValue({ error: null });
   });
 
   describe('LoginScreen', () => {
@@ -127,6 +129,16 @@ describe('Auth Flow', () => {
 
       await waitFor(() => {
         expect(mockUseAuth.signInWithGoogle).toHaveBeenCalled();
+      });
+    });
+
+    it('should call signInWithApple when Apple button is pressed on iOS', async () => {
+      const { getByTestId } = render(<LoginScreen />);
+
+      fireEvent.press(getByTestId('apple-icon-button'));
+
+      await waitFor(() => {
+        expect(mockUseAuth.signInWithApple).toHaveBeenCalled();
       });
     });
 
@@ -222,6 +234,16 @@ describe('Auth Flow', () => {
       fireEvent.press(getByText('Sign In'));
 
       expect(mockRouter.push).toHaveBeenCalledWith('/(auth)/login');
+    });
+
+    it('should call signInWithApple when Apple button is pressed on iOS', async () => {
+      const { getByTestId } = render(<SignupScreen />);
+
+      fireEvent.press(getByTestId('apple-icon-button'));
+
+      await waitFor(() => {
+        expect(mockUseAuth.signInWithApple).toHaveBeenCalled();
+      });
     });
   });
 });

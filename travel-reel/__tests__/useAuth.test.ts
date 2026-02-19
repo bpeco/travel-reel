@@ -79,10 +79,12 @@ describe('useAuth hook', () => {
         expect(error).toBeNull();
       });
 
-      expect(mockSupabaseAuth.signUp).toHaveBeenCalledWith({
-        email: 'test@example.com',
-        password: 'password123',
-      });
+      expect(mockSupabaseAuth.signUp).toHaveBeenCalledWith(
+        expect.objectContaining({
+          email: 'test@example.com',
+          password: 'password123',
+        })
+      );
     });
 
     it('should return error when signUp fails', async () => {
@@ -229,7 +231,10 @@ describe('useAuth hook', () => {
         expect(error).toBeNull();
       });
 
-      expect(mockSupabaseAuth.resetPasswordForEmail).toHaveBeenCalledWith('test@example.com');
+      expect(mockSupabaseAuth.resetPasswordForEmail).toHaveBeenCalledWith(
+        'test@example.com',
+        expect.objectContaining({})
+      );
     });
 
     it('should return error when resetPasswordForEmail fails', async () => {

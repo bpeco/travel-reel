@@ -311,4 +311,12 @@ export const api = {
       `/trips/${tripId}/places/${placeId}?userId=${userId}`
     );
   },
+
+  exchangeAppleToken(authorizationCode: string): Promise<ApiResponse<void>> {
+    return request<void>('POST', '/auth/apple-token', { authorizationCode });
+  },
+
+  deleteAccount(): Promise<ApiResponse<{ success: boolean }>> {
+    return request<{ success: boolean }>('DELETE', '/account');
+  },
 };

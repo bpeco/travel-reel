@@ -177,6 +177,8 @@ jest.mock('expo-web-browser', () => ({
 // Mock expo-linking
 jest.mock('expo-linking', () => ({
   createURL: jest.fn((path) => `reelify://${path}`),
+  getInitialURL: jest.fn().mockResolvedValue(null),
+  addEventListener: jest.fn().mockReturnValue({ remove: jest.fn() }),
 }));
 
 // Mock Supabase
@@ -186,6 +188,7 @@ const mockSupabaseAuth = {
   signInWithPassword: jest.fn(),
   signOut: jest.fn(),
   signInWithOAuth: jest.fn(),
+  signInWithIdToken: jest.fn(),
   setSession: jest.fn(),
   resetPasswordForEmail: jest.fn(),
   updateUser: jest.fn(),
@@ -212,6 +215,26 @@ jest.mock('../services/supabase', () => ({
     auth: mockSupabaseAuth,
     from: mockSupabaseFrom,
     storage: mockSupabaseStorage,
+  },
+}));
+
+// Mock expo-apple-authentication
+jest.mock('expo-apple-authentication', () => ({
+  signInAsync: jest.fn(),
+  isAvailableAsync: jest.fn().mockResolvedValue(true),
+  AppleAuthenticationScope: {
+    FULL_NAME: 0,
+    EMAIL: 1,
+  },
+  AppleAuthenticationButtonType: {
+    SIGN_IN: 0,
+    CONTINUE: 1,
+    SIGN_UP: 2,
+  },
+  AppleAuthenticationButtonStyle: {
+    WHITE: 0,
+    WHITE_OUTLINE: 1,
+    BLACK: 2,
   },
 }));
 

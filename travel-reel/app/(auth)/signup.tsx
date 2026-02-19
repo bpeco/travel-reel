@@ -12,13 +12,13 @@ import {
 import { Link, router } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useAuth } from '../../contexts/AuthContext';
-import { Button, Input, GoogleIconButton } from '../../components/common';
+import { Button, Input, GoogleIconButton, AppleIconButton } from '../../components/common';
 import { colors, spacing, typography, textStyles, shadows, semanticBorderRadius } from '@/constants';
 
 const authVideo = require('../../assets/auth-video.mp4');
 
 export default function SignupScreen() {
-  const { signUp, signInWithGoogle, actionLoading } = useAuth();
+  const { signUp, signInWithGoogle, signInWithApple, actionLoading } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -95,6 +95,14 @@ export default function SignupScreen() {
 
     if (error) {
       Alert.alert('Google Signup Failed', error.message);
+    }
+  };
+
+  const handleAppleSignup = async () => {
+    const { error } = await signInWithApple();
+
+    if (error) {
+      Alert.alert('Apple Signup Failed', error.message);
     }
   };
 
@@ -182,10 +190,16 @@ export default function SignupScreen() {
                 <View style={styles.dividerLine} />
               </View>
 
-              <GoogleIconButton
-                onPress={handleGoogleSignup}
-                disabled={actionLoading}
-              />
+              <View style={styles.oauthRow}>
+                <GoogleIconButton
+                  onPress={handleGoogleSignup}
+                  disabled={actionLoading}
+                />
+                <AppleIconButton
+                  onPress={handleAppleSignup}
+                  disabled={actionLoading}
+                />
+              </View>
             </View>
           </View>
 
@@ -269,6 +283,11 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing[4],
     color: '#FFFFFF',
     fontSize: typography.fontSize.sm,
+  },
+  oauthRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: spacing[4],
   },
   footer: {
     flexDirection: 'row',

@@ -8,6 +8,11 @@ const envSchema = z.object({
   OPENAI_API_KEY: z.string().min(1),
   GOOGLE_PLACES_API_KEY: z.string().min(1),
   DISABLE_REEL_LIMIT: z.coerce.boolean().default(false),
+  // Apple Sign-In credentials (optional — only required when Apple OAuth is configured)
+  APPLE_TEAM_ID: z.string().optional(),
+  APPLE_CLIENT_ID: z.string().optional(),
+  APPLE_KEY_ID: z.string().optional(),
+  APPLE_PRIVATE_KEY: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

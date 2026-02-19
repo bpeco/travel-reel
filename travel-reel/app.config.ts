@@ -18,8 +18,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     backgroundColor: '#FFFFFF',
   },
   ios: {
-    supportsTablet: true,
+    supportsTablet: false,
     bundleIdentifier: 'com.reelify.app',
+    usesAppleSignIn: true,
     config: {
       googleMapsApiKey: GOOGLE_MAPS_API_KEY,
     },
@@ -48,6 +49,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     'expo-router',
     'expo-web-browser',
+    'expo-apple-authentication',
     [
       'expo-share-intent',
       {

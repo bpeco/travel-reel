@@ -12,13 +12,13 @@ import {
 import { Link, useRouter } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useAuth } from '../../contexts/AuthContext';
-import { Button, Input, GoogleIconButton } from '../../components/common';
+import { Button, Input, GoogleIconButton, AppleIconButton } from '../../components/common';
 import { colors, spacing, typography, textStyles, shadows, semanticBorderRadius } from '@/constants';
 
 const authVideo = require('../../assets/auth-video.mp4');
 
 export default function LoginScreen() {
-  const { signIn, signInWithGoogle, actionLoading } = useAuth();
+  const { signIn, signInWithGoogle, signInWithApple, actionLoading } = useAuth();
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -62,6 +62,14 @@ export default function LoginScreen() {
 
     if (error) {
       Alert.alert('Google Login Failed', error.message);
+    }
+  };
+
+  const handleAppleLogin = async () => {
+    const { error } = await signInWithApple();
+
+    if (error) {
+      Alert.alert('Apple Login Failed', error.message);
     }
   };
 
@@ -143,10 +151,16 @@ export default function LoginScreen() {
                 <View style={styles.dividerLine} />
               </View>
 
-              <GoogleIconButton
-                onPress={handleGoogleLogin}
-                disabled={actionLoading}
-              />
+              <View style={styles.oauthRow}>
+                <GoogleIconButton
+                  onPress={handleGoogleLogin}
+                  disabled={actionLoading}
+                />
+                <AppleIconButton
+                  onPress={handleAppleLogin}
+                  disabled={actionLoading}
+                />
+              </View>
             </View>
           </View>
 
@@ -239,6 +253,11 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing[4],
     color: '#FFFFFF',
     fontSize: typography.fontSize.sm,
+  },
+  oauthRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: spacing[4],
   },
   footer: {
     flexDirection: 'row',
