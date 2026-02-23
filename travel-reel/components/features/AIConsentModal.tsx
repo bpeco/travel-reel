@@ -83,7 +83,7 @@ export function AIConsentModal({
               activeOpacity={0.7}
             >
               <Text style={[styles.privacyLinkText, { color: c.primary }]}>
-                Privacy Policy
+                Learn more in our Privacy Policy
               </Text>
               <ExternalLink size={14} color={c.primary} strokeWidth={2} />
             </TouchableOpacity>
