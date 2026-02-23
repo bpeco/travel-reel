@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Download audio and/or subtitles from a video URL using yt-dlp as a library.
 
-Usage: python3 download_audio.py <url> <output_dir>
+Usage: python3 download_audio.py <url> <output_dir> [cookie_file]
 
 Outputs a single JSON line to stdout:
   Success: {"status": "success", "subtitle_tier": "manual|auto|none",
@@ -46,6 +46,16 @@ class _SilentLogger:
 def classify_error(error_msg: str) -> tuple[str, str]:
     """Classify a yt-dlp error into a type and user-friendly message."""
     msg = str(error_msg).lower()
+
+    # Auth / login / rate-limit errors (check BEFORE generic patterns)
+    if "login required" in msg or "log in" in msg or "authentication" in msg or "cookies" in msg:
+        return "auth_required", "This platform requires authentication. Please try a different reel or try again later"
+
+    if ("not available" in msg or "requested content" in msg) and "instagram" in msg:
+        return "auth_required", "This platform requires authentication. Please try a different reel or try again later"
+
+    if "rate limit" in msg or "rate-limit" in msg or "too many requests" in msg:
+        return "auth_required", "This platform requires authentication. Please try a different reel or try again later"
 
     if "is not a valid url" in msg or "unsupported url" in msg:
         return "invalid_url", "Invalid video URL"
@@ -144,7 +154,14 @@ def pick_best_language(subs_dict: dict) -> str | None:
     return next(iter(subs_dict))
 
 
-def probe_subtitles(url: str) -> dict:
+def add_cookie_opts(opts: dict, cookie_file: str | None) -> dict:
+    """Add cookie file to yt-dlp options if available."""
+    if cookie_file and os.path.isfile(cookie_file):
+        opts["cookiefile"] = cookie_file
+    return opts
+
+
+def probe_subtitles(url: str, cookie_file: str | None = None) -> dict:
     """Probe the URL for subtitle availability without downloading."""
     probe_opts = {
         "quiet": True,
@@ -154,6 +171,7 @@ def probe_subtitles(url: str) -> dict:
         "logger": _SilentLogger(),
         "skip_download": True,
     }
+    add_cookie_opts(probe_opts, cookie_file)
 
     try:
         with yt_dlp.YoutubeDL(probe_opts) as ydl:
@@ -164,12 +182,18 @@ def probe_subtitles(url: str) -> dict:
                 "subtitles": info.get("subtitles") or {},
                 "automatic_captions": info.get("automatic_captions") or {},
             }
+    except yt_dlp.utils.DownloadError as e:
+        # Propagate auth errors instead of swallowing them
+        error_type, message = classify_error(str(e))
+        if error_type == "auth_required":
+            output_error(message, error_type)
+        return {"subtitles": {}, "automatic_captions": {}}
     except Exception:
         # Probe failed — fall back to no subtitles
         return {"subtitles": {}, "automatic_captions": {}}
 
 
-def download_subtitles_only(url: str, output_dir: str, lang: str, auto: bool = False) -> str | None:
+def download_subtitles_only(url: str, output_dir: str, lang: str, auto: bool = False, cookie_file: str | None = None) -> str | None:
     """Download only subtitles (no audio). Returns parsed text or None."""
     output_template = os.path.join(output_dir, "%(id)s.%(ext)s")
 
@@ -184,6 +208,7 @@ def download_subtitles_only(url: str, output_dir: str, lang: str, auto: bool = F
         "subtitleslangs": [lang],
         "subtitlesformat": "vtt/srt/best",
     }
+    add_cookie_opts(sub_opts, cookie_file)
 
     if auto:
         sub_opts["writeautomaticsub"] = True
@@ -210,7 +235,7 @@ def download_subtitles_only(url: str, output_dir: str, lang: str, auto: bool = F
     return text if text.strip() else None
 
 
-def download_audio_file(url: str, output_dir: str) -> str | None:
+def download_audio_file(url: str, output_dir: str, cookie_file: str | None = None) -> str | None:
     """Download audio only. Returns audio path or None."""
     output_template = os.path.join(output_dir, "%(id)s.%(ext)s")
 
@@ -231,6 +256,7 @@ def download_audio_file(url: str, output_dir: str) -> str | None:
         "max_downloads": 1,
         "logger": _SilentLogger(),
     }
+    add_cookie_opts(ydl_opts, cookie_file)
 
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -260,19 +286,23 @@ def download_audio_file(url: str, output_dir: str) -> str | None:
 
 
 def main() -> None:
-    if len(sys.argv) != 3:
+    if len(sys.argv) < 3 or len(sys.argv) > 4:
         output_error(
-            "Usage: download_audio.py <url> <output_dir>", "download_failed"
+            "Usage: download_audio.py <url> <output_dir> [cookie_file]", "download_failed"
         )
 
     url = sys.argv[1]
     output_dir = sys.argv[2]
+    cookie_file = sys.argv[3] if len(sys.argv) == 4 else None
 
     if not os.path.isdir(output_dir):
         output_error(f"Output directory does not exist: {output_dir}", "download_failed")
 
+    if cookie_file and not os.path.isfile(cookie_file):
+        cookie_file = None  # Silently ignore missing cookie file
+
     # Phase 1: Probe for subtitles
-    probe = probe_subtitles(url)
+    probe = probe_subtitles(url, cookie_file)
     manual_subs = probe["subtitles"]
     auto_subs = probe["automatic_captions"]
 
@@ -282,7 +312,7 @@ def main() -> None:
 
     # Tier 1: Manual subtitles available
     if manual_lang:
-        subtitle_text = download_subtitles_only(url, output_dir, manual_lang, auto=False)
+        subtitle_text = download_subtitles_only(url, output_dir, manual_lang, auto=False, cookie_file=cookie_file)
         if subtitle_text:
             output_success(
                 subtitle_tier="manual",
@@ -293,8 +323,8 @@ def main() -> None:
 
     # Tier 2: Auto-generated subtitles available
     if auto_lang:
-        subtitle_text = download_subtitles_only(url, output_dir, auto_lang, auto=True)
-        audio_path = download_audio_file(url, output_dir)
+        subtitle_text = download_subtitles_only(url, output_dir, auto_lang, auto=True, cookie_file=cookie_file)
+        audio_path = download_audio_file(url, output_dir, cookie_file)
 
         if audio_path:
             output_success(
@@ -305,7 +335,7 @@ def main() -> None:
         # If audio download failed, download_audio_file already called output_error
 
     # Tier 3: No subtitles — download audio only (original behavior)
-    audio_path = download_audio_file(url, output_dir)
+    audio_path = download_audio_file(url, output_dir, cookie_file)
     if audio_path:
         output_success(
             subtitle_tier="none",

@@ -3,10 +3,13 @@ import { promisify } from 'util';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
+import { getEnv } from '../config/env';
 
 const execFileAsync = promisify(execFile);
 
 export type SubtitleTier = 'manual' | 'auto' | 'none';
+
+type YtdlpErrorType = 'invalid_url' | 'unavailable' | 'blocked' | 'too_large' | 'download_failed' | 'auth_required';
 
 // Internal types for Python script JSON output
 interface PythonSuccess {
@@ -19,7 +22,7 @@ interface PythonSuccess {
 interface PythonError {
   status: 'error';
   error: string;
-  error_type: 'invalid_url' | 'unavailable' | 'blocked' | 'too_large' | 'download_failed';
+  error_type: YtdlpErrorType;
 }
 
 type PythonResult = PythonSuccess | PythonError;
@@ -29,6 +32,42 @@ export interface DownloadResult {
   subtitleTier: SubtitleTier;
   subtitleText: string | null;
   cleanup: () => Promise<void>;
+}
+
+export class YtdlpError extends Error {
+  public readonly errorType: YtdlpErrorType;
+
+  constructor(message: string, errorType: YtdlpErrorType) {
+    super(message);
+    this.name = 'YtdlpError';
+    this.errorType = errorType;
+  }
+}
+
+// Cookie file path (initialized at startup if env var is set)
+let cookieFilePath: string | null = null;
+
+/**
+ * Decode YTDLP_COOKIES_BASE64 env var and write to a temp file.
+ * Called once at server startup.
+ */
+export function initCookieFile(): void {
+  const env = getEnv();
+  const base64 = env.YTDLP_COOKIES_BASE64;
+  if (!base64) {
+    console.log('[yt-dlp] No YTDLP_COOKIES_BASE64 set — cookies disabled');
+    return;
+  }
+
+  try {
+    const decoded = Buffer.from(base64, 'base64').toString('utf-8');
+    const filePath = path.join(os.tmpdir(), 'ytdlp-cookies.txt');
+    fs.writeFileSync(filePath, decoded, { mode: 0o600 });
+    cookieFilePath = filePath;
+    console.log(`[yt-dlp] Cookie file written to ${filePath} (${decoded.length} bytes)`);
+  } catch (error) {
+    console.error('[yt-dlp] Failed to decode/write cookie file:', error);
+  }
 }
 
 /**
@@ -73,16 +112,21 @@ export async function downloadAudio(url: string): Promise<DownloadResult> {
   try {
     const scriptPath = getScriptPath();
 
+    const args = [scriptPath, url, tmpDir];
+    if (cookieFilePath) {
+      args.push(cookieFilePath);
+    }
+
     const { stdout } = await execFileAsync(
       'python3',
-      [scriptPath, url, tmpDir],
+      args,
       { timeout: 120_000 }
     );
 
     const result: PythonResult = JSON.parse(stdout.trim());
 
     if (result.status === 'error') {
-      throw new Error(result.error);
+      throw new YtdlpError(result.error, result.error_type);
     }
 
     return {
@@ -105,17 +149,22 @@ export async function downloadAudio(url: string): Promise<DownloadResult> {
       // Ignore cleanup errors
     }
 
+    // Re-throw YtdlpError as-is (preserve error type)
+    if (error instanceof YtdlpError) {
+      throw error;
+    }
+
     // If the process crashed, try to parse structured JSON from stdout
     const execError = error as { stdout?: string; stderr?: string };
     if (execError.stdout) {
       try {
         const result: PythonResult = JSON.parse(execError.stdout.trim());
         if (result.status === 'error') {
-          throw new Error(result.error);
+          throw new YtdlpError(result.error, result.error_type);
         }
       } catch (parseError) {
         // stdout wasn't valid JSON, fall through
-        if (parseError instanceof Error && !parseError.message.includes('JSON')) {
+        if (parseError instanceof YtdlpError) {
           throw parseError;
         }
       }

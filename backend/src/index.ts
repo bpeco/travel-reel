@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { buildApp } from './app';
 import { getEnv } from './config/env';
-import { checkYtdlpInstalled } from './services/ytdlp.service';
+import { checkYtdlpInstalled, initCookieFile } from './services/ytdlp.service';
 
 async function main(): Promise<void> {
   // Validate environment
@@ -15,6 +15,9 @@ async function main(): Promise<void> {
     );
     process.exit(1);
   }
+
+  // Initialize yt-dlp cookie file (if configured)
+  initCookieFile();
 
   // Build and start server
   const app = await buildApp();

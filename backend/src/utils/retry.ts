@@ -2,6 +2,7 @@ export interface RetryOptions {
   maxAttempts: number;
   baseDelayMs: number;
   maxDelayMs: number;
+  shouldRetry?: (error: Error) => boolean;
 }
 
 const DEFAULT_OPTIONS: RetryOptions = {
@@ -23,6 +24,7 @@ export async function withRetry<T>(
     } catch (error) {
       lastError = error instanceof Error ? error : new Error(String(error));
 
+      if (opts.shouldRetry && !opts.shouldRetry(lastError)) break;
       if (attempt === opts.maxAttempts) break;
 
       const delay = Math.min(

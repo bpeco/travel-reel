@@ -21,7 +21,7 @@ import {
   getLocationsFromReel,
   getTripDestination,
 } from '../services/supabase.service';
-import { downloadAudio, SubtitleTier } from '../services/ytdlp.service';
+import { downloadAudio, YtdlpError, SubtitleTier } from '../services/ytdlp.service';
 import { transcribeAudio } from '../services/whisper.service';
 import { classifyReel, ReelType } from '../services/classification.service';
 import { extractLocations, ExtractedDestinationItem } from '../services/location-extraction.service';
@@ -194,7 +194,12 @@ async function processReel(
 
     const { audioPath, subtitleTier, subtitleText, cleanup } = await withRetry(
       () => downloadAudio(url),
-      { maxAttempts: 3, baseDelayMs: 2000 }
+      {
+        maxAttempts: 3,
+        baseDelayMs: 2000,
+        shouldRetry: (error) =>
+          !(error instanceof YtdlpError && error.errorType === 'auth_required'),
+      }
     );
 
     try {

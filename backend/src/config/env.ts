@@ -8,6 +8,8 @@ const envSchema = z.object({
   OPENAI_API_KEY: z.string().min(1),
   GOOGLE_PLACES_API_KEY: z.string().min(1),
   DISABLE_REEL_LIMIT: z.coerce.boolean().default(false),
+  // yt-dlp cookies for Instagram/TikTok auth (base64-encoded Netscape cookies file)
+  YTDLP_COOKIES_BASE64: z.string().optional(),
   // Apple Sign-In credentials (optional — only required when Apple OAuth is configured)
   APPLE_TEAM_ID: z.string().optional(),
   APPLE_CLIENT_ID: z.string().optional(),
