@@ -590,6 +590,20 @@ export async function getRecommendedStart(
   return data?.recommended_start_location ?? null;
 }
 
+/**
+ * Check if a user has granted AI data sharing consent.
+ */
+export async function checkAIConsent(userId: string): Promise<boolean> {
+  const { data, error } = await getSupabase()
+    .from('profiles')
+    .select('ai_data_consent_at')
+    .eq('id', userId)
+    .single();
+
+  if (error) throw new Error(`Failed to check AI consent: ${error.message}`);
+  return data.ai_data_consent_at != null;
+}
+
 /** Reset client (for testing) */
 export function resetSupabaseClient(): void {
   _supabase = null;

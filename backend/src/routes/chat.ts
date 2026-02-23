@@ -1,11 +1,21 @@
 import { FastifyInstance } from 'fastify';
 import { authMiddleware } from '../middleware/auth';
+import { checkAIConsent } from '../services/supabase.service';
 
 const PYTHON_SERVICE_URL = process.env.PYTHON_SERVICE_URL || 'http://localhost:3001';
 
 export async function chatRoute(app: FastifyInstance): Promise<void> {
   app.post('/chat', { preHandler: authMiddleware }, async (request, reply) => {
     try {
+      // Check AI data sharing consent
+      const userId = (request as any).userId;
+      const hasConsent = await checkAIConsent(userId);
+      if (!hasConsent) {
+        return reply.status(403).send({
+          error: 'CONSENT_REQUIRED',
+        });
+      }
+
       const proxyResponse = await fetch(`${PYTHON_SERVICE_URL}/chat`, {
         method: 'POST',
         headers: {

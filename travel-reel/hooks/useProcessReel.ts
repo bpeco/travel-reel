@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback } from 'react';
 import { api } from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
 import { JobStatusResponse } from '../types/api.types';
 
 interface UseProcessReelState {
@@ -19,6 +20,9 @@ function getUserFriendlyError(status: number, errorMessage: string): string {
     case 409:
       return 'This reel is already in your trip';
     case 403:
+      if (errorMessage === 'CONSENT_REQUIRED') {
+        return 'Please accept AI data sharing to process reels';
+      }
       return 'Access denied - trip not found or not yours';
     case 400:
       return 'Invalid URL. Please check and try again';
@@ -30,6 +34,8 @@ function getUserFriendlyError(status: number, errorMessage: string): string {
 }
 
 export function useProcessReel() {
+  const { hasAIConsent, showAIConsentModal } = useAuth();
+
   const [state, setState] = useState<UseProcessReelState>({
     jobId: null,
     jobStatus: null,
@@ -85,6 +91,11 @@ export function useProcessReel() {
       tripId: string,
       userId: string
     ): Promise<string | null> => {
+      if (!hasAIConsent) {
+        showAIConsentModal();
+        return null;
+      }
+
       setState((prev) => ({
         ...prev,
         isSubmitting: true,
@@ -115,7 +126,7 @@ export function useProcessReel() {
 
       return data.jobId;
     },
-    []
+    [hasAIConsent, showAIConsentModal]
   );
 
   const reset = useCallback(() => {

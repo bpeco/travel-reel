@@ -20,6 +20,7 @@ interface AuthState {
   profile: Profile | null;
   initialized: boolean;
   actionLoading: boolean;
+  aiConsentModalVisible: boolean;
 }
 
 interface AuthActions {
@@ -34,6 +35,10 @@ interface AuthActions {
   refreshProfile: () => Promise<void>;
   deleteAccount: () => Promise<void>;
   isPasswordRecovery: boolean;
+  hasAIConsent: boolean;
+  showAIConsentModal: () => void;
+  hideAIConsentModal: () => void;
+  grantAIConsent: () => Promise<void>;
 }
 
 export type UseAuthReturn = AuthState & AuthActions;
@@ -47,6 +52,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     profile: null,
     initialized: false,
     actionLoading: false,
+    aiConsentModalVisible: false,
   });
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
 
@@ -479,6 +485,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const hasAIConsent = state.profile?.ai_data_consent_at != null;
+
+  const showAIConsentModal = useCallback(() => {
+    setState((prev) => ({ ...prev, aiConsentModalVisible: true }));
+  }, []);
+
+  const hideAIConsentModal = useCallback(() => {
+    setState((prev) => ({ ...prev, aiConsentModalVisible: false }));
+  }, []);
+
+  const grantAIConsent = useCallback(async () => {
+    if (!state.user) return;
+
+    const { error } = await supabase
+      .from('profiles')
+      .update({ ai_data_consent_at: new Date().toISOString() })
+      .eq('id', state.user.id);
+
+    if (error) {
+      console.error('Error granting AI consent:', error);
+      throw error;
+    }
+
+    await refreshProfile();
+    setState((prev) => ({ ...prev, aiConsentModalVisible: false }));
+  }, [state.user, refreshProfile]);
+
   const value: UseAuthReturn = {
     ...state,
     signUp,
@@ -492,6 +525,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshProfile,
     deleteAccount,
     isPasswordRecovery,
+    hasAIConsent,
+    showAIConsentModal,
+    hideAIConsentModal,
+    grantAIConsent,
   };
 
   return (

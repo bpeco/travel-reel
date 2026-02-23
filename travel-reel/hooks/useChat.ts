@@ -2,6 +2,7 @@ import { useState, useCallback, useRef } from 'react';
 import { useAudioPlayer } from 'expo-audio';
 import { ChatMessage, PendingAction, ActionState, TripContext, ChatResponse } from '../types/chat.types';
 import { api } from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
 
 interface UseChatReturn {
   messages: ChatMessage[];
@@ -23,6 +24,7 @@ function generateId(): string {
 }
 
 export function useChat(): UseChatReturn {
+  const { hasAIConsent, showAIConsentModal } = useAuth();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -34,6 +36,11 @@ export function useChat(): UseChatReturn {
   const sendMessage = useCallback(
     async (text: string) => {
       if (!text.trim() || loading) return;
+
+      if (!hasAIConsent) {
+        showAIConsentModal();
+        return;
+      }
 
       const userMessage: ChatMessage = {
         id: generateId(),
@@ -97,13 +104,18 @@ export function useChat(): UseChatReturn {
         setLoading(false);
       }
     },
-    [loading, sessionId, tripContext]
+    [loading, sessionId, tripContext, hasAIConsent, showAIConsentModal]
   );
 
   const confirmAction = useCallback(
     async (confirmed: boolean) => {
       const action = pendingActionRef.current;
       if (!action || !sessionId) return;
+
+      if (!hasAIConsent) {
+        showAIConsentModal();
+        return;
+      }
 
       const newState: ActionState = confirmed ? 'confirmed' : 'cancelled';
 
@@ -148,7 +160,7 @@ export function useChat(): UseChatReturn {
         setLoading(false);
       }
     },
-    [sessionId]
+    [sessionId, hasAIConsent, showAIConsentModal]
   );
 
   const dismissPendingAction = useCallback(() => {

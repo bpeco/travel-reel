@@ -4,6 +4,14 @@ import { api } from '../services/api';
 
 jest.mock('../services/api');
 
+const mockShowAIConsentModal = jest.fn();
+jest.mock('../contexts/AuthContext', () => ({
+  useAuth: jest.fn(() => ({
+    hasAIConsent: true,
+    showAIConsentModal: mockShowAIConsentModal,
+  })),
+}));
+
 const mockApi = api as jest.Mocked<typeof api>;
 
 describe('useProcessReel', () => {
@@ -269,6 +277,51 @@ describe('useProcessReel', () => {
       expect(mockApi.getJobStatus.mock.calls.length).toBe(callsBefore);
     });
 
+  });
+
+  describe('consent gating', () => {
+    it('returns null and shows consent modal when no AI consent', async () => {
+      const { useAuth } = require('../contexts/AuthContext');
+      (useAuth as jest.Mock).mockReturnValue({
+        hasAIConsent: false,
+        showAIConsentModal: mockShowAIConsentModal,
+      });
+
+      const { result } = renderHook(() => useProcessReel());
+
+      let jobId: string | null = null;
+      await act(async () => {
+        jobId = await result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1', 'user-1');
+      });
+
+      expect(jobId).toBeNull();
+      expect(mockShowAIConsentModal).toHaveBeenCalled();
+      expect(mockApi.processReel).not.toHaveBeenCalled();
+
+      // Restore
+      (useAuth as jest.Mock).mockReturnValue({
+        hasAIConsent: true,
+        showAIConsentModal: mockShowAIConsentModal,
+      });
+    });
+
+    it('shows consent-specific error for 403 CONSENT_REQUIRED from backend', async () => {
+      mockApi.processReel.mockResolvedValue({
+        data: null,
+        error: 'CONSENT_REQUIRED',
+        status: 403,
+      });
+
+      const { result } = renderHook(() => useProcessReel());
+
+      await act(async () => {
+        await result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1', 'user-1');
+      });
+
+      expect(result.current.submitError).toBe(
+        'Please accept AI data sharing to process reels'
+      );
+    });
   });
 
   describe('reset', () => {

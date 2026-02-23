@@ -6,6 +6,7 @@ import {
   checkMonthlyLimit,
   validateTripOwnership,
   checkReelExistsInTrip,
+  checkAIConsent,
   createReel,
   linkReelToTrip,
   updateReelStatus,
@@ -41,6 +42,14 @@ export async function processReelRoute(app: FastifyInstance): Promise<void> {
     }
 
     const { url, tripId, userId } = parseResult.data;
+
+    // Check AI data sharing consent
+    const hasConsent = await checkAIConsent(userId);
+    if (!hasConsent) {
+      return reply.status(403).send({
+        error: 'CONSENT_REQUIRED',
+      });
+    }
 
     // Check rejected URL cache
     const rejected = await checkRejectedUrl(url);

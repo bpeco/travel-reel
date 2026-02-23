@@ -77,7 +77,7 @@ export default function ItineraryScreen() {
   const systemColorScheme = useColorScheme() ?? 'light';
   const c = colors[systemColorScheme];
 
-  const { user } = useAuth();
+  const { user, hasAIConsent, showAIConsentModal } = useAuth();
   const { itinerary, loading, error, fetchItinerary, silentRefetch, addStop, removeStop, reorderStops } = useItinerary();
   const chat = useChat();
   const { pendingReel, clearPending, updateDayStops } = usePendingItinerary();
@@ -1327,7 +1327,10 @@ export default function ItineraryScreen() {
         {!editMode && scoutState === 'closed' && (
           <FloatingActionBar
             onMapsPress={handleOpenInGoogleMaps}
-            onScoutPress={() => setScoutState('open')}
+            onScoutPress={() => {
+              if (!hasAIConsent) { showAIConsentModal(); return; }
+              setScoutState('open');
+            }}
             onDisabledMapsPress={triggerShake}
             disabled={googleMapsDisabled}
           />
@@ -1336,7 +1339,10 @@ export default function ItineraryScreen() {
         {/* Scout Minimized Pill */}
         {!editMode && scoutState === 'minimized' && (
           <ScoutMinimizedPill
-            onPress={() => setScoutState('open')}
+            onPress={() => {
+              if (!hasAIConsent) { showAIConsentModal(); return; }
+              setScoutState('open');
+            }}
             messageCount={chat.messages.length}
           />
         )}

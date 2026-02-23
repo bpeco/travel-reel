@@ -133,7 +133,7 @@
     <!-- Header -->
     <div class="header">
       <h1>Privacy Policy</h1>
-      <p>Last updated: February 16, 2026</p>
+      <p>Last updated: February 23, 2026</p>
     </div>
 
     <div class="section">
@@ -165,14 +165,33 @@
     </div>
 
     <div class="section">
-      <h2>Third-Party Services</h2>
-      <p>We use the following third-party services to operate Reelify:</p>
+      <h2>Third-Party AI Services &amp; Data Sharing</h2>
+      <p>Reelify uses the following third-party AI and platform services to operate its core features. The table below describes exactly what data leaves your device and to whom it is sent.</p>
       <ul>
-        <li><strong>Supabase:</strong> Authentication and database storage</li>
-        <li><strong>OpenAI:</strong> Audio transcription and AI-powered place extraction</li>
-        <li><strong>Google Places API:</strong> Location geocoding and place search</li>
+        <li><strong>Supabase:</strong> Authentication and database storage. Your account credentials, trips, itineraries, and saved places are stored here.</li>
+        <li>
+          <strong>OpenAI Whisper API (transcription):</strong> When you submit a reel URL, the audio track extracted from that reel is sent to OpenAI's Whisper API to produce a text transcript. No personal information — your email address, display name, or account ID — is included in this request. OpenAI's privacy policy applies: <a href="https://openai.com/privacy/" target="_blank" rel="noopener noreferrer">https://openai.com/privacy/</a>.
+        </li>
+        <li>
+          <strong>OpenAI gpt-4o-mini (location extraction &amp; Scout AI):</strong> The transcript produced above, and messages you send to the Scout AI chat assistant, are sent to OpenAI's gpt-4o-mini model. This is used to identify travel locations from reel content and to power conversational trip planning. No personal information (email, name, or account ID) is ever included in these requests. The same OpenAI privacy policy linked above applies.
+        </li>
+        <li>
+          <strong>Google Places API (geocoding &amp; place search):</strong> Location names extracted from reels, and search queries you type in the location search modal, are sent to Google Places API to resolve coordinates and place details. No personal information is included in these requests. Google's privacy policy applies: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">https://policies.google.com/privacy</a>.
+        </li>
       </ul>
-      <p>These services have their own privacy policies governing their use of your data.</p>
+      <p>We never send your email address, display name, account ID, or any other personally identifiable information to OpenAI or Google as part of AI processing requests.</p>
+    </div>
+
+    <div class="section">
+      <h2>AI Feature Consent</h2>
+      <p>Before Reelify sends any reel audio or chat messages to third-party AI services, the app presents an explicit in-app consent prompt that explains:</p>
+      <ul>
+        <li>Which data will be shared (reel audio, transcripts, chat messages, location names)</li>
+        <li>Which third parties will receive that data (OpenAI, Google)</li>
+        <li>That no personal account information is shared with AI providers</li>
+      </ul>
+      <p>You may decline consent. If you do, you can still use Reelify's non-AI features, including creating and managing trips, building itineraries manually, and saving places. AI-powered features (reel processing and Scout AI chat) will be unavailable until consent is granted.</p>
+      <p>Your current consent status is visible and can be changed at any time in the <strong>Profile</strong> tab under <strong>Settings</strong>.</p>
     </div>
 
     <div class="section">

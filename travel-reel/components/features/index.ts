@@ -22,6 +22,7 @@ export { StatsCards } from './StatsCards';
 export { ItineraryStatsBar } from './ItineraryStatsBar';
 export { AddStopButton } from './AddStopButton';
 export { ConfirmItineraryModal } from './ConfirmItineraryModal';
+export { AIConsentModal } from './AIConsentModal';
 export { AnimatedSplash } from './AnimatedSplash';
 export { BoardingPassCard } from './BoardingPassCard';
 export { CollapsibleDayCard } from './CollapsibleDayCard';

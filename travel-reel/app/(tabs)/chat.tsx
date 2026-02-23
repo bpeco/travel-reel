@@ -40,6 +40,7 @@ import {
 } from '@/constants';
 import { ChatBubble } from '../../components/features/ChatBubble';
 import { useChat } from '../../hooks/useChat';
+import { useAuth } from '../../contexts/AuthContext';
 import { ChatMessage } from '../../types/chat.types';
 
 // ===== QUICK PROMPTS =====
@@ -65,10 +66,18 @@ export default function ChatScreen() {
     confirmAction,
   } = useChat();
 
+  const { hasAIConsent, showAIConsentModal } = useAuth();
   const posthog = usePostHog();
   const [inputText, setInputText] = useState('');
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
   const sendSound = useAudioPlayer(require('../../assets/sounds/send_message.mp3'));
+
+  // Show consent modal when chat screen mounts without consent
+  useEffect(() => {
+    if (!hasAIConsent) {
+      showAIConsentModal();
+    }
+  }, [hasAIConsent, showAIConsentModal]);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {

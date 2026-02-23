@@ -2,13 +2,13 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Mail, BarChart3, User, Pencil, Check, X } from 'lucide-react-native';
+import { Mail, BarChart3, User, Pencil, Check, X, ShieldCheck } from 'lucide-react-native';
 import { colors, spacing, typography, borderRadius, textStyles } from '@/constants';
 import { useAuth } from '../../contexts/AuthContext';
 import { Button, Card } from '../../components/common';
 
 export default function ProfileScreen() {
-  const { user, profile, signOut, updateDisplayName, deleteAccount, actionLoading } = useAuth();
+  const { user, profile, signOut, updateDisplayName, deleteAccount, actionLoading, hasAIConsent, showAIConsentModal } = useAuth();
 
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState('');
@@ -192,6 +192,21 @@ export default function ProfileScreen() {
                 {profile?.reels_processed_this_month || 0} reels
               </Text>
             </View>
+
+            <View style={styles.divider} />
+
+            <Pressable
+              style={styles.infoRow}
+              onPress={hasAIConsent ? undefined : showAIConsentModal}
+            >
+              <View style={styles.infoLabelContainer}>
+                <ShieldCheck size={16} color={hasAIConsent ? colors.light.primary : colors.light.mutedForeground} />
+                <Text style={styles.infoLabel}>AI Data Sharing</Text>
+              </View>
+              <Text style={[styles.infoValue, hasAIConsent && { color: colors.light.primary }]}>
+                {hasAIConsent ? 'Enabled' : 'Not Enabled'}
+              </Text>
+            </Pressable>
           </Card.Content>
         </Card>
 

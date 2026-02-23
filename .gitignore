@@ -2,6 +2,9 @@
 .DS_Store
 Thumbs.db
 
+# Google Service Account
+*.gserviceaccount.json
+
 # Python cache
 __pycache__/
 *.pyc

@@ -2,11 +2,28 @@ import { renderHook, act } from '@testing-library/react-native';
 import { useChat } from '../hooks/useChat';
 import { api } from '../services/api';
 
+// Mock expo-audio
+jest.mock('expo-audio', () => ({
+  useAudioPlayer: jest.fn(() => ({
+    play: jest.fn(),
+    pause: jest.fn(),
+    seekTo: jest.fn(),
+  })),
+}));
+
 // Mock the API
 jest.mock('../services/api', () => ({
   api: {
     sendChatMessage: jest.fn(),
   },
+}));
+
+const mockShowAIConsentModal = jest.fn();
+jest.mock('../contexts/AuthContext', () => ({
+  useAuth: jest.fn(() => ({
+    hasAIConsent: true,
+    showAIConsentModal: mockShowAIConsentModal,
+  })),
 }));
 
 const mockApi = api as jest.Mocked<typeof api>;
@@ -217,5 +234,31 @@ describe('useChat', () => {
         tripContext: { tripId: 'trip-1', tripName: 'Florence' },
       })
     );
+  });
+
+  describe('consent gating', () => {
+    it('should not send message and show consent modal when no AI consent', async () => {
+      const { useAuth } = require('../contexts/AuthContext');
+      (useAuth as jest.Mock).mockReturnValue({
+        hasAIConsent: false,
+        showAIConsentModal: mockShowAIConsentModal,
+      });
+
+      const { result } = renderHook(() => useChat());
+
+      await act(async () => {
+        await result.current.sendMessage('Hello');
+      });
+
+      expect(mockShowAIConsentModal).toHaveBeenCalled();
+      expect(mockApi.sendChatMessage).not.toHaveBeenCalled();
+      expect(result.current.messages).toEqual([]);
+
+      // Restore
+      (useAuth as jest.Mock).mockReturnValue({
+        hasAIConsent: true,
+        showAIConsentModal: mockShowAIConsentModal,
+      });
+    });
   });
 });

@@ -153,6 +153,8 @@ export type Database = {
       }
       profiles: {
         Row: {
+          ai_data_consent_at: string | null
+          apple_refresh_token: string | null
           created_at: string | null
           deleted_at: string | null
           display_name: string | null
@@ -166,6 +168,8 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
+          ai_data_consent_at?: string | null
+          apple_refresh_token?: string | null
           created_at?: string | null
           deleted_at?: string | null
           display_name?: string | null
@@ -179,6 +183,8 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          ai_data_consent_at?: string | null
+          apple_refresh_token?: string | null
           created_at?: string | null
           deleted_at?: string | null
           display_name?: string | null

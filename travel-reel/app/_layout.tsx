@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ShareIntentProvider, useShareIntent } from 'expo-share-intent';
 import { isValidReelUrl } from '../utils/url-validation';
 import { TripPickerModal } from '../components/features/TripPickerModal';
+import { AIConsentModal } from '../components/features/AIConsentModal';
 import { AnimatedSplash } from '../components/features/AnimatedSplash';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import {
@@ -36,7 +37,7 @@ SplashScreen.preventAutoHideAsync();
 const ONBOARDING_KEY = '@reelify_has_seen_onboarding';
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { user, initialized, isPasswordRecovery } = useAuth();
+  const { user, initialized, isPasswordRecovery, hasAIConsent, aiConsentModalVisible, showAIConsentModal, hideAIConsentModal, grantAIConsent } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
@@ -97,6 +98,8 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   const { shareIntent, resetShareIntent } = useShareIntent();
   const [showTripPicker, setShowTripPicker] = useState(false);
   const [pendingShareUrl, setPendingShareUrl] = useState<string | null>(null);
+  const [consentLoading, setConsentLoading] = useState(false);
+  const pendingShareNav = useRef<{ tripId: string; tripName: string } | null>(null);
 
   useEffect(() => {
     if (!initialized || !user) return;
@@ -115,6 +118,11 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   const handleTripSelect = useCallback((tripId: string, tripName: string) => {
     setShowTripPicker(false);
     if (pendingShareUrl) {
+      if (!hasAIConsent) {
+        pendingShareNav.current = { tripId, tripName };
+        showAIConsentModal();
+        return;
+      }
       router.push({
         pathname: '/processing',
         params: { tripId, tripName, url: pendingShareUrl },
@@ -122,7 +130,32 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
       setPendingShareUrl(null);
       resetShareIntent();
     }
-  }, [pendingShareUrl, router, resetShareIntent]);
+  }, [pendingShareUrl, router, resetShareIntent, hasAIConsent, showAIConsentModal]);
+
+  // Resume share navigation after consent is granted
+  useEffect(() => {
+    if (hasAIConsent && pendingShareNav.current && pendingShareUrl) {
+      const { tripId, tripName } = pendingShareNav.current;
+      pendingShareNav.current = null;
+      router.push({
+        pathname: '/processing',
+        params: { tripId, tripName, url: pendingShareUrl },
+      });
+      setPendingShareUrl(null);
+      resetShareIntent();
+    }
+  }, [hasAIConsent]);
+
+  const handleConsentAccept = useCallback(async () => {
+    setConsentLoading(true);
+    try {
+      await grantAIConsent();
+    } catch {
+      // Error logged in grantAIConsent
+    } finally {
+      setConsentLoading(false);
+    }
+  }, [grantAIConsent]);
 
   const handleTripPickerClose = useCallback(() => {
     setShowTripPicker(false);
@@ -154,6 +187,12 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
         onClose={handleTripPickerClose}
         onCreateNew={handleCreateNewTrip}
         reelUrl={pendingShareUrl ?? undefined}
+      />
+      <AIConsentModal
+        visible={aiConsentModalVisible}
+        onAccept={handleConsentAccept}
+        onDecline={hideAIConsentModal}
+        loading={consentLoading}
       />
     </>
   );
