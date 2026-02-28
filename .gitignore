@@ -31,3 +31,6 @@ dist/
 
 *.txt
 *.log
+
+# Claude Code worktrees
+.claude/worktrees/

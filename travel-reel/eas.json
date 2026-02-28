@@ -9,7 +9,12 @@
       "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api-node-staging.up.railway.app",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://nwddgqwahaumaxbycbxm.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im53ZGRncXdhaGF1bWF4YnljYnhtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzIzMTQwMjksImV4cCI6MjA4Nzg5MDAyOX0.lja4vDmTcSvhXw1ZC2dv6Wi_gKhWbUKd_cHYRz0E8VM"
+      }
     },
     "production": {
       "autoIncrement": true,
