@@ -177,7 +177,7 @@ async def chat(
                 detail="Message is required when not confirming an action",
             )
 
-        guardrail_result = run_input_guardrails(body.message)
+        guardrail_result = await run_input_guardrails(body.message)
         if not guardrail_result.passed:
             log_audit(
                 "guardrail_blocked",
@@ -186,11 +186,12 @@ async def chat(
                 detail={"failedCheck": guardrail_result.failed_check},
             )
 
-            deflection = (
-                "I'm your travel assistant! I can help with trip planning, finding places, and managing your itineraries. What travel plans can I help with?"
-                if guardrail_result.failed_check == "topic_boundary"
-                else "I'm here to help with your travel plans! What destinations or trips would you like to explore?"
-            )
+            if guardrail_result.failed_check == "harmful_content":
+                deflection = "I can only help with travel-related topics. Would you like help planning a trip or managing your itineraries?"
+            elif guardrail_result.failed_check == "topic_boundary":
+                deflection = "I'm your travel assistant! I can help with trip planning, finding places, and managing your itineraries. What travel plans can I help with?"
+            else:
+                deflection = "I'm here to help with your travel plans! What destinations or trips would you like to explore?"
 
             await session_manager.add_messages(session.id, [
                 HumanMessage(content=body.message),
