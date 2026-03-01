@@ -26,6 +26,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
+      NSPhotoLibraryUsageDescription:
+        'Your photo library is used to set a cover image for your trips, such as a photo from your travel destination.',
     },
   },
   android: {

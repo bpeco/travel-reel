@@ -44,16 +44,22 @@ Before marking any feature that involves DB changes as complete, verify:
 main (production - auto-deploys to Railway production)
   |
   +-- staging (auto-deploys to Railway staging)
-  +-- feature/xyz (development branches, merge to staging to test, then to main)
+  +-- feature/xyz (development branches)
   +-- fix/xyz (bugfix branches)
 ```
 
 **Workflow:**
-1. Create feature branch from `main`
+1. Create feature branch from `main`: `git checkout -b feature/mi-feature`
 2. Develop and test locally
-3. Merge to `staging` to test in staging environment
-4. Create PR to `main` for production release
-5. Merge PR to `main` -> auto-deploy to production
+3. Merge to `staging` to test in staging environment:
+   `git checkout staging && git merge feature/mi-feature && git push`
+4. Railway auto-deploys to staging, test the feature
+5. When ready for production:
+   `git checkout main && git merge feature/mi-feature && git push`
+6. Railway auto-deploys to production
+
+**If staging gets messy**, reset it to main:
+`git checkout staging && git reset --hard main && git push --force`
 
 ## Important Rules
 
