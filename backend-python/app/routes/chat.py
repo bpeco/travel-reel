@@ -11,7 +11,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 
 from app.agent.actions import execute_confirmed_action
 from app.agent.graph import graph
-from app.agent.guardrails import log_audit, run_input_guardrails
+from app.agent.guardrails import generate_deflection_message, log_audit, run_input_guardrails
 from app.agent.rate_limiter import chat_rate_limiter
 from app.agent.session import session_manager
 from app.middleware.auth import get_current_user_id
@@ -186,12 +186,11 @@ async def chat(
                 detail={"failedCheck": guardrail_result.failed_check},
             )
 
-            if guardrail_result.failed_check == "harmful_content":
-                deflection = "I can only help with travel-related topics. Would you like help planning a trip or managing your itineraries?"
-            elif guardrail_result.failed_check == "topic_boundary":
-                deflection = "I'm your travel assistant! I can help with trip planning, finding places, and managing your itineraries. What travel plans can I help with?"
-            else:
-                deflection = "I'm here to help with your travel plans! What destinations or trips would you like to explore?"
+            deflection = await generate_deflection_message(
+                guardrail_result.failed_check,
+                body.message,
+                session.messages,
+            )
 
             await session_manager.add_messages(session.id, [
                 HumanMessage(content=body.message),

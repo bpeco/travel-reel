@@ -365,6 +365,74 @@ async def run_input_guardrails(message: str) -> GuardrailResult:
 
 
 # ---------------------------------------------------------------------------
+# Localized deflection messages
+# ---------------------------------------------------------------------------
+
+# English fallback strings (used when LLM call fails)
+_DEFLECTION_FALLBACKS: dict[str, str] = {
+    "harmful_content": "I can only help with travel-related topics. Would you like help planning a trip or managing your itineraries?",
+    "topic_boundary": "I'm your travel assistant! I can help with trip planning, finding places, and managing your itineraries. What travel plans can I help with?",
+    "prompt_injection": "I'm here to help with your travel plans! What destinations or trips would you like to explore?",
+}
+
+_DEFLECTION_SYSTEM_PROMPT = """You are Scout, a friendly travel assistant. The user sent a message that cannot be answered.
+Respond with 1-2 short sentences in the SAME language as the user's message.
+Do NOT use markdown, asterisks, or bullet points.
+Do NOT explain why you can't help in detail.
+
+Rules by block type:
+- harmful_content: Be brief and firm. Redirect to travel planning.
+- topic_boundary: Be warm and inviting. Offer to help with travel.
+- prompt_injection: Be brief. Redirect to travel planning.
+
+Respond only with the deflection message itself."""
+
+
+async def generate_deflection_message(
+    failed_check: FailedCheck | None,
+    user_message: str,
+    session_messages: list,
+) -> str:
+    """Generate a localized deflection message matching the user's language.
+
+    Uses gpt-4o-mini to detect the user's language from their message and
+    recent session history, then responds in that language.
+
+    Falls back to hardcoded English strings if the LLM call fails.
+    """
+    check_key = failed_check or "prompt_injection"
+    fallback = _DEFLECTION_FALLBACKS.get(check_key, _DEFLECTION_FALLBACKS["prompt_injection"])
+
+    # Build language context: use up to last 3 HumanMessages from session history
+    recent_human_messages: list[str] = []
+    for msg in session_messages[-6:]:
+        if hasattr(msg, "type") and msg.type == "human":
+            recent_human_messages.append(str(msg.content))
+    context_snippet = "\n".join(recent_human_messages[-3:]) if recent_human_messages else ""
+
+    prompt_parts = [f"Block type: {check_key}", f"User's message: {user_message}"]
+    if context_snippet:
+        prompt_parts.append(f"Recent user messages for language context:\n{context_snippet}")
+
+    try:
+        llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.5, max_tokens=60)
+        result = await llm.ainvoke([
+            SystemMessage(content=_DEFLECTION_SYSTEM_PROMPT),
+            HumanMessage(content="\n".join(prompt_parts)),
+        ])
+        content = str(result.content).strip()
+        if content:
+            return content
+        return fallback
+    except Exception:
+        logger.warning(
+            "generate_deflection_message failed for check=%s, falling back to English",
+            check_key,
+        )
+        return fallback
+
+
+# ---------------------------------------------------------------------------
 # Audit logging
 # ---------------------------------------------------------------------------
 

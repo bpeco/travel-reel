@@ -105,7 +105,37 @@ Added validation in `location-extraction.service.ts` after LLM returns function 
 - Added `test_summarization_triggers_at_25_messages` — verifies summarization triggers when exceeding 25 messages
 - Added `test_summarization_preserves_ids` — verifies prompt includes instructions to preserve UUIDs and names
 - Added `test_confirm_action_bypasses_rate_limit` — verifies confirmAction bypasses chat rate limit when exhausted
-- All 79 tests pass (including new tests for session improvements)
+- All 103 tests pass (including guardrail deflection message tests)
+
+## Scout AI Localized Deflection Messages (2026-03-01)
+
+### Feature
+- Guardrail deflection responses now match the user's language instead of always returning hardcoded English
+- Spanish user gets Spanish deflection, French user gets French deflection, etc.
+
+### Implementation
+- Added `generate_deflection_message(failed_check, user_message, session_messages)` async function to `backend-python/app/agent/guardrails.py`
+- Uses `gpt-4o-mini` with `temperature=0.5`, `max_tokens=60`
+- Language detected from `user_message` (primary) and up to last 3 HumanMessages from session history
+- System prompt instructs: same language as user, warm/brief (1-2 sentences), no markdown, redirect to travel
+- Block-type-aware tone: harmful_content → firm+brief; topic_boundary → warmer/inviting; prompt_injection → brief+redirect
+- `chat.py` now calls `generate_deflection_message()` instead of inline hardcoded strings
+- English fallbacks stored in `_DEFLECTION_FALLBACKS` dict — used when LLM call fails or returns empty string
+- Empty LLM response also triggers fallback (guard against whitespace-only responses)
+
+### Key Design Decision: Session Messages for Language Context
+- Pass last 6 messages from session, filter to HumanMessages only, use last 3
+- Avoids sending AIMessage content (English) as false language signal
+- Type check: `hasattr(msg, "type") and msg.type == "human"` — works for LangChain BaseMessage subtypes
+
+### Test Coverage Added (TestGenerateDeflectionMessage, 7 tests)
+- `test_returns_llm_response_when_successful` — LLM response returned, correct model/params used
+- `test_falls_back_to_english_on_llm_failure` — exception → fallback
+- `test_falls_back_for_harmful_content_check` — per-check fallback correctness
+- `test_falls_back_for_prompt_injection_check` — per-check fallback correctness
+- `test_falls_back_for_none_check` — None failed_check → prompt_injection fallback
+- `test_falls_back_on_empty_llm_response` — empty string → fallback
+- `test_includes_session_messages_as_language_context` — HumanMessages appear in LLM prompt
 
 ## Testing Recommendations
 - Verify LLM returns valid location names from the extracted list
