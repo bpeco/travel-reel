@@ -71,7 +71,7 @@ async def get_trip_with_itineraries(trip_id: str, user_id: str) -> dict[str, Any
         .execute()
     )
 
-    if not trip_result.data:
+    if not trip_result or not trip_result.data:
         raise ValueError("Trip not found or access denied")
 
     # Fetch itineraries
@@ -141,7 +141,7 @@ async def get_itinerary_with_stops(itinerary_id: str, user_id: str) -> dict[str,
         .execute()
     )
 
-    if not itin_result.data:
+    if not itin_result or not itin_result.data:
         raise ValueError("Itinerary not found")
 
     trip_data = itin_result.data.get("trips", {})
@@ -248,7 +248,7 @@ async def get_day_id_by_number(itinerary_id: str, day_number: int) -> str | None
         .execute()
     )
 
-    if not result.data:
+    if not result or not result.data:
         return None
 
     return result.data["id"]
@@ -269,7 +269,7 @@ async def get_first_day_id(itinerary_id: str) -> str | None:
         .execute()
     )
 
-    if not result.data:
+    if not result or not result.data:
         return None
 
     return result.data["id"]
@@ -323,7 +323,7 @@ async def validate_stop_in_itinerary(stop_id: str, itinerary_id: str) -> dict[st
         .execute()
     )
 
-    if not result.data:
+    if not result or not result.data:
         return {
             "valid": False,
             "error": f'Stop not found for ID "{stop_id}" in this itinerary. Use get_itinerary_details to find valid stop IDs.',
@@ -411,7 +411,7 @@ async def get_trip_places(trip_id: str, user_id: str, category: str | None = Non
         .maybe_single()
         .execute()
     )
-    if not trip_result.data:
+    if not trip_result or not trip_result.data:
         raise ValueError("Trip not found or access denied")
 
     # Fetch places with location data
@@ -466,7 +466,7 @@ async def get_saved_place_location(place_id: str, user_id: str) -> dict[str, Any
         .execute()
     )
 
-    if not result.data:
+    if not result or not result.data:
         return None
 
     loc = result.data.get("locations")
@@ -513,7 +513,7 @@ async def validate_trip_ownership(trip_id: str, user_id: str) -> dict[str, Any]:
         .execute()
     )
 
-    if not result.data:
+    if not result or not result.data:
         return {
             "valid": False,
             "error": f'Trip not found for ID "{trip_id}". Use get_user_trips to find valid trip IDs.',

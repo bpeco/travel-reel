@@ -131,7 +131,7 @@ async def _execute_add_stop(action: PendingAction, user_id: str) -> str:
             .execute()
         )
 
-        insert_index = (max_stop.data["order_index"] + 1) if max_stop.data else 0
+        insert_index = (max_stop.data["order_index"] + 1) if (max_stop and max_stop.data) else 0
 
     # Insert the new stop
     result = (
