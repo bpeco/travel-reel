@@ -207,6 +207,11 @@ async function processReel(
       // Build description context (combine title + description)
       const descriptionContext = [title, description].filter(Boolean).join('\n\n').trim() || undefined;
 
+      console.log(`[Content] Type: ${contentType} | SubtitleTier: ${subtitleTier} | HasAudio: ${!!audioPath} | Description: ${descriptionContext ? descriptionContext.split(/\s+/).length + ' words' : 'none'}`);
+      if (descriptionContext) {
+        console.log(`[Description] ${descriptionContext.substring(0, 300)}${descriptionContext.length > 300 ? '...' : ''}`);
+      }
+
       // Step 3: Transcribe (3/5-tier subtitle strategy)
       let transcript: string;
       let subtitlesForContext: string | undefined;

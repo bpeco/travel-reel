@@ -53,6 +53,8 @@ export async function extractFrames(
   try {
     const outputPattern = path.join(tmpDir, 'frame_%03d.jpg');
 
+    console.log(`[Vision] Extracting frames from video (every ${intervalSeconds}s)...`);
+
     await execFileAsync('ffmpeg', [
       '-i', videoPath,
       '-vf', `fps=1/${intervalSeconds}`,
@@ -68,9 +70,11 @@ export async function extractFrames(
       .sort()
       .map((f) => path.join(tmpDir, f));
 
+    console.log(`[Vision] Extracted ${framePaths.length} frames`);
     return { framePaths, cleanup };
-  } catch {
+  } catch (error) {
     // ffmpeg failed — return empty array (graceful degradation)
+    console.warn(`[Vision] ffmpeg frame extraction failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
     return { framePaths: [], cleanup };
   }
 }
@@ -93,6 +97,8 @@ export async function extractOverlayText(framePaths: string[]): Promise<string> 
       });
     }
 
+    console.log(`[Vision] Sending ${framePaths.length} frames to gpt-4.1-mini vision...`);
+
     const response = await getOpenAI().chat.completions.create({
       model: 'gpt-4.1-mini',
       temperature: 0,
@@ -109,9 +115,16 @@ export async function extractOverlayText(framePaths: string[]): Promise<string> 
       ],
     });
 
-    return response.choices[0]?.message?.content?.trim() || '';
-  } catch {
+    const overlayText = response.choices[0]?.message?.content?.trim() || '';
+    const tokens = response.usage;
+    console.log(`[Vision] GPT response (${tokens?.prompt_tokens ?? '?'} input tokens, ${tokens?.completion_tokens ?? '?'} output tokens):`);
+    console.log(`[Vision] --- Overlay Text Start ---`);
+    console.log(overlayText || '(empty)');
+    console.log(`[Vision] --- Overlay Text End ---`);
+    return overlayText;
+  } catch (error) {
     // API call failed — return empty string (graceful degradation)
+    console.error(`[Vision] GPT vision API call failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
     return '';
   }
 }
