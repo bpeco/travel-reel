@@ -13,7 +13,7 @@ import 'dotenv/config';
 import { classifyReel, ReelType } from '../src/services/classification.service';
 import { extractLocations, ExtractionResult } from '../src/services/location-extraction.service';
 
-const VALID_TYPES: ReelType[] = ['single-day', 'multi-day', 'destination-guide', 'recommendations'];
+const VALID_TYPES: ReelType[] = ['single-day', 'multi-day', 'destination-guide', 'city-guide', 'recommendations'];
 
 async function main() {
   const args = process.argv.slice(2);
@@ -146,6 +146,9 @@ function printExtractionResult(reelType: ReelType, extraction: ExtractionResult)
     case 'destination-guide':
       printDestinationGuide(extraction);
       break;
+    case 'city-guide':
+      printCityGuide(extraction);
+      break;
     case 'recommendations':
       printRecommendations(extraction);
       break;
@@ -215,6 +218,25 @@ function printDestinationGuide(extraction: ExtractionResult): void {
 
   if (extraction.locations.length > 0) {
     console.log(`  (Also mapped to ${extraction.locations.length} geocodable locations)`);
+  }
+}
+
+function printCityGuide(extraction: ExtractionResult): void {
+  const recs = extraction.recommendations ?? [];
+  console.log(`\n=== City Guide (${recs.length} places) ===`);
+  if (extraction.city || extraction.country) {
+    console.log(`City: ${[extraction.city, extraction.country].filter(Boolean).join(', ')}`);
+  }
+  console.log('');
+  recs.forEach((rec, i) => {
+    console.log(`  ${i + 1}. ${rec.name} [${rec.category}]`);
+    if (rec.creatorTip) {
+      console.log(`     "${rec.creatorTip}"`);
+    }
+  });
+
+  if (extraction.locations.length > 0) {
+    console.log(`\n  (Also mapped to ${extraction.locations.length} geocodable locations)`);
   }
 }
 
