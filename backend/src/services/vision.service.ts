@@ -36,7 +36,7 @@ Format: plain text, one item per line. If a frame has a day label, start a new s
 
 export async function extractFrames(
   videoPath: string,
-  intervalSeconds = 3
+  intervalSeconds = 1
 ): Promise<{ framePaths: string[]; cleanup: () => Promise<void> }> {
   const tmpDir = await fs.promises.mkdtemp(
     path.join(os.tmpdir(), 'travel-reel-frames-')
