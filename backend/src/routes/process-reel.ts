@@ -352,7 +352,8 @@ async function processReel(
         percent: 60,
       });
 
-      const destination = await getTripDestination(tripId);
+      const tripDestination = await getTripDestination(tripId);
+      const destination = tripDestination ?? classification.destinationCountry ?? null;
       console.log(`[Extraction Input] reelType=${reelType} | country="${destination ?? 'none'}" | dayCount=${classification.dayCount ?? 'N/A'} | subtitles=${subtitlesForContext ? subtitlesForContext.split(/\s+/).length + ' words' : 'none'}`);
 
       const extractionResult = await extractLocations(
@@ -488,6 +489,7 @@ async function processReel(
           places: extractedPlaces,
         };
 
+        console.log(`[Job Complete] ${JSON.stringify(result, null, 2)}`);
         jobService.completeJob(jobId, result);
         return;
       }
@@ -653,6 +655,7 @@ async function processReel(
         extractionResult.recommendedStartLocationName
       );
 
+      console.log(`[Job Complete] ${JSON.stringify(result, null, 2)}`);
       jobService.completeJob(jobId, result);
     } finally {
       await cleanup();

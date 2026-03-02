@@ -70,7 +70,7 @@ export async function classifyReel(
                   destination_country: {
                     type: ['string', 'null'],
                     description:
-                      'The main country or region being discussed, if identifiable',
+                      'The main destination country in English (e.g., "Italy", "Japan"). Detect from: explicit mentions, flag emoji (🇮🇹=Italy), hashtags (#tuscany=Italy), city/region names (Florence=Italy). Null only if truly undetectable.',
                   },
                 },
                 required: ['is_travel_related', 'reel_type'],

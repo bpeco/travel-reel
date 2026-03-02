@@ -24,11 +24,14 @@ Focus on:
 - Activity descriptions or travel tips
 - City names, country names, region names
 
-Ignore:
-- Watermarks and usernames (@handles)
-- Music lyrics or song titles
+EXCLUDE from output (do NOT include any of these):
+- Watermarks: text that appears in the SAME position across multiple frames is a watermark/channel name. Common patterns: creator names, channel brands, stylized text in corners or edges (e.g., "SIMPLY SLOW TRAVELER", "FOLLOW FOR MORE").
+- Usernames and @handles
+- Music lyrics, song titles, audio credits
 - Platform UI elements (like, share, comment buttons)
-- Decorative text that is not informational
+- Decorative text that does not convey location or travel information
+
+Only output text that provides LOCATION NAMES, DAY LABELS, or TRAVEL TIPS.
 
 Return the extracted text organized chronologically (by frame order).
 Deduplicate text that appears in multiple consecutive frames.
@@ -115,12 +118,31 @@ export async function extractOverlayText(framePaths: string[]): Promise<string> 
       ],
     });
 
-    const overlayText = response.choices[0]?.message?.content?.trim() || '';
+    const rawText = response.choices[0]?.message?.content?.trim() || '';
     const tokens = response.usage;
     console.log(`[Vision] GPT response (${tokens?.prompt_tokens ?? '?'} input tokens, ${tokens?.completion_tokens ?? '?'} output tokens):`);
-    console.log(`[Vision] --- Overlay Text Start ---`);
-    console.log(overlayText || '(empty)');
-    console.log(`[Vision] --- Overlay Text End ---`);
+    console.log(`[Vision] --- Raw Overlay Text Start ---`);
+    console.log(rawText || '(empty)');
+    console.log(`[Vision] --- Raw Overlay Text End ---`);
+
+    // Post-processing: remove lines that appear 3+ times (likely watermarks the LLM failed to filter)
+    const lines = rawText.split('\n');
+    const freq = new Map<string, number>();
+    for (const line of lines) {
+      const key = line.trim().toUpperCase();
+      if (key) freq.set(key, (freq.get(key) || 0) + 1);
+    }
+    const watermarks = new Set(
+      [...freq.entries()].filter(([, n]) => n >= 3).map(([t]) => t)
+    );
+    if (watermarks.size > 0) {
+      console.log(`[Vision] Detected ${watermarks.size} watermark pattern(s): ${[...watermarks].join(', ')}`);
+    }
+    const overlayText = lines
+      .filter((l) => !watermarks.has(l.trim().toUpperCase()))
+      .join('\n')
+      .trim();
+
     return overlayText;
   } catch (error) {
     // API call failed — return empty string (graceful degradation)

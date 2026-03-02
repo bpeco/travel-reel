@@ -60,6 +60,36 @@ function buildPhotoUrl(photoName: string): string {
   return `https://places.googleapis.com/v1/${photoName}/media?maxHeightPx=400&maxWidthPx=400&key=${apiKey}`;
 }
 
+/**
+ * Normalize UPPERCASE location names to Title Case for better Google Places results.
+ * Only activates when >70% of alphabetic chars are uppercase (e.g., "SIENA", "VAL D'ORCIA").
+ * Handles common prepositions that should stay lowercase.
+ */
+export function normalizeLocationName(name: string): string {
+  const alphaChars = name.replace(/[^a-zA-Z]/g, '');
+  if (alphaChars.length === 0) return name;
+
+  const upperCount = alphaChars.replace(/[^A-Z]/g, '').length;
+  if (upperCount / alphaChars.length <= 0.7) return name;
+
+  const lowerPrepositions = new Set([
+    'd\'', 'di', 'del', 'della', 'delle', 'dello', 'degli',
+    'de', 'da', 'la', 'le', 'les', 'el', 'al',
+    'of', 'in', 'the', 'and', 'on', 'at',
+    'e', 'a', 'o',
+  ]);
+
+  return name
+    .toLowerCase()
+    .split(/(\s+|(?<='))/g)
+    .map((word, index) => {
+      if (!word.trim()) return word;
+      if (index > 0 && lowerPrepositions.has(word)) return word;
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    })
+    .join('');
+}
+
 export async function geocodeLocation(
   name: string,
   category?: string,
@@ -70,8 +100,11 @@ export async function geocodeLocation(
       try {
         const apiKey = getEnv().GOOGLE_PLACES_API_KEY;
 
-        // Build query: include category and country context for disambiguation
-        let query = category ? `${name} ${category}` : name;
+        // Normalize UPPERCASE names (e.g., from vision pipeline) to Title Case
+        const normalizedName = normalizeLocationName(name);
+
+        // Build query: use name only (category poisoned city/town queries, e.g. "Siena landmarks" → cathedral)
+        let query = normalizedName;
         if (countryBias) {
           query += `, ${countryBias}`;
         }

@@ -22,10 +22,17 @@ Classification rules:
 - If the transcript is not about travel, set is_travel_related to false and reel_type to "single-day".
 - When the transcript is empty or very short, rely primarily on the post description for classification. The description often contains the full itinerary or place list. Emoji markers (📍🏛️🍕 etc.) commonly precede location names in descriptions.
 
+Country/region detection:
+- Identify the main destination country from ALL available signals: explicit mentions in transcript or description, flag emoji (🇮🇹=Italy, 🇫🇷=France, 🇪🇸=Spain, 🇬🇷=Greece, 🇯🇵=Japan, 🇹🇷=Turkey, 🇵🇹=Portugal, 🇩🇪=Germany, 🇬🇧=United Kingdom, 🇹🇭=Thailand, etc.), hashtags (#tuscany=Italy, #visitjapan=Japan, #paris=France, #bali=Indonesia), and well-known city/region names (Rome=Italy, Paris=France, Barcelona=Spain, Tuscany=Italy, Kyoto=Japan).
+- Return the English country name (e.g., "Italy" not "Italia", "Japan" not "日本").
+- If multiple countries are mentioned, return the primary destination.
+- Return null only if truly undetectable from any signal.
+
 Output format:
 Return a JSON object with:
 - is_travel_related (boolean)
 - reel_type ("single-day" | "multi-day" | "destination-guide" | "recommendations")
+- destination_country (string or null)
 `;
 
 export function buildClassificationUserPrompt(
