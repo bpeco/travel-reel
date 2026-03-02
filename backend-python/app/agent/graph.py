@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from langchain_core.messages import AIMessage, SystemMessage, ToolMessage
 from langchain_openai import ChatOpenAI
 from langgraph.graph import StateGraph
 from langgraph.prebuilt import ToolNode
+
+logger = logging.getLogger(__name__)
 
 from app.agent.prompts import SYSTEM_PROMPT
 from app.agent.state import AgentState
@@ -43,6 +46,19 @@ async def agent_node(state: AgentState, config: dict[str, Any] | None = None) ->
         [SystemMessage(content=SYSTEM_PROMPT), *messages],
         config=config,
     )
+
+    # Log LLM tool-call decisions for debugging
+    if hasattr(response, "tool_calls") and response.tool_calls:
+        for tc in response.tool_calls:
+            logger.info(
+                "[agent] Tool call decision: tool=%s args=%s",
+                tc["name"],
+                {k: v for k, v in tc.get("args", {}).items() if k != "config"},
+            )
+    else:
+        preview = (str(response.content) or "")[:150]
+        logger.info("[agent] Text response (no tool calls): %s", preview)
+
     return {"messages": [response]}
 
 

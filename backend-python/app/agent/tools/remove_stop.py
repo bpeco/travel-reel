@@ -21,7 +21,9 @@ async def remove_stop_from_itinerary(
     stop_name: str,
     config: RunnableConfig = {},  # noqa: B006
 ) -> str:
-    """Propose removing a stop from an itinerary. This will require user confirmation before executing. Use get_itinerary_details first to find the stop ID.
+    """Propose permanently removing a stop from an itinerary. This will require user confirmation before executing. Use get_itinerary_details first to find the stop ID.
+
+    IMPORTANT: Do NOT use this tool to move a stop between days. Use move_stop_between_days instead.
 
     Args:
         itinerary_id: The itinerary ID containing the stop. Use 00000000-0000-0000-0000-000000000000 for draft/unsaved itineraries.
