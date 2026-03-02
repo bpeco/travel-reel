@@ -11,12 +11,17 @@ export type SubtitleTier = 'manual' | 'auto' | 'none';
 
 type YtdlpErrorType = 'invalid_url' | 'unavailable' | 'blocked' | 'too_large' | 'download_failed' | 'auth_required';
 
+export type ContentType = 'video' | 'carousel';
+
 // Internal types for Python script JSON output
 interface PythonSuccess {
   status: 'success';
   subtitle_tier: SubtitleTier;
   subtitle_text: string | null;
   audio_path: string | null;
+  description: string;
+  title: string;
+  content_type: ContentType;
 }
 
 interface PythonError {
@@ -31,6 +36,9 @@ export interface DownloadResult {
   audioPath: string | null;
   subtitleTier: SubtitleTier;
   subtitleText: string | null;
+  description: string;
+  title: string;
+  contentType: ContentType;
   cleanup: () => Promise<void>;
 }
 
@@ -133,6 +141,9 @@ export async function downloadAudio(url: string): Promise<DownloadResult> {
       audioPath: result.audio_path,
       subtitleTier: result.subtitle_tier,
       subtitleText: result.subtitle_text,
+      description: result.description || '',
+      title: result.title || '',
+      contentType: result.content_type || 'video',
       cleanup: async () => {
         try {
           await fs.promises.rm(tmpDir, { recursive: true, force: true });
@@ -170,6 +181,56 @@ export async function downloadAudio(url: string): Promise<DownloadResult> {
       }
     }
 
+    throw new Error(
+      `Failed to download video: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
+  }
+}
+
+export async function downloadVideo(url: string): Promise<{ videoPath: string; cleanup: () => Promise<void> }> {
+  const tmpDir = await fs.promises.mkdtemp(
+    path.join(os.tmpdir(), 'travel-reel-video-')
+  );
+
+  try {
+    const scriptPath = getScriptPath();
+
+    // Use Python to call the download_video function
+    const pyCode = `
+import sys
+sys.path.insert(0, '${path.dirname(scriptPath).replace(/'/g, "\\'")}')
+from download_audio import download_video
+result = download_video('${url.replace(/'/g, "\\'")}', '${tmpDir.replace(/'/g, "\\'")}', ${cookieFilePath ? `'${cookieFilePath.replace(/'/g, "\\'")}'` : 'None'})
+print(result or '')
+`.trim();
+
+    const { stdout } = await execFileAsync(
+      'python3',
+      ['-c', pyCode],
+      { timeout: 180_000 }
+    );
+
+    const videoPath = stdout.trim();
+    if (!videoPath) {
+      throw new Error('Failed to download video file');
+    }
+
+    return {
+      videoPath,
+      cleanup: async () => {
+        try {
+          await fs.promises.rm(tmpDir, { recursive: true, force: true });
+        } catch {
+          // Ignore cleanup errors
+        }
+      },
+    };
+  } catch (error) {
+    try {
+      await fs.promises.rm(tmpDir, { recursive: true, force: true });
+    } catch {
+      // Ignore cleanup errors
+    }
     throw new Error(
       `Failed to download video: ${error instanceof Error ? error.message : 'Unknown error'}`
     );

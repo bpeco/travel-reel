@@ -80,6 +80,9 @@ def output_success(
     subtitle_tier: str,
     subtitle_text: str | None = None,
     audio_path: str | None = None,
+    description: str = "",
+    title: str = "",
+    content_type: str = "video",
 ) -> None:
     print(
         json.dumps(
@@ -88,6 +91,9 @@ def output_success(
                 "subtitle_tier": subtitle_tier,
                 "subtitle_text": subtitle_text,
                 "audio_path": audio_path,
+                "description": description,
+                "title": title,
+                "content_type": content_type,
             }
         )
     )
@@ -177,20 +183,34 @@ def probe_subtitles(url: str, cookie_file: str | None = None) -> dict:
         with yt_dlp.YoutubeDL(probe_opts) as ydl:
             info = ydl.extract_info(url, download=False)
             if info is None:
-                return {"subtitles": {}, "automatic_captions": {}}
+                return {"subtitles": {}, "automatic_captions": {}, "description": "", "title": "", "content_type": "video"}
+
+            description = info.get("description", "") or ""
+            title = info.get("title", "") or ""
+
+            # Detect carousel: yt-dlp returns _type=playlist with 0 entries
+            is_carousel = (
+                info.get("_type") == "playlist"
+                and len(info.get("entries", []) or []) == 0
+            )
+            content_type = "carousel" if is_carousel else "video"
+
             return {
                 "subtitles": info.get("subtitles") or {},
                 "automatic_captions": info.get("automatic_captions") or {},
+                "description": description,
+                "title": title,
+                "content_type": content_type,
             }
     except yt_dlp.utils.DownloadError as e:
         # Propagate auth errors instead of swallowing them
         error_type, message = classify_error(str(e))
         if error_type == "auth_required":
             output_error(message, error_type)
-        return {"subtitles": {}, "automatic_captions": {}}
+        return {"subtitles": {}, "automatic_captions": {}, "description": "", "title": "", "content_type": "video"}
     except Exception:
         # Probe failed — fall back to no subtitles
-        return {"subtitles": {}, "automatic_captions": {}}
+        return {"subtitles": {}, "automatic_captions": {}, "description": "", "title": "", "content_type": "video"}
 
 
 def download_subtitles_only(url: str, output_dir: str, lang: str, auto: bool = False, cookie_file: str | None = None) -> str | None:
@@ -301,10 +321,24 @@ def main() -> None:
     if cookie_file and not os.path.isfile(cookie_file):
         cookie_file = None  # Silently ignore missing cookie file
 
-    # Phase 1: Probe for subtitles
+    # Phase 1: Probe for subtitles + metadata
     probe = probe_subtitles(url, cookie_file)
     manual_subs = probe["subtitles"]
     auto_subs = probe["automatic_captions"]
+    description = probe.get("description", "")
+    title = probe.get("title", "")
+    content_type = probe.get("content_type", "video")
+
+    # Carousel: no audio/video to download — return description only
+    if content_type == "carousel":
+        output_success(
+            subtitle_tier="none",
+            subtitle_text=None,
+            audio_path=None,
+            description=description,
+            title=title,
+            content_type="carousel",
+        )
 
     # Phase 2: Determine tier and act accordingly
     manual_lang = pick_best_language(manual_subs)
@@ -318,6 +352,9 @@ def main() -> None:
                 subtitle_tier="manual",
                 subtitle_text=subtitle_text,
                 audio_path=None,
+                description=description,
+                title=title,
+                content_type=content_type,
             )
         # Fallback: manual sub download failed, try audio instead
 
@@ -331,6 +368,9 @@ def main() -> None:
                 subtitle_tier="auto",
                 subtitle_text=subtitle_text,  # may be None if sub download failed
                 audio_path=audio_path,
+                description=description,
+                title=title,
+                content_type=content_type,
             )
         # If audio download failed, download_audio_file already called output_error
 
@@ -341,10 +381,47 @@ def main() -> None:
             subtitle_tier="none",
             subtitle_text=None,
             audio_path=audio_path,
+            description=description,
+            title=title,
+            content_type=content_type,
         )
 
     # If we get here, nothing worked
     output_error("yt-dlp did not produce an audio file", "download_failed")
+
+
+def download_video(url: str, output_dir: str, cookie_file: str | None = None) -> str | None:
+    """Download video file (not audio extraction). Returns video path or None."""
+    output_template = os.path.join(output_dir, "%(id)s.%(ext)s")
+
+    ydl_opts = {
+        "format": "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best",
+        "merge_output_format": "mp4",
+        "outtmpl": output_template,
+        "quiet": True,
+        "no_warnings": True,
+        "noprogress": True,
+        "noplaylist": True,
+        "max_downloads": 1,
+        "max_filesize": 50 * 1024 * 1024,  # 50 MB
+        "logger": _SilentLogger(),
+    }
+    add_cookie_opts(ydl_opts, cookie_file)
+
+    try:
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            ydl.download([url])
+    except yt_dlp.utils.MaxDownloadsReached:
+        pass
+    except Exception:
+        return None
+
+    # Find the resulting MP4 file
+    mp4_files = glob.glob(os.path.join(output_dir, "*.mp4"))
+    if not mp4_files:
+        return None
+
+    return mp4_files[0]
 
 
 if __name__ == "__main__":
