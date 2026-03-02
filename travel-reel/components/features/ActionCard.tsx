@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   card: {
-    maxWidth: '85%',
+    width: '85%',
     borderRadius: borderRadius.xl,
     padding: spacing[4],
     borderWidth: 1,
