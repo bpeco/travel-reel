@@ -9,8 +9,6 @@ from langchain_openai import ChatOpenAI
 from langgraph.graph import StateGraph
 from langgraph.prebuilt import ToolNode
 
-logger = logging.getLogger(__name__)
-
 from app.agent.prompts import SYSTEM_PROMPT
 from app.agent.state import AgentState
 from app.agent.tools.add_stop import add_stop_to_itinerary
