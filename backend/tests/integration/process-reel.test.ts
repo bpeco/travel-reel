@@ -6,6 +6,7 @@ import { jobService } from '../../src/services/job.service';
 // Mock all external services
 jest.mock('../../src/services/supabase.service', () => ({
   checkRejectedUrl: jest.fn().mockResolvedValue({ rejected: false }),
+  checkAIConsent: jest.fn().mockResolvedValue(true),
   checkMonthlyLimit: jest.fn().mockResolvedValue({
     allowed: true,
     used: 3,
@@ -64,7 +65,7 @@ jest.mock('../../src/services/vision.service', () => ({
 
 jest.mock('../../src/services/whisper.service', () => ({
   transcribeAudio: jest.fn().mockResolvedValue(
-    'Check out this amazing restaurant in Tokyo called Ichiran Ramen'
+    'Check out this amazing restaurant in Tokyo called Ichiran Ramen, you absolutely have to visit it when you are in Japan'
   ),
   resetWhisperClient: jest.fn(),
 }));

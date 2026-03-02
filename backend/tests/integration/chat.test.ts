@@ -9,6 +9,11 @@ jest.mock('../../src/middleware/auth', () => ({
   }),
 }));
 
+// Mock supabase service — chat route calls checkAIConsent before proxying
+jest.mock('../../src/services/supabase.service', () => ({
+  checkAIConsent: jest.fn().mockResolvedValue(true),
+}));
+
 // Mock global fetch to simulate the Python Scout service
 const mockFetch = jest.fn();
 global.fetch = mockFetch as any;
