@@ -367,11 +367,19 @@ async function processReel(
 
       console.log(`[Extraction Raw Result] ${JSON.stringify(extractionResult, null, 2)}`);
 
-      // Handle recommendations flow (no routing, just save places)
-      if (reelType === 'recommendations' && extractionResult.recommendations) {
-        console.log(`[Extraction] ${extractionResult.recommendations.length} recommendations: ${extractionResult.recommendations.map((r) => r.name).join(', ')}`);
+      // Handle places flow: recommendations, city-guide, and destination-guide
+      if ((reelType === 'recommendations' || reelType === 'city-guide' || reelType === 'destination-guide') && (extractionResult.recommendations || extractionResult.destinations)) {
+        // Build a unified list of places to process
+        const placesToProcess = extractionResult.recommendations ??
+          (extractionResult.destinations?.map(d => ({
+            name: d.name,
+            category: 'destination' as string,
+            creatorTip: d.context,
+          })) ?? []);
 
-        // Geocode each recommendation
+        console.log(`[Extraction] ${placesToProcess.length} places (${reelType}): ${placesToProcess.map((r) => r.name).join(', ')}`);
+
+        // Geocode each place
         jobService.updateProgress(jobId, {
           step: 'Finding places...',
           percent: 75,
@@ -383,7 +391,7 @@ async function processReel(
         const countryBias = extractionResult.country ?? destination ?? undefined;
         const recBounds = countryBias ? getCountryBounds(countryBias) : null;
 
-        for (const recommendation of extractionResult.recommendations) {
+        for (const recommendation of placesToProcess) {
           // Check cache first
           let resolvedLocation = await findCachedLocationByName(
             recommendation.name,

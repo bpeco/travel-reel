@@ -196,21 +196,12 @@ const DESTINATION_GUIDE_TOOL: OpenAI.Chat.Completions.ChatCompletionTool = {
                 type: 'string',
                 description: 'The country this destination belongs to',
               },
-              suggested_days: {
-                type: 'integer',
-                description: 'How many days the creator suggests spending (default 1)',
-              },
-              highlights: {
-                type: 'array',
-                items: { type: 'string' },
-                description: 'Key attractions or activities mentioned for this destination',
-              },
               context: {
                 type: 'string',
                 description: 'Concise tip or recommendation about this destination',
               },
             },
-            required: ['name', 'country', 'suggested_days', 'highlights', 'context'],
+            required: ['name', 'country', 'context'],
           },
         },
       },
@@ -279,6 +270,10 @@ export async function extractLocations(
 ): Promise<ExtractionResult> {
   if (reelType === 'destination-guide') {
     return extractDestinations(transcript, country, subtitleText, descriptionText);
+  }
+
+  if (reelType === 'city-guide') {
+    return extractRecommendations(transcript, country, subtitleText, descriptionText);
   }
 
   if (reelType === 'recommendations') {
@@ -456,8 +451,6 @@ async function extractDestinations(
         destinations: Array<{
           name: string;
           country: string;
-          suggested_days: number;
-          highlights: string[];
           context: string;
         }>;
       };
@@ -467,8 +460,8 @@ async function extractDestinations(
       const destinations: ExtractedDestinationItem[] = args.destinations.map((d) => ({
         name: d.name,
         country: d.country,
-        suggestedDays: d.suggested_days,
-        highlights: d.highlights,
+        suggestedDays: 1,
+        highlights: [],
         context: d.context,
       }));
 

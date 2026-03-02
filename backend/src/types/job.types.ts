@@ -21,6 +21,7 @@ export interface ResolvedLocation {
   photoUrl?: string;
   rating?: number;
   priceLevel?: number;
+  isDestination?: boolean;
 }
 
 export interface ExtractedLocation {

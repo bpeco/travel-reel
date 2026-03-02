@@ -204,8 +204,6 @@ Hard rules:
 For each destination extract:
 - name: The city/town/region name (include country for disambiguation)
 - country: The country it belongs to
-- suggested_days: How many days the creator suggests spending there (default 1 if not mentioned)
-- highlights: Key attractions or activities the creator mentions for this destination (as an array of short strings)
 - context: A concise tip or overall recommendation the creator gives about this destination
 
 If additional subtitle context is provided, use it to identify destination names shown on screen but not spoken aloud. The transcript is the primary source.

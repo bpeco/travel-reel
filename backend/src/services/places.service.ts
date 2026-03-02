@@ -15,6 +15,7 @@ interface PlacesApiResponse {
       longitude: number;
     };
     primaryType?: string;
+    types?: string[];
     addressComponents?: Array<{
       longText: string;
       types: string[];
@@ -129,7 +130,7 @@ export async function geocodeLocation(
               'Content-Type': 'application/json',
               'X-Goog-Api-Key': apiKey,
               'X-Goog-FieldMask':
-                'places.id,places.displayName,places.location,places.primaryType,places.addressComponents,places.photos,places.rating,places.priceLevel',
+                'places.id,places.displayName,places.location,places.primaryType,places.types,places.addressComponents,places.photos,places.rating,places.priceLevel',
             },
             body: JSON.stringify(requestBody),
           }
@@ -167,6 +168,10 @@ export async function geocodeLocation(
           ? buildPhotoUrl(place.photos[0].name)
           : undefined;
 
+        // Detect if this place is a destination (city/region/country level)
+        const destinationTypes = ['locality', 'administrative_area_level_1', 'administrative_area_level_2', 'administrative_area_level_3', 'country', 'colloquial_area'];
+        const isDestination = place.types?.some((t) => destinationTypes.includes(t)) ?? false;
+
         return {
           name: place.displayName.text,
           lat: place.location.latitude,
@@ -178,6 +183,7 @@ export async function geocodeLocation(
           photoUrl,
           rating: place.rating,
           priceLevel: parsePriceLevel(place.priceLevel),
+          ...(isDestination && { isDestination: true }),
         };
       } catch (error) {
         // Don't crash the pipeline - return null on error

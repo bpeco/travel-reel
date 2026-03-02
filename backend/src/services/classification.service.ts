@@ -6,7 +6,7 @@ import {
   buildClassificationUserPrompt,
 } from '../prompts/classification';
 
-export type ReelType = 'single-day' | 'multi-day' | 'destination-guide' | 'recommendations';
+export type ReelType = 'single-day' | 'multi-day' | 'destination-guide' | 'city-guide' | 'recommendations';
 
 export interface ClassificationResult {
   reelType: ReelType;
@@ -59,7 +59,7 @@ export async function classifyReel(
                   },
                   reel_type: {
                     type: 'string',
-                    enum: ['single-day', 'multi-day', 'destination-guide', 'recommendations'],
+                    enum: ['single-day', 'multi-day', 'destination-guide', 'city-guide', 'recommendations'],
                     description: 'The type of travel content',
                   },
                   day_count: {

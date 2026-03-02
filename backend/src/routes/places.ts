@@ -16,10 +16,13 @@ const BulkSavePlacesSchema = z.object({
         locationId: z.string().uuid('locationId must be a valid UUID'),
         category: z.enum([
           'gastronomy',
+          'landmarks',
+          'culture',
           'activities',
           'shopping',
           'nightlife',
           'nature',
+          'destination',
         ]),
         creatorTip: z.string().max(500).optional(),
       })
@@ -30,7 +33,7 @@ const BulkSavePlacesSchema = z.object({
 const ListPlacesQuerySchema = z.object({
   userId: z.string().uuid('userId must be a valid UUID'),
   category: z
-    .enum(['gastronomy', 'activities', 'shopping', 'nightlife', 'nature'])
+    .enum(['gastronomy', 'landmarks', 'culture', 'activities', 'shopping', 'nightlife', 'nature', 'destination'])
     .optional(),
 });
 
