@@ -7,6 +7,8 @@ import {
   Sparkles,
   MapPin,
   CheckCircle2,
+  Eye,
+  FileText,
 } from 'lucide-react-native';
 import { colors, spacing, typography, gradients, borderRadius } from '@/constants';
 
@@ -17,6 +19,8 @@ export type ProcessingStage =
   | 'generating'
   | 'geocoding'
   | 'reusing'
+  | 'reading_visual'
+  | 'analyzing'
   | 'success';
 
 interface ProcessingAnimationProps {
@@ -277,6 +281,14 @@ function getStageConfig(stage: ProcessingStage): {
     reusing: {
       icon: Sparkles,
       label: "Reusing a fellow traveler's data!",
+    },
+    reading_visual: {
+      icon: Eye,
+      label: 'Reading visual content...',
+    },
+    analyzing: {
+      icon: FileText,
+      label: 'Analyzing description...',
     },
     success: {
       icon: CheckCircle2,

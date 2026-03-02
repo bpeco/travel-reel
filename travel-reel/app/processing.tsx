@@ -117,6 +117,9 @@ export default function ProcessingScreen() {
   const getProcessingStage = (percent: number): ProcessingStage => {
     if (submitPhase === 'submitting') return 'submitting';
     if (jobStatus?.progress?.isReusing) return 'reusing';
+    const step = jobStatus?.progress?.step || '';
+    if (step.includes('Reading visual') || step.includes('visual')) return 'reading_visual';
+    if (step.includes('Analyzing post') || step.includes('description')) return 'analyzing';
     if (percent < 25) return 'downloading';
     if (percent < 50) return 'transcribing';
     if (percent < 70) return 'generating';
