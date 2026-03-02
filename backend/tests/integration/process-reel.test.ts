@@ -41,9 +41,25 @@ jest.mock('../../src/services/ytdlp.service', () => ({
     audioPath: '/tmp/test-audio.mp3',
     subtitleTier: 'none',
     subtitleText: null,
+    description: '',
+    title: '',
+    contentType: 'video',
+    cleanup: jest.fn().mockResolvedValue(undefined),
+  }),
+  downloadVideo: jest.fn().mockResolvedValue({
+    videoPath: '/tmp/test-video.mp4',
     cleanup: jest.fn().mockResolvedValue(undefined),
   }),
   checkYtdlpInstalled: jest.fn().mockResolvedValue(true),
+}));
+
+jest.mock('../../src/services/vision.service', () => ({
+  extractFrames: jest.fn().mockResolvedValue({
+    framePaths: [],
+    cleanup: jest.fn().mockResolvedValue(undefined),
+  }),
+  extractOverlayText: jest.fn().mockResolvedValue(''),
+  resetVisionClient: jest.fn(),
 }));
 
 jest.mock('../../src/services/whisper.service', () => ({
@@ -112,6 +128,7 @@ const ytdlpService = jest.requireMock(
   '../../src/services/ytdlp.service'
 ) as {
   downloadAudio: jest.Mock;
+  downloadVideo: jest.Mock;
   checkYtdlpInstalled: jest.Mock;
 };
 
@@ -373,6 +390,9 @@ describe('API Routes', () => {
         audioPath: null,
         subtitleTier: 'manual',
         subtitleText: 'Visit the Colosseum and Trevi Fountain in Rome',
+        description: '',
+        title: '',
+        contentType: 'video',
         cleanup: jest.fn().mockResolvedValue(undefined),
       });
 
@@ -413,6 +433,9 @@ describe('API Routes', () => {
         audioPath: '/tmp/test-audio.mp3',
         subtitleTier: 'auto',
         subtitleText: 'Auto generated: Colosseum Roma Trevi Fountain',
+        description: '',
+        title: '',
+        contentType: 'video',
         cleanup: jest.fn().mockResolvedValue(undefined),
       });
 
