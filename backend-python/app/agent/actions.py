@@ -36,6 +36,8 @@ async def execute_confirmed_action(action: PendingAction, user_id: str) -> str:
         return await _execute_add_stop(action, user_id)
     elif action.type == "remove_stop":
         return await _execute_remove_stop(action, user_id)
+    elif action.type == "move_stop":
+        return await _execute_move_stop(action, user_id)
     elif action.type == "create_itinerary":
         return await _execute_create_itinerary(action, user_id)
     return "Unknown action type."
@@ -178,6 +180,113 @@ async def _execute_remove_stop(action: PendingAction, user_id: str) -> str:
 
     name = params.stop_name or "the stop"
     return f'Successfully removed "{name}" from your itinerary.'
+
+
+async def _execute_move_stop(action: PendingAction, user_id: str) -> str:
+    params = action.params
+
+    if not params.stop_id or not params.itinerary_id:
+        logger.error("[actions:move_stop] Missing stop or itinerary info: %s", params)
+        return "Missing stop information. Please try again."
+
+    name = params.stop_name or "the stop"
+
+    # Draft mode: client handles local state
+    if params.itinerary_id == DRAFT_ITINERARY_ID:
+        logger.info("[actions:move_stop] Draft mode — returning success for client-side handling: %s", name)
+        return f'Successfully moved "{name}" in your draft itinerary.'
+
+    # Verify ownership
+    validation = await supabase_service.validate_itinerary_ownership(
+        params.itinerary_id, user_id
+    )
+    if not validation.get("valid"):
+        logger.error("[actions:move_stop] Ownership validation failed: itinerary=%s user=%s error=%s", params.itinerary_id, user_id, validation.get("error"))
+        return "Itinerary not found. It may have been deleted."
+
+    # Get the stop's location_id before deleting
+    sb = supabase_service.get_supabase()
+    stop_result = (
+        sb.table("stops")
+        .select("location_id")
+        .eq("id", params.stop_id)
+        .eq("itinerary_id", params.itinerary_id)
+        .is_("deleted_at", "null")
+        .single()
+        .execute()
+    )
+
+    if not stop_result.data:
+        logger.error("[actions:move_stop] Stop not found: stop=%s itinerary=%s", params.stop_id, params.itinerary_id)
+        return "Could not find the stop. It may have been removed already."
+
+    location_id = stop_result.data["location_id"]
+
+    # Soft-delete the old stop
+    await supabase_service.soft_delete_stop(params.stop_id, params.itinerary_id)
+
+    # Resolve target day_id
+    if params.to_day_number is None:
+        logger.error("[actions:move_stop] Missing to_day_number: %s", params)
+        return "Missing target day number."
+
+    target_day_id = await supabase_service.get_day_id_by_number(
+        params.itinerary_id, params.to_day_number
+    )
+    if not target_day_id:
+        logger.error("[actions:move_stop] Target day not found: itinerary=%s day=%s", params.itinerary_id, params.to_day_number)
+        return f"No Day {params.to_day_number} found in this itinerary."
+
+    # Insert new stop at target day
+    if params.position is not None:
+        # Shift existing stops at or after the target position
+        shifts = (
+            sb.table("stops")
+            .select("id, order_index")
+            .eq("itinerary_id", params.itinerary_id)
+            .eq("day_id", target_day_id)
+            .is_("deleted_at", "null")
+            .gte("order_index", params.position)
+            .order("order_index", desc=True)
+            .execute()
+        )
+        for stop in shifts.data or []:
+            sb.table("stops").update(
+                {"order_index": stop["order_index"] + 1}
+            ).eq("id", stop["id"]).execute()
+
+        insert_index = params.position
+    else:
+        # Append to end
+        max_stop = (
+            sb.table("stops")
+            .select("order_index")
+            .eq("itinerary_id", params.itinerary_id)
+            .eq("day_id", target_day_id)
+            .is_("deleted_at", "null")
+            .order("order_index", desc=True)
+            .limit(1)
+            .maybe_single()
+            .execute()
+        )
+        insert_index = (max_stop.data["order_index"] + 1) if (max_stop and max_stop.data) else 0
+
+    result = (
+        sb.table("stops")
+        .insert({
+            "itinerary_id": params.itinerary_id,
+            "day_id": target_day_id,
+            "location_id": location_id,
+            "order_index": insert_index,
+        })
+        .execute()
+    )
+
+    if not result.data:
+        logger.error("[actions:move_stop] Failed to insert stop: itinerary=%s location=%s", params.itinerary_id, location_id)
+        return "Failed to move stop."
+
+    return f'Successfully moved "{name}" to Day {params.to_day_number}.'
 
 
 async def _execute_create_itinerary(action: PendingAction, user_id: str) -> str:

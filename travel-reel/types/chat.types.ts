@@ -1,4 +1,4 @@
-export type ActionType = 'add_stop' | 'remove_stop' | 'create_itinerary';
+export type ActionType = 'add_stop' | 'remove_stop' | 'create_itinerary' | 'move_stop';
 export type ActionState = 'pending' | 'confirmed' | 'cancelled';
 
 export interface PendingAction {
@@ -18,6 +18,8 @@ export interface PendingAction {
     country?: string;
     stopId?: string;
     stopName?: string;
+    fromDayNumber?: number;
+    toDayNumber?: number;
   };
 }
 

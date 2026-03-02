@@ -449,6 +449,40 @@ export default function ItineraryScreen() {
         } catch {
           // Silently fail
         }
+      } else if (action.type === 'move_stop' && action.params.stopName && action.params.fromDayNumber && action.params.toDayNumber) {
+        const matchName = action.params.stopName.toLowerCase();
+        const fromDay = pendingReel.days.find((d) => d.dayNumber === action.params.fromDayNumber);
+        const toDay = pendingReel.days.find((d) => d.dayNumber === action.params.toDayNumber);
+        if (fromDay && toDay) {
+          const stopIndex = fromDay.stops.findIndex(
+            (s) => s.location.name.toLowerCase().includes(matchName) && creationCheckedStops.has(s.tempId)
+          );
+          if (stopIndex !== -1) {
+            const [movedStop] = fromDay.stops.splice(stopIndex, 1);
+            const fromReindexed = fromDay.stops.map((s, i) => ({ ...s, orderIndex: i }));
+            // Recompute distances for source day
+            for (let i = 0; i < fromReindexed.length - 1; i++) {
+              fromReindexed[i] = { ...fromReindexed[i], distanceToNextKm: haversineDistance(fromReindexed[i].location, fromReindexed[i + 1].location) };
+            }
+            if (fromReindexed.length > 0) {
+              fromReindexed[fromReindexed.length - 1] = { ...fromReindexed[fromReindexed.length - 1], distanceToNextKm: null };
+            }
+            updateDayStops(fromDay.dayNumber, fromReindexed);
+
+            const insertIdx = action.params.position !== undefined ? action.params.position : toDay.stops.length;
+            const newToStops = [...toDay.stops];
+            newToStops.splice(insertIdx, 0, { ...movedStop, orderIndex: insertIdx });
+            const toReindexed = newToStops.map((s, i) => ({ ...s, orderIndex: i }));
+            // Recompute distances for target day
+            for (let i = 0; i < toReindexed.length - 1; i++) {
+              toReindexed[i] = { ...toReindexed[i], distanceToNextKm: haversineDistance(toReindexed[i].location, toReindexed[i + 1].location) };
+            }
+            if (toReindexed.length > 0) {
+              toReindexed[toReindexed.length - 1] = { ...toReindexed[toReindexed.length - 1], distanceToNextKm: null };
+            }
+            updateDayStops(toDay.dayNumber, toReindexed);
+          }
+        }
       } else if (action.type === 'remove_stop' && action.params.stopName) {
         const matchName = action.params.stopName.toLowerCase();
         const allStops = pendingReel.days.flatMap((d) => d.stops);

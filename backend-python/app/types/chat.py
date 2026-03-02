@@ -30,6 +30,9 @@ class PendingActionParams(BaseModel):
     day_number: int | None = Field(default=None, alias="dayNumber")
     stop_id: str | None = Field(default=None, alias="stopId")
     stop_name: str | None = Field(default=None, alias="stopName")
+    # Fields for move_stop action
+    from_day_number: int | None = Field(default=None, alias="fromDayNumber")
+    to_day_number: int | None = Field(default=None, alias="toDayNumber")
     # Fields for create_itinerary action
     trip_id: str | None = Field(default=None, alias="tripId")
     itinerary_name: str | None = Field(default=None, alias="itineraryName")
@@ -40,7 +43,7 @@ class PendingActionParams(BaseModel):
 
 
 class PendingAction(BaseModel):
-    type: Literal["add_stop", "remove_stop", "create_itinerary"]
+    type: Literal["add_stop", "remove_stop", "create_itinerary", "move_stop"]
     description: str
     params: PendingActionParams
 
