@@ -13,7 +13,7 @@ class TestSessionManager:
         assert session.id is not None
         assert session.user_id == "user1"
         assert session.messages == []
-        assert session.pending_action is None
+        assert session.pending_actions == []
 
     def test_get_session(self):
         session = self.manager.create_session("user1")
@@ -56,7 +56,7 @@ class TestSessionManager:
         # Should not raise
         await self.manager.add_messages("fake-id", [HumanMessage(content="Hello")])
 
-    def test_set_pending_action(self):
+    def test_set_pending_actions(self):
         from app.types.chat import PendingAction, PendingActionParams
 
         session = self.manager.create_session("user1")
@@ -65,13 +65,13 @@ class TestSessionManager:
             description="Add test stop",
             params=PendingActionParams(itinerary_id="itin-1"),
         )
-        self.manager.set_pending_action(session.id, action)
+        self.manager.set_pending_actions(session.id, [action])
         retrieved = self.manager.get_session(session.id)
         assert retrieved is not None
-        assert retrieved.pending_action is not None
-        assert retrieved.pending_action.type == "add_stop"
+        assert len(retrieved.pending_actions) == 1
+        assert retrieved.pending_actions[0].type == "add_stop"
 
-    def test_clear_pending_action(self):
+    def test_clear_pending_actions(self):
         from app.types.chat import PendingAction, PendingActionParams
 
         session = self.manager.create_session("user1")
@@ -80,11 +80,11 @@ class TestSessionManager:
             description="Add test stop",
             params=PendingActionParams(itinerary_id="itin-1"),
         )
-        self.manager.set_pending_action(session.id, action)
-        self.manager.set_pending_action(session.id, None)
+        self.manager.set_pending_actions(session.id, [action])
+        self.manager.set_pending_actions(session.id, [])
         retrieved = self.manager.get_session(session.id)
         assert retrieved is not None
-        assert retrieved.pending_action is None
+        assert retrieved.pending_actions == []
 
     def test_session_count(self):
         assert self.manager.session_count == 0

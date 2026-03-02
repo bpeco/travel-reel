@@ -13,7 +13,7 @@ const CANCEL_COLOR = '#EF4444';
 const ANIMATION_DURATION = 300;
 
 interface ActionCardProps {
-  action: PendingAction;
+  actions: PendingAction[];
   onConfirm: () => void;
   onCancel: () => void;
   loading?: boolean;
@@ -21,7 +21,7 @@ interface ActionCardProps {
   resolvedState?: ResolvedState;
 }
 
-export function ActionCard({ action, onConfirm, onCancel, loading, resolvedState }: ActionCardProps) {
+export function ActionCard({ actions, onConfirm, onCancel, loading, resolvedState }: ActionCardProps) {
   const scheme = useColorScheme() ?? 'light';
   const c = colors[scheme];
   const confirmSound = useAudioPlayer(require('../../assets/sounds/confirm_edit.mp3'));
@@ -88,11 +88,24 @@ export function ActionCard({ action, onConfirm, onCancel, loading, resolvedState
       <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
         <View style={styles.header}>
           <AlertTriangle size={18} color={c.accent} strokeWidth={2} />
-          <Text style={[styles.title, { color: c.foreground }]}>Confirm Action</Text>
+          <Text style={[styles.title, { color: c.foreground }]}>
+            {actions.length === 1 ? 'Confirm Action' : 'Confirm Actions'}
+          </Text>
         </View>
-        <Text style={[styles.description, { color: c.mutedForeground }]}>
-          {action.description}
-        </Text>
+        {actions.length === 1 ? (
+          <Text style={[styles.description, { color: c.mutedForeground }]}>
+            {actions[0].description}
+          </Text>
+        ) : (
+          <View style={styles.descriptionList}>
+            {actions.map((a, i) => (
+              <View key={i} style={styles.actionItem}>
+                <Text style={[styles.actionBullet, { color: c.mutedForeground }]}>{i + 1}.</Text>
+                <Text style={[styles.actionDescription, { color: c.mutedForeground }]}>{a.description}</Text>
+              </View>
+            ))}
+          </View>
+        )}
         <View style={styles.buttons}>
           {isResolved ? (
             <>
@@ -174,6 +187,25 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     marginBottom: spacing[3],
     lineHeight: 20,
+  },
+  descriptionList: {
+    marginBottom: spacing[3],
+    gap: spacing[1],
+  },
+  actionItem: {
+    flexDirection: 'row',
+    gap: spacing[2],
+  },
+  actionBullet: {
+    fontFamily: fontFamily.semiBold,
+    fontSize: fontSize.sm,
+    lineHeight: 20,
+  },
+  actionDescription: {
+    fontFamily: fontFamily.regular,
+    fontSize: fontSize.sm,
+    lineHeight: 20,
+    flex: 1,
   },
   buttons: {
     flexDirection: 'row',

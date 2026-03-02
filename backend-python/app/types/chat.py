@@ -45,16 +45,16 @@ class PendingAction(BaseModel):
     params: PendingActionParams
 
 
-class ConfirmAction(BaseModel):
+class ConfirmActions(BaseModel):
     confirmed: bool
-    action: PendingAction
+    actions: list[PendingAction]
 
 
 class ChatRequest(BaseModel):
     message: str | None = Field(default=None, min_length=1, max_length=2000)
     session_id: str | None = Field(default=None, alias="sessionId")
     trip_context: TripContext | None = Field(default=None, alias="tripContext")
-    confirm_action: ConfirmAction | None = Field(default=None, alias="confirmAction")
+    confirm_actions: ConfirmActions | None = Field(default=None, alias="confirmActions")
 
     model_config = {"populate_by_name": True}
 
@@ -62,6 +62,6 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     response: str
     session_id: str = Field(alias="sessionId")
-    pending_action: PendingAction | None = Field(default=None, alias="pendingAction")
+    pending_actions: list[PendingAction] | None = Field(default=None, alias="pendingActions")
 
     model_config = {"populate_by_name": True, "by_alias": True}

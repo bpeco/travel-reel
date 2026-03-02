@@ -40,15 +40,15 @@ export function ChatBubble({ message, onConfirmAction, onCancelAction, actionLoa
           {message.content}
         </Text>
       </View>
-      {message.pendingAction && (
+      {message.pendingActions?.length ? (
         <ActionCard
-          action={message.pendingAction}
+          actions={message.pendingActions}
           onConfirm={onConfirmAction ?? (() => {})}
           onCancel={onCancelAction ?? (() => {})}
           loading={actionLoading}
           resolvedState={resolvedState}
         />
-      )}
+      ) : null}
     </View>
   );
 }

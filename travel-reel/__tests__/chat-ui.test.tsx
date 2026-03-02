@@ -100,17 +100,17 @@ describe('ChatBubble', () => {
     expect(getByText('Hi! How can I help?')).toBeTruthy();
   });
 
-  it('should render message text alongside pending action', () => {
+  it('should render message text alongside pending actions', () => {
     const message = {
       id: '3',
       role: 'assistant' as const,
       content: 'I will add that stop for you.',
       timestamp: new Date(),
-      pendingAction: {
+      pendingActions: [{
         type: 'add_stop' as const,
         description: 'Add Trattoria Mario',
         params: { itineraryId: 'itin-1', placeName: 'Trattoria Mario' },
-      },
+      }],
     };
 
     const { getByText } = render(<ChatBubble message={message} />);
@@ -144,7 +144,7 @@ describe('ActionCard', () => {
   it('should render action description', () => {
     const { getByText } = render(
       <ActionCard
-        action={mockAction}
+        actions={[mockAction]}
         onConfirm={() => {}}
         onCancel={() => {}}
       />
@@ -158,7 +158,7 @@ describe('ActionCard', () => {
     const onConfirm = jest.fn();
     const { getByText } = render(
       <ActionCard
-        action={mockAction}
+        actions={[mockAction]}
         onConfirm={onConfirm}
         onCancel={() => {}}
       />
@@ -181,7 +181,7 @@ describe('ActionCard', () => {
     const onCancel = jest.fn();
     const { getByText } = render(
       <ActionCard
-        action={mockAction}
+        actions={[mockAction]}
         onConfirm={() => {}}
         onCancel={onCancel}
       />

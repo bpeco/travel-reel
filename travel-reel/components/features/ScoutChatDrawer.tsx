@@ -44,9 +44,9 @@ interface ScoutChatDrawerProps {
   onClose: () => void;
   onMinimize: () => void;
   chat: ReturnType<typeof useChat>;
-  onActionConfirmed?: (action?: PendingAction) => void;
+  onActionConfirmed?: (actions?: PendingAction[]) => void;
   isCreationMode?: boolean;
-  onCreationAction?: (action: PendingAction, confirmed: boolean) => Promise<void>;
+  onCreationAction?: (actions: PendingAction[], confirmed: boolean) => Promise<void>;
 }
 
 const QUICK_PROMPTS = [
@@ -88,28 +88,28 @@ export function ScoutChatDrawer({
     chat.sendMessage(label);
   };
 
-  const handleConfirmInline = async (action: PendingAction) => {
+  const handleConfirmInline = async (actions: PendingAction[]) => {
     if (isCreationMode && onCreationAction) {
-      // Execute local creation action + backend confirm in parallel
-      // Backend generates a language-matched LLM response; local action updates draft UI
+      // Execute local creation actions + backend confirm in parallel
+      // Backend generates a language-matched LLM response; local actions update draft UI
       await Promise.all([
-        onCreationAction(action, true),
-        chat.confirmAction(true),
+        onCreationAction(actions, true),
+        chat.confirmActions(true),
       ]);
     } else {
-      await chat.confirmAction(true);
-      onActionConfirmed?.(action);
+      await chat.confirmActions(true);
+      onActionConfirmed?.(actions);
     }
   };
 
-  const handleCancelInline = async (action: PendingAction) => {
+  const handleCancelInline = async (actions: PendingAction[]) => {
     if (isCreationMode && onCreationAction) {
       await Promise.all([
-        onCreationAction(action, false),
-        chat.confirmAction(false),
+        onCreationAction(actions, false),
+        chat.confirmActions(false),
       ]);
     } else {
-      await chat.confirmAction(false);
+      await chat.confirmActions(false);
     }
   };
 
@@ -142,15 +142,15 @@ export function ScoutChatDrawer({
             </Text>
           </View>
         )}
-        {item.pendingAction && (
+        {item.pendingActions?.length ? (
           <ActionCard
-            action={item.pendingAction}
-            onConfirm={() => handleConfirmInline(item.pendingAction!)}
-            onCancel={() => handleCancelInline(item.pendingAction!)}
+            actions={item.pendingActions}
+            onConfirm={() => handleConfirmInline(item.pendingActions!)}
+            onCancel={() => handleCancelInline(item.pendingActions!)}
             loading={chat.loading}
             resolvedState={resolvedState}
           />
-        )}
+        ) : null}
       </View>
     );
   };
@@ -231,7 +231,7 @@ export function ScoutChatDrawer({
           />
 
           {/* Typing Indicator */}
-          {chat.loading && !chat.pendingAction && (
+          {chat.loading && !chat.pendingActions.length && (
             <View style={styles.typingContainer}>
               <View style={[styles.typingBubble, { backgroundColor: c.muted }]}>
                 <Text style={[styles.typingText, { color: c.mutedForeground }]}>...</Text>

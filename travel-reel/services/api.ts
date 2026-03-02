@@ -265,7 +265,7 @@ export const api = {
     message: string;
     sessionId?: string;
     tripContext?: TripContext;
-    confirmAction?: { confirmed: boolean; action: PendingAction };
+    confirmActions?: { confirmed: boolean; actions: PendingAction[] };
   }): Promise<ApiResponse<ChatResponse>> {
     return request<ChatResponse>('POST', '/chat', params);
   },

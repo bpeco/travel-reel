@@ -125,7 +125,7 @@ class TestChatRateLimit:
         # Cleanup
         chat_rate_limiter.reset("rate-limit-user")
 
-    def test_confirm_action_bypasses_rate_limit(self):
+    def test_confirm_actions_bypasses_rate_limit(self):
         """Verify that confirming/canceling actions does not consume chat rate limit."""
         from app.agent.rate_limiter import chat_rate_limiter
         from app.agent.session import session_manager
@@ -135,7 +135,7 @@ class TestChatRateLimit:
         user_id = "confirm-bypass-user"
 
         with TestClient(app) as client:
-            # Create a session with a pending action
+            # Create a session with pending actions
             session = session_manager.create_session(user_id)
             pending = PendingAction(
                 type="add_stop",
@@ -145,7 +145,7 @@ class TestChatRateLimit:
                     location_name="Eiffel Tower",
                 ),
             )
-            session_manager.set_pending_action(session.id, pending)
+            session_manager.set_pending_actions(session.id, [pending])
 
             # Exhaust chat rate limit
             for _ in range(20):
@@ -159,25 +159,25 @@ class TestChatRateLimit:
             )
             assert resp.status_code == 429
 
-            # But confirmAction should bypass rate limit
-            # Mock execute_confirmed_action to avoid database calls
-            with patch("app.routes.chat.execute_confirmed_action", new_callable=AsyncMock) as mock_execute:
-                mock_execute.return_value = "Stop added successfully"
+            # But confirmActions should bypass rate limit
+            # Mock execute_confirmed_actions to avoid database calls
+            with patch("app.routes.chat.execute_confirmed_actions", new_callable=AsyncMock) as mock_execute:
+                mock_execute.return_value = [(pending, True, "Stop added successfully")]
 
                 resp = client.post(
                     "/chat",
                     json={
                         "sessionId": session.id,
-                        "confirmAction": {
+                        "confirmActions": {
                             "confirmed": True,
-                            "action": {
+                            "actions": [{
                                 "type": "add_stop",
                                 "description": "Add Eiffel Tower to Day 1",
                                 "params": {
                                     "itineraryId": "test-itin-123",
                                     "locationName": "Eiffel Tower",
                                 },
-                            },
+                            }],
                         },
                     },
                     headers={"Authorization": f"Bearer {token}"},

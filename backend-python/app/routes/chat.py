@@ -9,7 +9,7 @@ import re
 from fastapi import APIRouter, Depends, HTTPException
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
-from app.agent.actions import execute_confirmed_action
+from app.agent.actions import execute_confirmed_action, execute_confirmed_actions
 from app.agent.graph import graph
 from app.agent.guardrails import generate_deflection_message, log_audit, run_input_guardrails
 from app.agent.rate_limiter import chat_rate_limiter
@@ -38,15 +38,15 @@ async def chat(
     body: ChatRequest,
     user_id: str = Depends(get_current_user_id),
 ) -> ChatResponse:
-    # Validate that either message or confirmAction is provided
-    if body.message is None and body.confirm_action is None:
+    # Validate that either message or confirmActions is provided
+    if body.message is None and body.confirm_actions is None:
         raise HTTPException(
             status_code=422,
-            detail="Either 'message' or 'confirmAction' must be provided",
+            detail="Either 'message' or 'confirmActions' must be provided",
         )
 
-    # --- Rate limit check (skip for confirmAction since mutations have their own rate limiter) ---
-    if body.confirm_action is None:
+    # --- Rate limit check (skip for confirmActions since mutations have their own rate limiter) ---
+    if body.confirm_actions is None:
         rate_result = chat_rate_limiter.check(user_id)
         if not rate_result.allowed:
             log_audit(
@@ -65,30 +65,31 @@ async def chat(
         session = session_manager.get_or_create_session(body.session_id, user_id)
 
         # Handle action confirmation flow
-        if body.confirm_action is not None:
-            confirmed = body.confirm_action.confirmed
-            action = body.confirm_action.action
+        if body.confirm_actions is not None:
+            confirmed = body.confirm_actions.confirmed
+            actions = body.confirm_actions.actions
 
-            # Clear pending action
-            session_manager.set_pending_action(session.id, None)
+            # Clear pending actions
+            session_manager.set_pending_actions(session.id, [])
 
             if confirmed:
-                result_msg = await execute_confirmed_action(action, user_id)
+                results = await execute_confirmed_actions(actions, user_id)
+                summary = "; ".join(msg for _, _, msg in results)
 
                 log_audit(
                     "action_confirmed",
                     user_id,
                     session_id=session.id,
-                    detail={"actionType": action.type},
+                    detail={"actionTypes": [a.type for a in actions]},
                 )
 
                 # Pass through LLM for natural, language-matched response
-                final_response = result_msg
+                final_response = summary
                 try:
                     context_msg = SystemMessage(
                         content=(
-                            f'The user confirmed the action. Result: "{result_msg}". '
-                            f"Acknowledge this to the user in 1-2 sentences. "
+                            f"The user confirmed {len(actions)} action(s). Results: {summary}. "
+                            f"Acknowledge in 1-3 sentences. "
                             f"CRITICAL: respond in the SAME language the user has been writing in this conversation."
                         )
                     )
@@ -126,7 +127,7 @@ async def chat(
                     "action_cancelled",
                     user_id,
                     session_id=session.id,
-                    detail={"actionType": action.type},
+                    detail={"actionTypes": [a.type for a in actions]},
                 )
 
                 # Pass through LLM for natural, language-matched response
@@ -134,7 +135,7 @@ async def chat(
                 try:
                     context_msg = SystemMessage(
                         content=(
-                            "The user cancelled the pending action. "
+                            "The user cancelled the pending action(s). "
                             "Acknowledge the cancellation briefly and offer to help with something else. "
                             "CRITICAL: respond in the SAME language the user has been writing in this conversation."
                         )
@@ -170,7 +171,7 @@ async def chat(
                 )
 
         # --- Input guardrails ---
-        # At this point, message must be present (confirmAction returned early)
+        # At this point, message must be present (confirmActions returned early)
         if body.message is None:
             raise HTTPException(
                 status_code=422,
@@ -273,7 +274,7 @@ async def chat(
         all_messages = result["messages"]
 
         # Check for pending actions in tool messages
-        pending_action: PendingAction | None = None
+        pending_actions: list[PendingAction] = []
         for msg in all_messages:
             if isinstance(msg, ToolMessage):
                 content = str(msg.content) if msg.content else ""
@@ -281,14 +282,14 @@ async def chat(
                     try:
                         parsed = json.loads(content)
                         if parsed.get("__pending_action__"):
-                            pending_action = PendingAction(
+                            pending_actions.append(PendingAction(
                                 type=parsed["type"],
                                 description=parsed["description"],
                                 params=PendingActionParams(**{
                                     _to_snake(k): v
                                     for k, v in parsed["params"].items()
                                 }),
-                            )
+                            ))
                     except (json.JSONDecodeError, KeyError):
                         pass
 
@@ -299,7 +300,7 @@ async def chat(
                 last_ai_message = msg
                 break
 
-        if pending_action:
+        if pending_actions:
             # No text bubble — ActionCard shows the description
             response_text = ""
         elif last_ai_message and isinstance(last_ai_message.content, str):
@@ -317,9 +318,9 @@ async def chat(
                     detail={"toolName": msg.name},
                 )
 
-        # Store pending action in session
-        if pending_action:
-            session_manager.set_pending_action(session.id, pending_action)
+        # Store pending actions in session
+        if pending_actions:
+            session_manager.set_pending_actions(session.id, pending_actions)
 
         # Add messages to session history
         await session_manager.add_messages(
@@ -329,7 +330,7 @@ async def chat(
         return ChatResponse(
             response=response_text,
             sessionId=session.id,
-            pendingAction=pending_action,
+            pendingActions=pending_actions if pending_actions else None,
         )
 
     except HTTPException:

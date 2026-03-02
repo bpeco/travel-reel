@@ -8,11 +8,11 @@ interface UseChatReturn {
   messages: ChatMessage[];
   loading: boolean;
   sessionId: string | null;
-  pendingAction: PendingAction | null;
+  pendingActions: PendingAction[];
   tripContext: TripContext | null;
   sendMessage: (text: string) => Promise<void>;
-  confirmAction: (confirmed: boolean) => Promise<void>;
-  dismissPendingAction: () => void;
+  confirmActions: (confirmed: boolean) => Promise<void>;
+  dismissPendingActions: () => void;
   addAssistantMessage: (text: string) => void;
   setTripContext: (ctx: TripContext | null) => void;
   clearChat: () => void;
@@ -28,9 +28,9 @@ export function useChat(): UseChatReturn {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
+  const [pendingActions, setPendingActions] = useState<PendingAction[]>([]);
   const [tripContext, setTripContext] = useState<TripContext | null>(null);
-  const pendingActionRef = useRef<PendingAction | null>(null);
+  const pendingActionsRef = useRef<PendingAction[]>([]);
   const receiveSound = useAudioPlayer(require('../assets/sounds/receive_message.mp3'));
 
   const sendMessage = useCallback(
@@ -52,7 +52,7 @@ export function useChat(): UseChatReturn {
       // Optimistic insert
       setMessages((prev) => [...prev, userMessage]);
       setLoading(true);
-      setPendingAction(null);
+      setPendingActions([]);
 
       try {
         const result = await api.sendChatMessage({
@@ -79,8 +79,8 @@ export function useChat(): UseChatReturn {
           id: generateId(),
           role: 'assistant',
           content: data.response,
-          pendingAction: data.pendingAction,
-          actionState: data.pendingAction ? 'pending' : undefined,
+          pendingActions: data.pendingActions,
+          actionState: data.pendingActions?.length ? 'pending' : undefined,
           timestamp: new Date(),
         };
 
@@ -88,9 +88,9 @@ export function useChat(): UseChatReturn {
         receiveSound.seekTo(0);
         receiveSound.play();
 
-        if (data.pendingAction) {
-          setPendingAction(data.pendingAction);
-          pendingActionRef.current = data.pendingAction;
+        if (data.pendingActions?.length) {
+          setPendingActions(data.pendingActions);
+          pendingActionsRef.current = data.pendingActions;
         }
       } catch {
         const errorMessage: ChatMessage = {
@@ -107,10 +107,10 @@ export function useChat(): UseChatReturn {
     [loading, sessionId, tripContext, hasAIConsent, showAIConsentModal]
   );
 
-  const confirmAction = useCallback(
+  const confirmActions = useCallback(
     async (confirmed: boolean) => {
-      const action = pendingActionRef.current;
-      if (!action || !sessionId) return;
+      const actions = pendingActionsRef.current;
+      if (!actions.length || !sessionId) return;
 
       if (!hasAIConsent) {
         showAIConsentModal();
@@ -119,22 +119,22 @@ export function useChat(): UseChatReturn {
 
       const newState: ActionState = confirmed ? 'confirmed' : 'cancelled';
 
-      // Optimistically update the actionState on the message that has this pendingAction
+      // Optimistically update the actionState on the message that has these pendingActions
       setMessages((prev) =>
         prev.map((msg) =>
-          msg.pendingAction === action ? { ...msg, actionState: newState } : msg
+          msg.pendingActions === actions ? { ...msg, actionState: newState } : msg
         )
       );
 
       setLoading(true);
-      setPendingAction(null);
-      pendingActionRef.current = null;
+      setPendingActions([]);
+      pendingActionsRef.current = [];
 
       try {
         const result = await api.sendChatMessage({
           message: confirmed ? 'confirmed' : 'cancelled',
           sessionId,
-          confirmAction: { confirmed, action },
+          confirmActions: { confirmed, actions },
         });
 
         if (result.data) {
@@ -163,9 +163,9 @@ export function useChat(): UseChatReturn {
     [sessionId, hasAIConsent, showAIConsentModal]
   );
 
-  const dismissPendingAction = useCallback(() => {
-    setPendingAction(null);
-    pendingActionRef.current = null;
+  const dismissPendingActions = useCallback(() => {
+    setPendingActions([]);
+    pendingActionsRef.current = [];
   }, []);
 
   const addAssistantMessage = useCallback((text: string) => {
@@ -181,19 +181,19 @@ export function useChat(): UseChatReturn {
   const clearChat = useCallback(() => {
     setMessages([]);
     setSessionId(null);
-    setPendingAction(null);
-    pendingActionRef.current = null;
+    setPendingActions([]);
+    pendingActionsRef.current = [];
   }, []);
 
   return {
     messages,
     loading,
     sessionId,
-    pendingAction,
+    pendingActions,
     tripContext,
     sendMessage,
-    confirmAction,
-    dismissPendingAction,
+    confirmActions,
+    dismissPendingActions,
     addAssistantMessage,
     setTripContext,
     clearChat,

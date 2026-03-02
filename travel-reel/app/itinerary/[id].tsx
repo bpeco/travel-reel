@@ -377,89 +377,91 @@ export default function ItineraryScreen() {
   };
 
   // Handle Scout actions in creation mode (in-memory only, no DB)
-  const handleCreationAction = async (action: PendingAction, confirmed: boolean) => {
+  const handleCreationAction = async (actions: PendingAction[], confirmed: boolean) => {
     if (!pendingReel || !confirmed) return;
 
-    // Use dayNumber from action params, fallback to first day
-    const targetDay = action.params.dayNumber
-      ? pendingReel.days.find((d) => d.dayNumber === action.params.dayNumber)
-      : pendingReel.days[0];
-    if (!targetDay) return;
+    for (const action of actions) {
+      // Use dayNumber from action params, fallback to first day
+      const targetDay = action.params.dayNumber
+        ? pendingReel.days.find((d) => d.dayNumber === action.params.dayNumber)
+        : pendingReel.days[0];
+      if (!targetDay) continue;
 
-    if (action.type === 'add_stop' && action.params.placeName) {
-      try {
-        const { locationId, lat, lng, category, city, country, placeId, placeName } = action.params;
-        if (!locationId || lat == null || lng == null) return;
+      if (action.type === 'add_stop' && action.params.placeName) {
+        try {
+          const { locationId, lat, lng, category, city, country, placeId, placeName } = action.params;
+          if (!locationId || lat == null || lng == null) continue;
 
-        const currentStops = targetDay.stops.filter((s) =>
-          creationCheckedStops.has(s.tempId)
-        );
-        const routableStops = currentStops.map((s) => ({
-          id: s.tempId,
-          lat: s.location.lat,
-          lng: s.location.lng,
-        }));
-        const insertIndex = action.params.position !== undefined
-          ? action.params.position
-          : findOptimalInsertionIndex(routableStops, { lat, lng });
+          const currentStops = targetDay.stops.filter((s) =>
+            creationCheckedStops.has(s.tempId)
+          );
+          const routableStops = currentStops.map((s) => ({
+            id: s.tempId,
+            lat: s.location.lat,
+            lng: s.location.lng,
+          }));
+          const insertIndex = action.params.position !== undefined
+            ? action.params.position
+            : findOptimalInsertionIndex(routableStops, { lat, lng });
 
-        const tempId = `scout_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-        const newStop: PendingStop = {
-          tempId,
-          orderIndex: targetDay.stops.length,
-          distanceToNextKm: null,
-          userNotes: null,
-          locationId,
-          location: {
-            id: locationId,
-            name: placeName!,
-            lat,
-            lng,
-            placeId: placeId || '',
-            category: category || 'attraction',
-            city: city ?? null,
-            country: country ?? null,
-          },
-        };
-
-        const newStops = [...targetDay.stops];
-        newStops.splice(insertIndex, 0, newStop);
-        const reindexed = newStops.map((s, i) => ({ ...s, orderIndex: i }));
-
-        // Recompute distances
-        for (let i = 0; i < reindexed.length - 1; i++) {
-          reindexed[i] = {
-            ...reindexed[i],
-            distanceToNextKm: haversineDistance(
-              reindexed[i].location,
-              reindexed[i + 1].location
-            ),
-          };
-        }
-        if (reindexed.length > 0) {
-          reindexed[reindexed.length - 1] = {
-            ...reindexed[reindexed.length - 1],
+          const tempId = `scout_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+          const newStop: PendingStop = {
+            tempId,
+            orderIndex: targetDay.stops.length,
             distanceToNextKm: null,
+            userNotes: null,
+            locationId,
+            location: {
+              id: locationId,
+              name: placeName!,
+              lat,
+              lng,
+              placeId: placeId || '',
+              category: category || 'attraction',
+              city: city ?? null,
+              country: country ?? null,
+            },
           };
-        }
 
-        updateDayStops(targetDay.dayNumber, reindexed);
-        setCreationCheckedStops((prev) => new Set([...prev, tempId]));
-      } catch {
-        // Silently fail
-      }
-    } else if (action.type === 'remove_stop' && action.params.stopName) {
-      const matchName = action.params.stopName.toLowerCase();
-      const allStops = pendingReel.days.flatMap((d) => d.stops);
-      const matchingStop = allStops.find(
-        (s) => s.location.name.toLowerCase().includes(matchName)
-      );
-      if (matchingStop) {
-        setCreationCheckedStops((prev) => {
-          const next = new Set(prev);
-          next.delete(matchingStop.tempId);
-          return next;
-        });
+          const newStops = [...targetDay.stops];
+          newStops.splice(insertIndex, 0, newStop);
+          const reindexed = newStops.map((s, i) => ({ ...s, orderIndex: i }));
+
+          // Recompute distances
+          for (let i = 0; i < reindexed.length - 1; i++) {
+            reindexed[i] = {
+              ...reindexed[i],
+              distanceToNextKm: haversineDistance(
+                reindexed[i].location,
+                reindexed[i + 1].location
+              ),
+            };
+          }
+          if (reindexed.length > 0) {
+            reindexed[reindexed.length - 1] = {
+              ...reindexed[reindexed.length - 1],
+              distanceToNextKm: null,
+            };
+          }
+
+          updateDayStops(targetDay.dayNumber, reindexed);
+          setCreationCheckedStops((prev) => new Set([...prev, tempId]));
+        } catch {
+          // Silently fail
+        }
+      } else if (action.type === 'remove_stop' && action.params.stopName) {
+        const matchName = action.params.stopName.toLowerCase();
+        const allStops = pendingReel.days.flatMap((d) => d.stops);
+        const matchingStop = allStops.find(
+          (s) => s.location.name.toLowerCase().includes(matchName)
+        );
+        if (matchingStop) {
+          setCreationCheckedStops((prev) => {
+            const next = new Set(prev);
+            next.delete(matchingStop.tempId);
+            return next;
+          });
+        }
       }
     }
   };

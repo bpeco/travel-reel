@@ -15,13 +15,13 @@ SESSION_TTL_S = 30 * 60  # 30 minutes
 
 
 class ChatSession:
-    __slots__ = ("id", "user_id", "messages", "pending_action")
+    __slots__ = ("id", "user_id", "messages", "pending_actions")
 
     def __init__(self, session_id: str, user_id: str) -> None:
         self.id = session_id
         self.user_id = user_id
         self.messages: list[BaseMessage] = []
-        self.pending_action: PendingAction | None = None
+        self.pending_actions: list[PendingAction] = []
 
 
 class SessionManager:
@@ -72,12 +72,12 @@ class SessionManager:
                 # If summarization fails, just keep the most recent messages
                 session.messages = list(to_keep)
 
-    def set_pending_action(
-        self, session_id: str, action: PendingAction | None
+    def set_pending_actions(
+        self, session_id: str, actions: list[PendingAction]
     ) -> None:
         session = self._sessions.get(session_id)
         if session:
-            session.pending_action = action
+            session.pending_actions = actions
 
     def clear_all(self) -> None:
         self._sessions.clear()

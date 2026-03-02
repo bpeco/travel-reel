@@ -61,9 +61,9 @@ export default function ChatScreen() {
   const {
     messages,
     loading,
-    pendingAction,
+    pendingActions,
     sendMessage,
-    confirmAction,
+    confirmActions,
   } = useChat();
 
   const { hasAIConsent, showAIConsentModal } = useAuth();
@@ -110,14 +110,14 @@ export default function ChatScreen() {
   const renderItem = ({ item }: { item: ChatMessage }) => (
     <ChatBubble
       message={item}
-      onConfirmAction={item.pendingAction ? () => confirmAction(true) : undefined}
-      onCancelAction={item.pendingAction ? () => confirmAction(false) : undefined}
+      onConfirmAction={item.pendingActions?.length ? () => confirmActions(true) : undefined}
+      onCancelAction={item.pendingActions?.length ? () => confirmActions(false) : undefined}
       actionLoading={loading}
     />
   );
 
   const renderFooter = () => {
-    if (!loading || pendingAction) return null;
+    if (!loading || pendingActions.length) return null;
     return (
       <View style={styles.typingContainer}>
         <View style={[styles.typingBubble, { backgroundColor: c.muted }]}>

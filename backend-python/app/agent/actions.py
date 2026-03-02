@@ -12,6 +12,24 @@ logger = logging.getLogger(__name__)
 DRAFT_ITINERARY_ID = "00000000-0000-0000-0000-000000000000"
 
 
+_FAILURE_PREFIXES = ("Failed", "Missing", "Unknown", "Itinerary not found", "No days found", "Could not find")
+
+
+async def execute_confirmed_actions(
+    actions: list[PendingAction], user_id: str
+) -> list[tuple[PendingAction, bool, str]]:
+    """Execute a batch of confirmed pending actions, returning results for each."""
+    results: list[tuple[PendingAction, bool, str]] = []
+    for action in actions:
+        try:
+            msg = await execute_confirmed_action(action, user_id)
+            success = not msg.startswith(_FAILURE_PREFIXES)
+            results.append((action, success, msg))
+        except Exception as exc:
+            results.append((action, False, f"Failed to execute: {exc}"))
+    return results
+
+
 async def execute_confirmed_action(action: PendingAction, user_id: str) -> str:
     """Execute a user-confirmed pending action."""
     if action.type == "add_stop":

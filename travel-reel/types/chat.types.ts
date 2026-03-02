@@ -1,4 +1,4 @@
-export type ActionType = 'add_stop' | 'remove_stop';
+export type ActionType = 'add_stop' | 'remove_stop' | 'create_itinerary';
 export type ActionState = 'pending' | 'confirmed' | 'cancelled';
 
 export interface PendingAction {
@@ -34,7 +34,7 @@ export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
-  pendingAction?: PendingAction;
+  pendingActions?: PendingAction[];
   actionState?: ActionState;
   timestamp: Date;
 }
@@ -42,5 +42,5 @@ export interface ChatMessage {
 export interface ChatResponse {
   response: string;
   sessionId: string;
-  pendingAction?: PendingAction;
+  pendingActions?: PendingAction[];
 }

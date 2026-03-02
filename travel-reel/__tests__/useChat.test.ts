@@ -39,7 +39,7 @@ describe('useChat', () => {
     expect(result.current.messages).toEqual([]);
     expect(result.current.loading).toBe(false);
     expect(result.current.sessionId).toBeNull();
-    expect(result.current.pendingAction).toBeNull();
+    expect(result.current.pendingActions).toEqual([]);
     expect(result.current.tripContext).toBeNull();
   });
 
@@ -119,15 +119,15 @@ describe('useChat', () => {
     expect(mockApi.sendChatMessage).not.toHaveBeenCalled();
   });
 
-  it('should set pending action from response', async () => {
-    const pendingAction = {
+  it('should set pending actions from response', async () => {
+    const pendingActions = [{
       type: 'add_stop' as const,
       description: 'Add Trattoria Mario',
       params: { itineraryId: 'itin-1', placeName: 'Trattoria Mario', placeId: 'xyz' },
-    };
+    }];
 
     mockApi.sendChatMessage.mockResolvedValue({
-      data: { response: 'Would you like to add this?', sessionId: 'session-1', pendingAction },
+      data: { response: 'Would you like to add this?', sessionId: 'session-1', pendingActions },
       error: null,
       status: 200,
     });
@@ -138,19 +138,19 @@ describe('useChat', () => {
       await result.current.sendMessage('Add Trattoria Mario');
     });
 
-    expect(result.current.pendingAction).toEqual(pendingAction);
+    expect(result.current.pendingActions).toEqual(pendingActions);
   });
 
-  it('should handle confirm action', async () => {
-    const pendingAction = {
+  it('should handle confirm actions', async () => {
+    const pendingActions = [{
       type: 'add_stop' as const,
       description: 'Add Trattoria Mario',
       params: { itineraryId: 'itin-1', placeName: 'Trattoria Mario', placeId: 'xyz' },
-    };
+    }];
 
-    // First message sets up session and pending action
+    // First message sets up session and pending actions
     mockApi.sendChatMessage.mockResolvedValueOnce({
-      data: { response: 'Would you like to add this?', sessionId: 'session-1', pendingAction },
+      data: { response: 'Would you like to add this?', sessionId: 'session-1', pendingActions },
       error: null,
       status: 200,
     });
@@ -161,7 +161,7 @@ describe('useChat', () => {
       await result.current.sendMessage('Add Trattoria Mario');
     });
 
-    // Confirm the action
+    // Confirm the actions
     mockApi.sendChatMessage.mockResolvedValueOnce({
       data: { response: 'Added successfully!', sessionId: 'session-1' },
       error: null,
@@ -169,12 +169,12 @@ describe('useChat', () => {
     });
 
     await act(async () => {
-      await result.current.confirmAction(true);
+      await result.current.confirmActions(true);
     });
 
     // Should have 3 messages: user, assistant w/ action, assistant result (no user confirm message)
     expect(result.current.messages).toHaveLength(3);
-    expect(result.current.pendingAction).toBeNull();
+    expect(result.current.pendingActions).toEqual([]);
   });
 
   it('should clear chat', async () => {
@@ -198,7 +198,7 @@ describe('useChat', () => {
 
     expect(result.current.messages).toEqual([]);
     expect(result.current.sessionId).toBeNull();
-    expect(result.current.pendingAction).toBeNull();
+    expect(result.current.pendingActions).toEqual([]);
   });
 
   it('should set trip context', () => {
