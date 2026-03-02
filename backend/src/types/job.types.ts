@@ -1,5 +1,5 @@
 import { ReelType } from '../services/classification.service';
-import { SubtitleTier } from '../services/ytdlp.service';
+import { SubtitleTier, ContentType } from '../services/ytdlp.service';
 
 export type JobStatus = 'processing' | 'completed' | 'failed';
 
@@ -55,6 +55,7 @@ export interface JobResult {
   isTravelReel?: boolean;
   reelType: ReelType;
   subtitleTier?: SubtitleTier;
+  contentType?: ContentType;
   locations?: ExtractedLocation[];
   dayGroups?: DayGroup[];
   destinations?: ExtractedDestination[];

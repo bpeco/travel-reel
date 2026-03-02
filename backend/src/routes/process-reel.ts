@@ -21,11 +21,12 @@ import {
   getLocationsFromReel,
   getTripDestination,
 } from '../services/supabase.service';
-import { downloadAudio, YtdlpError, SubtitleTier } from '../services/ytdlp.service';
+import { downloadAudio, downloadVideo, YtdlpError, SubtitleTier } from '../services/ytdlp.service';
 import { transcribeAudio } from '../services/whisper.service';
 import { classifyReel, ReelType } from '../services/classification.service';
 import { extractLocations, ExtractedDestinationItem } from '../services/location-extraction.service';
 import { geocodeLocation } from '../services/places.service';
+import { extractFrames, extractOverlayText } from '../services/vision.service';
 import { withRetry } from '../utils/retry';
 import { getCountryBounds, isLocationInBounds } from '../utils/country-coordinates';
 import { ExtractedLocation, ExtractedDestination, DayGroup, ExtractedPlace } from '../types/job.types';
@@ -206,9 +207,36 @@ async function processReel(
       // Build description context (combine title + description)
       const descriptionContext = [title, description].filter(Boolean).join('\n\n').trim() || undefined;
 
-      // Step 3: Transcribe (3-tier subtitle strategy)
+      // Step 3: Transcribe (3/5-tier subtitle strategy)
       let transcript: string;
       let subtitlesForContext: string | undefined;
+
+      // Tier 5: Carousel handling (no audio/video)
+      if (contentType === 'carousel') {
+        // Check if description has enough content
+        const strippedDesc = (descriptionContext || '').replace(/[\u{1F000}-\u{1FFFF}]|#\w+/gu, '').trim();
+        const descWordCount = strippedDesc.split(/\s+/).filter(Boolean).length;
+
+        if (descWordCount < 20) {
+          await cacheRejectedUrl(url, 'insufficient_description');
+          await updateReelStatus(reelId, 'failed', {
+            error_message: 'Insufficient description for carousel post',
+          });
+          jobService.failJob(
+            jobId,
+            "This post doesn't have enough information to extract places. Try sharing a reel where someone describes the locations, or a post with a detailed description."
+          );
+          return;
+        }
+
+        jobService.updateProgress(jobId, {
+          step: 'Analyzing post description...',
+          percent: 40,
+        });
+        transcript = descriptionContext!;
+        console.log(`[Subtitles] Tier 5 — carousel, using description (${descWordCount} words)`);
+      } else {
+      // Video tiers (1-4)
 
       switch (subtitleTier) {
         case 'manual':
@@ -243,6 +271,48 @@ async function processReel(
           console.log(`[Subtitles] Tier 3 — no subs, Whisper only`);
           break;
       }
+
+      // Tier 4: Music video fallback — if transcript is very short and no subtitles
+      if (transcript.trim().split(/\s+/).length < 15 && subtitleTier === 'none') {
+        console.log(`[Subtitles] Tier 4 — music video detected, triggering vision pipeline`);
+        jobService.updateProgress(jobId, {
+          step: 'Reading visual content...',
+          percent: 45,
+        });
+
+        let overlayText = '';
+        try {
+          const videoResult = await downloadVideo(url);
+          try {
+            const { framePaths, cleanup: frameCleanup } = await extractFrames(videoResult.videoPath);
+            try {
+              overlayText = await extractOverlayText(framePaths);
+              console.log(`[Vision] Extracted overlay text (${overlayText.split(/\s+/).length} words)`);
+            } finally {
+              await frameCleanup();
+            }
+          } finally {
+            await videoResult.cleanup();
+          }
+        } catch (error) {
+          console.warn(`[Vision] Failed to extract visual content: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        }
+
+        // Combine description + overlay text as transcript
+        transcript = [descriptionContext, overlayText].filter(Boolean).join('\n\n').trim();
+
+        if (transcript.split(/\s+/).length < 10) {
+          await updateReelStatus(reelId, 'failed', {
+            error_message: 'Insufficient visual content',
+          });
+          jobService.failJob(
+            jobId,
+            "We couldn't extract enough information from this reel. The video doesn't seem to contain readable text about locations."
+          );
+          return;
+        }
+      }
+      } // end else (video tiers 1-4)
 
       console.log(`[Transcript] ${transcript}`);
 
