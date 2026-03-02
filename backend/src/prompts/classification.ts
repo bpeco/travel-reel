@@ -20,6 +20,7 @@ Classification rules:
 - If the content is both a recommendations list AND has a specific order for visiting (morning to evening), classify as "single-day" instead.
 - Day references may appear in any language.
 - If the transcript is not about travel, set is_travel_related to false and reel_type to "single-day".
+- When the transcript is empty or very short, rely primarily on the post description for classification. The description often contains the full itinerary or place list. Emoji markers (📍🏛️🍕 etc.) commonly precede location names in descriptions.
 
 Output format:
 Return a JSON object with:
@@ -29,7 +30,8 @@ Return a JSON object with:
 
 export function buildClassificationUserPrompt(
   transcript: string,
-  subtitleText?: string
+  subtitleText?: string,
+  descriptionText?: string
 ): string {
   // Truncate to ~500 words to minimize cost
   const words = transcript.split(/\s+/);
@@ -46,6 +48,17 @@ ${truncated}`;
 
 Additional context from video subtitles (may contain location names shown on screen but not spoken aloud):
 ${truncatedSubs}`;
+  }
+
+  if (descriptionText) {
+    const descWords = descriptionText.split(/\s+/);
+    const truncatedDesc = descWords.length > 300 ? descWords.slice(0, 300).join(' ') + '...' : descriptionText;
+    prompt += `
+
+Post description/caption (provided by the content creator):
+"""
+${truncatedDesc}
+"""`;
   }
 
   return prompt;

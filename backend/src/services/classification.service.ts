@@ -26,7 +26,8 @@ function getOpenAI(): OpenAI {
 
 export async function classifyReel(
   transcript: string,
-  subtitleText?: string
+  subtitleText?: string,
+  descriptionText?: string
 ): Promise<ClassificationResult> {
   const result = await withRetry(
     async () => {
@@ -40,7 +41,7 @@ export async function classifyReel(
           },
           {
             role: 'user',
-            content: buildClassificationUserPrompt(transcript, subtitleText),
+            content: buildClassificationUserPrompt(transcript, subtitleText, descriptionText),
           },
         ],
         tools: [
