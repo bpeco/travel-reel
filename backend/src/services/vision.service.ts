@@ -59,7 +59,7 @@ export async function extractFrames(
       '-i', videoPath,
       '-vf', `fps=1/${intervalSeconds}`,
       '-q:v', '2',
-      '-frames:v', '10',
+      '-frames:v', '30',
       outputPattern,
     ], { timeout: 60_000 });
 
