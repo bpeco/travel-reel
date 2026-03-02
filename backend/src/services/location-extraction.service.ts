@@ -274,14 +274,15 @@ export async function extractLocations(
   reelType: ReelType = 'single-day',
   country?: string,
   dayCount?: number,
-  subtitleText?: string
+  subtitleText?: string,
+  descriptionText?: string
 ): Promise<ExtractionResult> {
   if (reelType === 'destination-guide') {
-    return extractDestinations(transcript, country, subtitleText);
+    return extractDestinations(transcript, country, subtitleText, descriptionText);
   }
 
   if (reelType === 'recommendations') {
-    return extractRecommendations(transcript, country, subtitleText);
+    return extractRecommendations(transcript, country, subtitleText, descriptionText);
   }
 
   const isMultiDay = reelType === 'multi-day';
@@ -289,8 +290,8 @@ export async function extractLocations(
     ? MULTI_DAY_EXTRACTION_SYSTEM_PROMPT
     : LOCATION_EXTRACTION_SYSTEM_PROMPT;
   const userPrompt = isMultiDay
-    ? buildMultiDayExtractionUserPrompt(transcript, country, dayCount, subtitleText)
-    : buildLocationExtractionUserPrompt(transcript, country, subtitleText);
+    ? buildMultiDayExtractionUserPrompt(transcript, country, dayCount, subtitleText, descriptionText)
+    : buildLocationExtractionUserPrompt(transcript, country, subtitleText, descriptionText);
   const tool = isMultiDay ? MULTI_DAY_TOOL : SINGLE_DAY_TOOL;
 
   const result = await withRetry(
@@ -419,7 +420,8 @@ export async function extractLocations(
 async function extractDestinations(
   transcript: string,
   country?: string,
-  subtitleText?: string
+  subtitleText?: string,
+  descriptionText?: string
 ): Promise<ExtractionResult> {
   const result = await withRetry(
     async () => {
@@ -428,7 +430,7 @@ async function extractDestinations(
         temperature: 0,
         messages: [
           { role: 'system', content: DESTINATION_GUIDE_EXTRACTION_SYSTEM_PROMPT },
-          { role: 'user', content: buildDestinationGuideExtractionUserPrompt(transcript, country, subtitleText) },
+          { role: 'user', content: buildDestinationGuideExtractionUserPrompt(transcript, country, subtitleText, descriptionText) },
         ],
         tools: [DESTINATION_GUIDE_TOOL],
         tool_choice: {
@@ -491,7 +493,8 @@ async function extractDestinations(
 async function extractRecommendations(
   transcript: string,
   country?: string,
-  subtitleText?: string
+  subtitleText?: string,
+  descriptionText?: string
 ): Promise<ExtractionResult> {
   const result = await withRetry(
     async () => {
@@ -500,7 +503,7 @@ async function extractRecommendations(
         temperature: 0,
         messages: [
           { role: 'system', content: RECOMMENDATIONS_EXTRACTION_SYSTEM_PROMPT },
-          { role: 'user', content: buildRecommendationsExtractionUserPrompt(transcript, country, subtitleText) },
+          { role: 'user', content: buildRecommendationsExtractionUserPrompt(transcript, country, subtitleText, descriptionText) },
         ],
         tools: [RECOMMENDATIONS_TOOL],
         tool_choice: {

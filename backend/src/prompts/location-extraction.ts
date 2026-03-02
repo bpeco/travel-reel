@@ -49,12 +49,26 @@ Recommended starting point:
 - If no locations are extracted or it's unclear, this can be null.
 
 If additional subtitle context is provided, use it to identify location names shown on screen but not spoken aloud. The transcript is the primary source.
+Cross-reference the transcript and post description. The description may list locations not mentioned in the spoken content, and vice versa. Extract ALL unique locations from BOTH sources. In descriptions, look for emoji markers (📍🏛️🍕), numbered lists, and bullet points as location delimiters.
 `;
+
+function buildDescriptionSection(descriptionText?: string): string {
+  if (!descriptionText) return '';
+  const descWords = descriptionText.split(/\s+/);
+  const truncatedDesc = descWords.length > 400 ? descWords.slice(0, 400).join(' ') + '...' : descriptionText;
+  return `
+
+Post description/caption:
+"""
+${truncatedDesc}
+"""`;
+}
 
 export function buildLocationExtractionUserPrompt(
   transcript: string,
   country?: string,
-  subtitleText?: string
+  subtitleText?: string,
+  descriptionText?: string
 ): string {
   const countryLine = country
     ? `This video is about traveling in ${country}. All locations mentioned are likely in ${country} unless clearly stated otherwise.\n\n`
@@ -74,6 +88,8 @@ ${transcript}`;
 Additional context from video subtitles:
 ${truncatedSubs}`;
   }
+
+  prompt += buildDescriptionSection(descriptionText);
 
   return prompt;
 }
@@ -130,13 +146,15 @@ Recommended starting point:
 - If no locations are extracted for a day or it's unclear, this can be null.
 
 If additional subtitle context is provided, use it to identify location names shown on screen but not spoken aloud. The transcript is the primary source.
+Cross-reference the transcript and post description. The description may list locations not mentioned in the spoken content, and vice versa. Extract ALL unique locations from BOTH sources. In descriptions, look for emoji markers (📍🏛️🍕), numbered lists, and bullet points as location delimiters.
 `;
 
 export function buildMultiDayExtractionUserPrompt(
   transcript: string,
   country?: string,
   dayCount?: number,
-  subtitleText?: string
+  subtitleText?: string,
+  descriptionText?: string
 ): string {
   const countryLine = country
     ? `This video is about a multi-day trip in ${country}. All locations are likely in ${country} unless clearly stated otherwise.\n\n`
@@ -159,6 +177,8 @@ ${transcript}`;
 Additional context from video subtitles:
 ${truncatedSubs}`;
   }
+
+  prompt += buildDescriptionSection(descriptionText);
 
   return prompt;
 }
@@ -188,12 +208,14 @@ For each destination extract:
 - highlights: Key attractions or activities the creator mentions for this destination (as an array of short strings)
 - context: A concise tip or overall recommendation the creator gives about this destination
 
-If additional subtitle context is provided, use it to identify destination names shown on screen but not spoken aloud. The transcript is the primary source.`;
+If additional subtitle context is provided, use it to identify destination names shown on screen but not spoken aloud. The transcript is the primary source.
+Cross-reference the transcript and post description. The description may list destinations not mentioned in the spoken content, and vice versa. Extract ALL unique destinations from BOTH sources. In descriptions, look for emoji markers (📍🏛️🍕), numbered lists, and bullet points as location delimiters.`;
 
 export function buildDestinationGuideExtractionUserPrompt(
   transcript: string,
   country?: string,
-  subtitleText?: string
+  subtitleText?: string,
+  descriptionText?: string
 ): string {
   const countryLine = country
     ? `This video is a destination guide about ${country}.\n\n`
@@ -212,6 +234,8 @@ ${transcript}`;
 Additional context from video subtitles:
 ${truncatedSubs}`;
   }
+
+  prompt += buildDescriptionSection(descriptionText);
 
   return prompt;
 }
@@ -254,12 +278,14 @@ City and country:
 - Extract the city and country these places are located in (if mentioned).
 - If not explicitly stated, infer from context.
 
-If additional subtitle context is provided, use it to identify place names shown on screen but not spoken aloud. The transcript is the primary source.`;
+If additional subtitle context is provided, use it to identify place names shown on screen but not spoken aloud. The transcript is the primary source.
+Cross-reference the transcript and post description. The description may list places not mentioned in the spoken content, and vice versa. Extract ALL unique places from BOTH sources. In descriptions, look for emoji markers (📍🏛️🍕), numbered lists, and bullet points as location delimiters.`;
 
 export function buildRecommendationsExtractionUserPrompt(
   transcript: string,
   country?: string,
-  subtitleText?: string
+  subtitleText?: string,
+  descriptionText?: string
 ): string {
   const countryLine = country
     ? `This video is a recommendations list about places in ${country}.\n\n`
@@ -278,6 +304,8 @@ ${transcript}`;
 Additional context from video subtitles:
 ${truncatedSubs}`;
   }
+
+  prompt += buildDescriptionSection(descriptionText);
 
   return prompt;
 }
