@@ -134,6 +134,11 @@ export const colors = {
       text: '#166534',          // hsl(145 60% 30%)
       base: '#34B759',          // hsl(145 60% 45%)
     },
+    destination: {
+      background: '#DBEAFE',    // Light blue tint
+      text: '#1E40AF',          // Dark blue
+      base: '#3B82F6',          // Blue
+    },
   },
 
   // ===== ITINERARY MAP PALETTE (10 distinct colors for trip map) =====

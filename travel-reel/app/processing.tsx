@@ -12,7 +12,7 @@ import { usePendingItinerary, PendingStop, PendingDay } from '../contexts/Pendin
 import { optimizeRoute, haversineDistance, RoutableLocation } from '../utils/routing';
 import { useAuth } from '../hooks/useAuth';
 import { usePostHog } from 'posthog-react-native';
-import { ReelType, JobResult, DayGroup, ExtractedDestination, ExtractedPlace } from '../types/api.types';
+import { ReelType, JobResult, DayGroup } from '../types/api.types';
 import { setPendingPlaces } from '../utils/pending-places';
 
 type SubmitPhase = 'idle' | 'submitting' | 'submitted' | 'failed';
@@ -138,8 +138,8 @@ export default function ProcessingScreen() {
 
     (async () => {
       try {
-        // Recommendations flow: navigate to save-places screen
-        if (reelType === 'recommendations' && result.places) {
+        // Places flow: recommendations, city-guide, and destination-guide
+        if ((reelType === 'recommendations' || reelType === 'city-guide' || reelType === 'destination-guide') && result.places) {
           setPendingPlaces(reelId, result.places);
           router.replace({
             pathname: '/save-places',
@@ -160,8 +160,6 @@ export default function ProcessingScreen() {
 
         if (reelType === 'multi-day' && result.dayGroups) {
           handleMultiDay(reelId, reelType, result.dayGroups, confirmedLocations);
-        } else if (reelType === 'destination-guide' && result.destinations) {
-          handleDestinationGuide(reelId, reelType, result.destinations, confirmedLocations);
         } else {
           handleSingleDay(reelId, confirmedLocations);
         }
@@ -244,56 +242,6 @@ export default function ProcessingScreen() {
       tripName: tripName || 'Trip',
       itineraryName: `${tripName || 'Trip'} Itinerary`,
       days,
-    });
-
-    router.replace({
-      pathname: '/itinerary/[id]',
-      params: { id: 'new', tripId },
-    });
-  }
-
-  /**
-   * Destination-guide: build stops with extra metadata, wrap in 1 day
-   */
-  function handleDestinationGuide(
-    reelId: string,
-    reelType: ReelType,
-    destinations: ExtractedDestination[],
-    confirmedLocations: LocationExtractionWithLocation[]
-  ) {
-    // Build suggestedDays and highlights maps from destinations
-    const suggestedDaysMap: Record<string, number> = {};
-    const highlightsMap: Record<string, string[]> = {};
-    for (const dest of destinations) {
-      if (dest.resolvedLocation) {
-        // Match by placeId
-        const matched = confirmedLocations.find(
-          (l) => l.resolvedLocation?.placeId === dest.resolvedLocation?.placeId
-        );
-        if (matched?.resolvedLocation) {
-          suggestedDaysMap[matched.resolvedLocation.locationId] = dest.suggestedDays;
-          highlightsMap[matched.resolvedLocation.locationId] = dest.highlights;
-        }
-      }
-    }
-
-    const pendingStops = buildPendingStops(confirmedLocations, {
-      suggestedDays: suggestedDaysMap,
-      highlights: highlightsMap,
-    });
-
-    setPendingReel({
-      reelType,
-      tripId,
-      reelId,
-      tripName: tripName || 'Trip',
-      itineraryName: `${tripName || 'Trip'} Guide`,
-      days: [{
-        dayNumber: 1,
-        name: null,
-        plannedDate: null,
-        stops: pendingStops,
-      }],
     });
 
     router.replace({

@@ -1,5 +1,5 @@
 /** Single source of truth for valid app categories (mirrors backend) */
-export const APP_CATEGORIES = ['gastronomy', 'landmarks', 'culture', 'activities', 'shopping', 'nightlife', 'nature'] as const;
+export const APP_CATEGORIES = ['gastronomy', 'landmarks', 'culture', 'activities', 'shopping', 'nightlife', 'nature', 'destination'] as const;
 
 export type AppCategory = (typeof APP_CATEGORIES)[number];
 

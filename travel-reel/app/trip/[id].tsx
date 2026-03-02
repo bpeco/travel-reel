@@ -42,10 +42,11 @@ import { useAuth } from '../../hooks/useAuth';
 import { useTripPlaces } from '../../hooks/useTripPlaces';
 import { colors, gradients, shadows, spacing, borderRadius, typography } from '@/constants';
 
-type TabKey = 'itineraries' | 'gastronomy' | 'activities' | 'shopping' | 'nightlife' | 'nature';
+type TabKey = 'itineraries' | 'destination' | 'gastronomy' | 'activities' | 'shopping' | 'nightlife' | 'nature';
 
 const TABS: Array<{ key: TabKey; label: string; icon: React.ComponentType<any> }> = [
   { key: 'itineraries', label: 'Itineraries', icon: Route },
+  { key: 'destination', label: 'Destinations', icon: MapPin },
   { key: 'gastronomy', label: 'Gastronomy', icon: UtensilsCrossed },
   { key: 'activities', label: 'Activities', icon: Landmark },
   { key: 'shopping', label: 'Shopping', icon: ShoppingBag },
@@ -119,6 +120,7 @@ export default function TripDetailScreen() {
     setAllPlaces(places);
 
     const counts: Record<string, number> = {
+      destination: 0,
       gastronomy: 0,
       activities: 0,
       shopping: 0,

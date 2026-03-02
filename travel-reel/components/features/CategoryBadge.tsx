@@ -8,6 +8,7 @@ import {
   ShoppingBag,
   Theater,
   Compass,
+  MapPin,
 } from 'lucide-react-native';
 import { colors, borderRadius } from '@/constants';
 import { AppCategory } from '../../utils/categories';
@@ -29,6 +30,7 @@ const CATEGORY_ICONS: Record<Category, React.ComponentType<{ size: number; color
   shopping: ShoppingBag,
   nightlife: Wine,
   nature: Trees,
+  destination: MapPin,
 };
 
 export function CategoryBadge({

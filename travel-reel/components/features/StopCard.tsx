@@ -23,6 +23,7 @@ const CATEGORY_LABELS: Record<Category, string> = {
   shopping: 'Shopping',
   nightlife: 'Nightlife',
   nature: 'Nature',
+  destination: 'Destination',
 };
 
 export const StopCard: React.FC<StopCardProps> = ({

@@ -1,6 +1,6 @@
 // Frontend types mirroring backend response shapes
 
-export type ReelType = 'single-day' | 'multi-day' | 'destination-guide' | 'recommendations';
+export type ReelType = 'single-day' | 'multi-day' | 'destination-guide' | 'city-guide' | 'recommendations';
 
 export interface ProcessReelResponse {
   jobId: string;

@@ -2,9 +2,9 @@ import { mapGoogleTypeToCategory, APP_CATEGORIES, isValidCategory } from '../uti
 
 describe('categories', () => {
   describe('APP_CATEGORIES', () => {
-    it('should contain all 7 categories', () => {
+    it('should contain all 8 categories', () => {
       expect(APP_CATEGORIES).toEqual([
-        'gastronomy', 'landmarks', 'culture', 'activities', 'shopping', 'nightlife', 'nature',
+        'gastronomy', 'landmarks', 'culture', 'activities', 'shopping', 'nightlife', 'nature', 'destination',
       ]);
     });
   });
