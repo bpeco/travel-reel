@@ -192,7 +192,7 @@ async function processReel(
       percent: 15,
     });
 
-    const { audioPath, subtitleTier, subtitleText, cleanup } = await withRetry(
+    const { audioPath, subtitleTier, subtitleText, cleanup, description, title, contentType } = await withRetry(
       () => downloadAudio(url),
       {
         maxAttempts: 3,
@@ -203,6 +203,9 @@ async function processReel(
     );
 
     try {
+      // Build description context (combine title + description)
+      const descriptionContext = [title, description].filter(Boolean).join('\n\n').trim() || undefined;
+
       // Step 3: Transcribe (3-tier subtitle strategy)
       let transcript: string;
       let subtitlesForContext: string | undefined;
@@ -249,7 +252,7 @@ async function processReel(
         percent: 55,
       });
 
-      const classification = await classifyReel(transcript, subtitlesForContext);
+      const classification = await classifyReel(transcript, subtitlesForContext, descriptionContext);
 
       console.log(`[Classification] Reel type: ${classification.reelType} | Travel: ${classification.isTravelRelated} | Days: ${classification.dayCount ?? 'N/A'} | Country: ${classification.destinationCountry ?? 'N/A'} | SubTier: ${subtitleTier}`);
 
@@ -282,7 +285,8 @@ async function processReel(
         reelType,
         destination ?? undefined,
         classification.dayCount,
-        subtitlesForContext
+        subtitlesForContext,
+        descriptionContext
       );
 
       console.log(`[Extraction Raw Result] ${JSON.stringify(extractionResult, null, 2)}`);
