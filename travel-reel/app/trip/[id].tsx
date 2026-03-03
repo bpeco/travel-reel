@@ -303,6 +303,7 @@ export default function TripDetailScreen() {
 
     return (
       <FlatList
+        style={{ flex: 1 }}
         data={categoryPlaces}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
