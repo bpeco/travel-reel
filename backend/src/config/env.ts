@@ -10,6 +10,8 @@ const envSchema = z.object({
   DISABLE_REEL_LIMIT: z.coerce.boolean().default(false),
   // yt-dlp cookies for Instagram/TikTok auth (base64-encoded Netscape cookies file)
   YTDLP_COOKIES_BASE64: z.string().optional(),
+  // Python Scout AI service URL
+  SCOUT_API_URL: z.string().url(),
   // Shared secret for internal service-to-service calls (Node -> Python)
   INTERNAL_API_SECRET: z.string().min(1),
   // Apple Sign-In credentials (optional — only required when Apple OAuth is configured)

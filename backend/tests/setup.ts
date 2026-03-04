@@ -6,6 +6,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
 process.env.OPENAI_API_KEY = 'sk-test-key';
 process.env.GOOGLE_PLACES_API_KEY = 'test-google-places-key';
 process.env.INTERNAL_API_SECRET = 'test-internal-secret';
+process.env.SCOUT_API_URL = 'http://localhost:3001';
 
 // Mock auth middleware globally — allows all requests through with a test userId.
 // Individual test files can override this mock or spy on it as needed.
