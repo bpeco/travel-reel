@@ -17,7 +17,15 @@ const AddLocationRequestSchema = z.object({
 });
 
 export async function locationsRoute(app: FastifyInstance): Promise<void> {
-  app.post('/reels/:reelId/locations', { preHandler: authMiddleware }, async (request, reply) => {
+  app.post('/reels/:reelId/locations', {
+    preHandler: authMiddleware,
+    config: {
+      rateLimit: {
+        max: 20,
+        timeWindow: '1 minute',
+      },
+    },
+  }, async (request, reply) => {
     const { reelId } = request.params as { reelId: string };
 
     // Validate reelId is UUID

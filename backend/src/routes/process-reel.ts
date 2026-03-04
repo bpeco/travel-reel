@@ -33,7 +33,15 @@ import { getCountryBounds, isLocationInBounds } from '../utils/country-coordinat
 import { ExtractedLocation, ExtractedDestination, DayGroup, ExtractedPlace } from '../types/job.types';
 
 export async function processReelRoute(app: FastifyInstance): Promise<void> {
-  app.post('/process-reel', { preHandler: authMiddleware }, async (request, reply) => {
+  app.post('/process-reel', {
+    preHandler: authMiddleware,
+    config: {
+      rateLimit: {
+        max: 5,
+        timeWindow: '1 minute',
+      },
+    },
+  }, async (request, reply) => {
     // Validate request body
     const parseResult = ProcessReelRequestSchema.safeParse(request.body);
     if (!parseResult.success) {

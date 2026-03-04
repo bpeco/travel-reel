@@ -1,5 +1,6 @@
 import Fastify, { FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
+import rateLimit from '@fastify/rate-limit';
 import { processReelRoute } from './routes/process-reel';
 import { jobRoute } from './routes/job';
 import { locationsRoute } from './routes/locations';
@@ -20,6 +21,20 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(cors, {
     origin: false,
   });
+
+  // Global rate limiting (per-user when authenticated, per-IP otherwise)
+  if (process.env.NODE_ENV !== 'test') {
+    await app.register(rateLimit, {
+      max: 60,
+      timeWindow: '1 minute',
+      keyGenerator: (request) => request.userId || request.ip,
+      errorResponseBuilder: () => ({
+        statusCode: 429,
+        error: 'Too Many Requests',
+        message: 'Rate limit exceeded. Please try again later.',
+      }),
+    });
+  }
 
   // Health check
   app.get('/health', async () => {
