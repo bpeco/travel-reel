@@ -1,4 +1,5 @@
 import { FastifyInstance } from 'fastify';
+import { getEnv } from '../config/env';
 import { authMiddleware } from '../middleware/auth';
 import { checkAIConsent } from '../services/supabase.service';
 
@@ -22,6 +23,7 @@ export async function chatRoute(app: FastifyInstance): Promise<void> {
           'Content-Type': 'application/json',
           'Authorization': request.headers.authorization || '',
           'X-User-Id': request.userId,
+          'X-Internal-Secret': getEnv().INTERNAL_API_SECRET,
         },
         body: JSON.stringify(request.body),
       });

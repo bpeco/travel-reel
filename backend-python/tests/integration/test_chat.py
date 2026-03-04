@@ -56,6 +56,61 @@ class TestChatAuth:
             assert resp.status_code != 401
 
 
+class TestInternalSecretAuth:
+    """Verify that X-User-Id is only trusted when accompanied by valid X-Internal-Secret."""
+
+    def test_x_user_id_without_secret_requires_jwt(self):
+        """X-User-Id alone (no secret) should fall through to JWT auth and fail."""
+        with TestClient(app) as client:
+            resp = client.post(
+                "/chat",
+                json={"message": "hello"},
+                headers={"X-User-Id": "attacker-user-id"},
+            )
+            assert resp.status_code == 401
+
+    def test_x_user_id_with_wrong_secret_requires_jwt(self):
+        """X-User-Id with incorrect secret should fall through to JWT auth and fail."""
+        with TestClient(app) as client:
+            resp = client.post(
+                "/chat",
+                json={"message": "hello"},
+                headers={
+                    "X-User-Id": "attacker-user-id",
+                    "X-Internal-Secret": "wrong-secret",
+                },
+            )
+            assert resp.status_code == 401
+
+    def test_x_user_id_with_valid_secret_succeeds(self):
+        """X-User-Id with correct internal secret should authenticate successfully."""
+        settings = get_settings()
+        with TestClient(app) as client:
+            resp = client.post(
+                "/chat",
+                json={"message": "hello"},
+                headers={
+                    "X-User-Id": "internal-proxy-user",
+                    "X-Internal-Secret": settings.INTERNAL_API_SECRET,
+                },
+            )
+            # Should get past auth (may fail at graph level, that's ok)
+            assert resp.status_code != 401
+
+    def test_x_user_id_with_empty_secret_requires_jwt(self):
+        """X-User-Id with empty secret should fall through to JWT auth."""
+        with TestClient(app) as client:
+            resp = client.post(
+                "/chat",
+                json={"message": "hello"},
+                headers={
+                    "X-User-Id": "attacker-user-id",
+                    "X-Internal-Secret": "",
+                },
+            )
+            assert resp.status_code == 401
+
+
 class TestChatValidation:
     def test_empty_message(self):
         token = _make_token()

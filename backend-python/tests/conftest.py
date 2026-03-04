@@ -9,6 +9,7 @@ os.environ.setdefault("SUPABASE_JWT_SECRET", "test-jwt-secret-that-is-long-enoug
 os.environ.setdefault("OPENAI_API_KEY", "sk-test-key")
 os.environ.setdefault("GOOGLE_PLACES_API_KEY", "test-places-key")
 os.environ.setdefault("ENV", "test")
+os.environ.setdefault("INTERNAL_API_SECRET", "test-internal-secret-for-tests")
 
 
 @pytest.fixture(autouse=True)
