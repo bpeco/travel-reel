@@ -341,7 +341,7 @@ async function processReel(
           is_travel_reel: false,
           error_message: 'Not a travel reel',
         });
-        jobService.failJob(jobId, 'This reel does not contain travel content');
+        jobService.failJob(jobId, 'No identifiable places found. Try a reel that features specific restaurants, landmarks, or venues.');
         return;
       }
 
