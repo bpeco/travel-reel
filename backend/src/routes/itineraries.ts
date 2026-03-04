@@ -24,6 +24,7 @@ import {
   reorderDays,
   moveStopBetweenDays,
 } from '../services/itinerary.service';
+import { sanitizeErrorMessage, classifyError } from '../utils/error-sanitizer';
 
 const CreateItinerarySchema = z.object({
   reelId: z.string().uuid('reelId must be a valid UUID'),
@@ -48,17 +49,12 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
       const itinerary = await createItinerary({ reelId, tripId, userId });
       return reply.status(201).send({ itinerary });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-
-      if (message.includes('not found') || message.includes('access denied')) {
-        return reply.status(404).send({ error: message });
+      const classified = classifyError(error);
+      if (classified) {
+        return reply.status(classified.status).send({ error: classified.message });
       }
-      if (message.includes('No confirmed locations')) {
-        return reply.status(422).send({ error: message });
-      }
-
       app.log.error({ error, reelId, tripId }, 'Failed to create itinerary');
-      return reply.status(500).send({ error: message });
+      return reply.status(500).send({ error: sanitizeErrorMessage(error) });
     }
   });
 
@@ -84,18 +80,12 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
       });
       return reply.status(201).send({ itinerary });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-
-      if (message.includes('not found') || message.includes('access denied')) {
-        return reply.status(404).send({ error: message });
+      const classified = classifyError(error);
+      if (classified) {
+        return reply.status(classified.status).send({ error: classified.message });
       }
-
-      if (message.includes('No confirmed')) {
-        return reply.status(422).send({ error: message });
-      }
-
       app.log.error({ error }, 'Failed to create confirmed itinerary');
-      return reply.status(500).send({ error: message });
+      return reply.status(500).send({ error: sanitizeErrorMessage(error) });
     }
   });
 
@@ -112,14 +102,12 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
       const itinerary = await getItinerary(id, userId);
       return reply.send({ itinerary });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-
-      if (message.includes('not found') || message.includes('Access denied')) {
-        return reply.status(404).send({ error: message });
+      const classified = classifyError(error);
+      if (classified) {
+        return reply.status(classified.status).send({ error: classified.message });
       }
-
       app.log.error({ error, id }, 'Failed to fetch itinerary');
-      return reply.status(500).send({ error: message });
+      return reply.status(500).send({ error: sanitizeErrorMessage(error) });
     }
   });
 
@@ -142,14 +130,12 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
         : await getItinerariesForTrip(tripId, userId);
       return reply.send({ itineraries });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-
-      if (message.includes('not found') || message.includes('access denied')) {
-        return reply.status(404).send({ error: message });
+      const classified = classifyError(error);
+      if (classified) {
+        return reply.status(classified.status).send({ error: classified.message });
       }
-
       app.log.error({ error, tripId }, 'Failed to list itineraries');
-      return reply.status(500).send({ error: message });
+      return reply.status(500).send({ error: sanitizeErrorMessage(error) });
     }
   });
 
@@ -186,17 +172,12 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
       const result = await updateItinerary(id, userId, updates);
       return reply.send({ itinerary: result });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-
-      if (message.includes('not found')) {
-        return reply.status(404).send({ error: message });
+      const classified = classifyError(error);
+      if (classified) {
+        return reply.status(classified.status).send({ error: classified.message });
       }
-      if (message.includes('Access denied')) {
-        return reply.status(403).send({ error: message });
-      }
-
       app.log.error({ error, id }, 'Failed to update itinerary');
-      return reply.status(500).send({ error: message });
+      return reply.status(500).send({ error: sanitizeErrorMessage(error) });
     }
   });
 
@@ -245,14 +226,12 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
       });
       return reply.status(201).send({ stop });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-
-      if (message.includes('not found') || message.includes('access denied')) {
-        return reply.status(404).send({ error: message });
+      const classified = classifyError(error);
+      if (classified) {
+        return reply.status(classified.status).send({ error: classified.message });
       }
-
       app.log.error({ error, id }, 'Failed to add stop');
-      return reply.status(500).send({ error: message });
+      return reply.status(500).send({ error: sanitizeErrorMessage(error) });
     }
   });
 
@@ -276,14 +255,12 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
       });
       return reply.send({ success: true });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-
-      if (message.includes('not found') || message.includes('access denied')) {
-        return reply.status(404).send({ error: message });
+      const classified = classifyError(error);
+      if (classified) {
+        return reply.status(classified.status).send({ error: classified.message });
       }
-
       app.log.error({ error, id, stopId }, 'Failed to remove stop');
-      return reply.status(500).send({ error: message });
+      return reply.status(500).send({ error: sanitizeErrorMessage(error) });
     }
   });
 
@@ -320,14 +297,12 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
       });
       return reply.send({ success: true });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-
-      if (message.includes('not found') || message.includes('access denied')) {
-        return reply.status(404).send({ error: message });
+      const classified = classifyError(error);
+      if (classified) {
+        return reply.status(classified.status).send({ error: classified.message });
       }
-
       app.log.error({ error, id }, 'Failed to reorder stops');
-      return reply.status(500).send({ error: message });
+      return reply.status(500).send({ error: sanitizeErrorMessage(error) });
     }
   });
 
@@ -358,12 +333,12 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
       });
       return reply.status(201).send({ day });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      if (message.includes('not found') || message.includes('access denied')) {
-        return reply.status(404).send({ error: message });
+      const classified = classifyError(error);
+      if (classified) {
+        return reply.status(classified.status).send({ error: classified.message });
       }
       app.log.error({ error, id }, 'Failed to add day');
-      return reply.status(500).send({ error: message });
+      return reply.status(500).send({ error: sanitizeErrorMessage(error) });
     }
   });
 
@@ -383,12 +358,12 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
       await removeDay({ itineraryId: id, dayId, userId });
       return reply.send({ success: true });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      if (message.includes('not found') || message.includes('access denied')) {
-        return reply.status(404).send({ error: message });
+      const classified = classifyError(error);
+      if (classified) {
+        return reply.status(classified.status).send({ error: classified.message });
       }
       app.log.error({ error, id, dayId }, 'Failed to remove day');
-      return reply.status(500).send({ error: message });
+      return reply.status(500).send({ error: sanitizeErrorMessage(error) });
     }
   });
 
@@ -421,12 +396,12 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
       });
       return reply.send({ day });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      if (message.includes('not found') || message.includes('access denied')) {
-        return reply.status(404).send({ error: message });
+      const classified = classifyError(error);
+      if (classified) {
+        return reply.status(classified.status).send({ error: classified.message });
       }
       app.log.error({ error, id, dayId }, 'Failed to update day');
-      return reply.status(500).send({ error: message });
+      return reply.status(500).send({ error: sanitizeErrorMessage(error) });
     }
   });
 
@@ -454,12 +429,12 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
       });
       return reply.send({ success: true });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      if (message.includes('not found') || message.includes('access denied')) {
-        return reply.status(404).send({ error: message });
+      const classified = classifyError(error);
+      if (classified) {
+        return reply.status(classified.status).send({ error: classified.message });
       }
       app.log.error({ error, id }, 'Failed to reorder days');
-      return reply.status(500).send({ error: message });
+      return reply.status(500).send({ error: sanitizeErrorMessage(error) });
     }
   });
 
@@ -492,12 +467,12 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
       });
       return reply.send({ success: true });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      if (message.includes('not found') || message.includes('access denied')) {
-        return reply.status(404).send({ error: message });
+      const classified = classifyError(error);
+      if (classified) {
+        return reply.status(classified.status).send({ error: classified.message });
       }
       app.log.error({ error, id, stopId }, 'Failed to move stop');
-      return reply.status(500).send({ error: message });
+      return reply.status(500).send({ error: sanitizeErrorMessage(error) });
     }
   });
 }

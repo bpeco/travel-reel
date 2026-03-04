@@ -29,6 +29,7 @@ import { extractLocations, ExtractedDestinationItem } from '../services/location
 import { geocodeLocation } from '../services/places.service';
 import { extractFrames, extractOverlayText } from '../services/vision.service';
 import { withRetry } from '../utils/retry';
+import { sanitizeErrorMessage } from '../utils/error-sanitizer';
 import { getCountryBounds, isLocationInBounds } from '../utils/country-coordinates';
 import { ExtractedLocation, ExtractedDestination, DayGroup, ExtractedPlace } from '../types/job.types';
 
@@ -171,9 +172,7 @@ async function reuseExistingReel(
 
     jobService.completeJob(jobId, result);
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : 'Unknown error reusing reel';
-    jobService.failJob(jobId, message);
+    jobService.failJob(jobId, sanitizeErrorMessage(error));
   }
 }
 
@@ -679,19 +678,20 @@ async function processReel(
       await cleanup();
     }
   } catch (error) {
-    const message =
+    const rawMessage =
       error instanceof Error ? error.message : 'Unknown processing error';
 
-    // Update reel record if it was created
+    // Update reel record with full error for debugging (server-side only)
     if (reelId) {
       await updateReelStatus(reelId, 'failed', {
-        error_message: message,
+        error_message: rawMessage,
       }).catch(() => {
         // Ignore secondary errors
       });
     }
 
-    jobService.failJob(jobId, message);
+    // Sanitize message before exposing to client via job polling
+    jobService.failJob(jobId, sanitizeErrorMessage(error));
   }
 }
 
