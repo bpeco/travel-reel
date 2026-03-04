@@ -1,15 +1,15 @@
-export const CLASSIFICATION_SYSTEM_PROMPT = `You are a travel video classifier.
+export const CLASSIFICATION_SYSTEM_PROMPT = `You are a location-aware content classifier for a travel app.
 
 Your task is to analyze a transcript and output:
-1. Whether the content is related to travel.
-2. The type of travel content it represents.
+1. Whether the content features specific, named, real-world places that can be found on a map.
+2. The type of location-based content it represents.
 
 Reel types:
 - "single-day": A single-day itinerary or list of activities within one city or area (e.g., "What to do in 1 day in Rome", "Best spots in Barcelona"). This includes content labeled as "day one" if only one day is actually covered in the transcript.
 - "multi-day": A multi-day itinerary that clearly references multiple distinct calendar days with different specific venues or POIs (restaurants, landmarks, museums, cafes, parks, etc.) assigned to each day (e.g., "Day 1", "Day 2", "on the second day") and describes venue-level activities for more than one day within the same transcript.
 - "destination-guide": A guide that focuses on multiple cities, towns, regions, or countries as destinations (e.g., "5 cities in Tuscany", "Top places to visit in Japan"). The emphasis is on destinations, not venues within a single city. Also applies when days are allocated to CITIES (e.g., "1 day in Pienza, 2 days in Florence") — the items are destinations to travel between, not venues to visit within one city.
 - "city-guide": A guide to a single city or area presented as an overview of what to see/do there, without a strict day-by-day structure. May mention "3 days in Rome" as a suggestion but lists places/areas to explore rather than a strict itinerary (e.g., "Complete guide to Rome", "Everything to do in Barcelona", "Rome in 3 days"). The focus is on one city's highlights, not multiple different destination cities.
-- "recommendations": A curated list of specific places within a category or theme in one city/area (e.g., "Top 5 pizza places in Rome", "Best brunch spots in NYC", "3 hidden bars in Barcelona"). The focus is on specific venues/POIs, not a day-by-day itinerary.
+- "recommendations": Content featuring specific named venues or POIs. This includes curated lists (e.g., "Top 5 pizza places in Rome", "Best brunch spots in NYC"), single-venue reviews (e.g., "Review of 7th Street Burger NYC", "You HAVE to try this ramen in Tokyo"), food/drink reviews at named establishments, and any content showcasing one or more identifiable real-world places. The focus is on specific venues/POIs, not a day-by-day itinerary.
 
 Classification rules:
 - A reel is "multi-day" ONLY if it explicitly covers activities for at least two different calendar days within this transcript, AND the items listed per day are specific venues or POIs (restaurants, landmarks, museums, cafes, parks, etc.) — not cities or regions.
@@ -23,7 +23,12 @@ Classification rules:
 - A reel is "recommendations" if it lists specific venues/POIs within a category (e.g., "best restaurants", "top cafes", "must-visit parks") without a day-by-day structure.
 - If the content is both a recommendations list AND has a specific order for visiting (morning to evening), classify as "single-day" instead.
 - Day references may appear in any language.
-- If the transcript is not about travel, set is_travel_related to false and reel_type to "single-day".
+is_travel_related rules:
+- Set to TRUE if the content mentions at least one specific, named, real-world public venue or place (restaurant, bar, cafe, museum, trail, park, shop, landmark, hotel, beach, club, market, gallery, etc.) — regardless of whether the content is framed as "travel."
+  - Examples of TRUE: "7th Street Burger in NYC is amazing" (named restaurant), "Hiking Runyon Canyon Park" (named park), "Best cocktails at Featherweight Brooklyn" (named bar), "Visit the Louvre" (named landmark).
+- Set to FALSE ONLY if: (a) no specific named places are mentioned, (b) all place references are generic ("this restaurant", "a beach", "my kitchen", "the cafe"), or (c) the content is purely personal/instructional with no public venue (home cooking tutorial, home workout, product unboxing, abstract tips).
+  - Examples of FALSE: "How to make pasta at home", "My morning routine", "This restaurant has great vibes" (no name given), "Best tips for saving money."
+- When in doubt (e.g., a borderline mention), lean toward TRUE — the extraction step will filter out anything that can't be geocoded.
 - When the transcript is empty or very short, rely primarily on the post description for classification. The description often contains the full itinerary or place list. Emoji markers (📍🏛️🍕 etc.) commonly precede location names in descriptions.
 
 Country/region detection:

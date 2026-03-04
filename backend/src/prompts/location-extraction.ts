@@ -240,10 +240,10 @@ ${truncatedSubs}`;
 
 // --- Recommendations extraction ---
 
-export const RECOMMENDATIONS_EXTRACTION_SYSTEM_PROMPT = `You are a strict travel recommendations extractor.
+export const RECOMMENDATIONS_EXTRACTION_SYSTEM_PROMPT = `You are a location extractor for a travel app.
 
 Task:
-Extract ONLY specific, named places mentioned in the transcript as part of a curated recommendations list.
+Extract specific, named, real-world places mentioned in the transcript. This includes curated lists, single-venue reviews, food/drink reviews, activity reviews, and any content featuring named public venues.
 
 Definition of "place":
 A specific venue or POI that can be searched on a map (restaurant, cafe, bar, park, shop, landmark, museum, beach).
@@ -265,7 +265,7 @@ Hard rules:
 - Deduplicate repeated mentions of the same place.
 - When a country context is provided, use it to disambiguate names.
 - When possible, include the city or neighborhood in the location name to help with geocoding (e.g., "Pizzeria Da Michele Napoli").
-- If the transcript is not about travel, set is_travel_related=false and return places=[].
+- Set is_travel_related=true if the transcript mentions at least one specific, named public venue or place. Set is_travel_related=false and return places=[] ONLY if no identifiable named places are mentioned.
 
 For each place extract:
 - name: The exact name of the place as mentioned
@@ -289,7 +289,7 @@ export function buildRecommendationsExtractionUserPrompt(
     ? `This video is a recommendations list about places in ${country}.\n\n`
     : '';
 
-  let prompt = `${countryLine}Extract all specific named places from the recommendations list in the transcript below.
+  let prompt = `${countryLine}Extract all specific named places (restaurants, bars, cafes, shops, parks, landmarks, venues, etc.) mentioned in the transcript below.
 
 Transcript:
 ${transcript}`;

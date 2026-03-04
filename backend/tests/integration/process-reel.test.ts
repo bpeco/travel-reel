@@ -631,7 +631,7 @@ describe('API Routes', () => {
 
       // Job should be failed due to non-travel content
       expect(body.status).toBe('failed');
-      expect(body.error).toContain('travel content');
+      expect(body.error).toContain('No identifiable places found');
     });
 
   });
