@@ -93,7 +93,6 @@ describe('POST /reels/:reelId/locations', () => {
       url: '/reels/not-a-uuid/locations',
       payload: {
         name: 'Eiffel Tower',
-        userId: VALID_USER_ID,
         tripId: VALID_TRIP_ID,
       },
     });
@@ -106,9 +105,7 @@ describe('POST /reels/:reelId/locations', () => {
     const res = await app.inject({
       method: 'POST',
       url: `/reels/${VALID_REEL_ID}/locations`,
-      payload: {
-        userId: VALID_USER_ID,
-      },
+      payload: {},
     });
 
     expect(res.statusCode).toBe(400);
@@ -122,34 +119,6 @@ describe('POST /reels/:reelId/locations', () => {
       url: `/reels/${VALID_REEL_ID}/locations`,
       payload: {
         name: '',
-        userId: VALID_USER_ID,
-      },
-    });
-
-    expect(res.statusCode).toBe(400);
-    expect(res.json().error).toBe('Validation failed');
-  });
-
-  it('should return 400 on invalid userId', async () => {
-    const res = await app.inject({
-      method: 'POST',
-      url: `/reels/${VALID_REEL_ID}/locations`,
-      payload: {
-        name: 'Eiffel Tower',
-        userId: 'not-a-uuid',
-      },
-    });
-
-    expect(res.statusCode).toBe(400);
-    expect(res.json().error).toBe('Validation failed');
-  });
-
-  it('should return 400 on missing userId', async () => {
-    const res = await app.inject({
-      method: 'POST',
-      url: `/reels/${VALID_REEL_ID}/locations`,
-      payload: {
-        name: 'Eiffel Tower',
       },
     });
 
@@ -165,7 +134,6 @@ describe('POST /reels/:reelId/locations', () => {
       url: `/reels/${VALID_REEL_ID}/locations`,
       payload: {
         name: 'Eiffel Tower',
-        userId: VALID_USER_ID,
         tripId: VALID_TRIP_ID,
       },
     });
@@ -182,7 +150,6 @@ describe('POST /reels/:reelId/locations', () => {
       url: `/reels/${VALID_REEL_ID}/locations`,
       payload: {
         name: 'Eiffel Tower',
-        userId: VALID_USER_ID,
         tripId: VALID_TRIP_ID,
       },
     });
@@ -199,7 +166,6 @@ describe('POST /reels/:reelId/locations', () => {
       url: `/reels/${VALID_REEL_ID}/locations`,
       payload: {
         name: 'NonExistentPlace',
-        userId: VALID_USER_ID,
         tripId: VALID_TRIP_ID,
       },
     });
@@ -214,7 +180,6 @@ describe('POST /reels/:reelId/locations', () => {
       url: `/reels/${VALID_REEL_ID}/locations`,
       payload: {
         name: 'Eiffel Tower',
-        userId: VALID_USER_ID,
         tripId: VALID_TRIP_ID,
       },
     });
@@ -252,7 +217,6 @@ describe('POST /reels/:reelId/locations', () => {
       url: `/reels/${VALID_REEL_ID}/locations`,
       payload: {
         name: 'Eiffel Tower',
-        userId: VALID_USER_ID,
         tripId: VALID_TRIP_ID,
       },
     });
@@ -273,7 +237,6 @@ describe('POST /reels/:reelId/locations', () => {
       url: `/reels/${VALID_REEL_ID}/locations`,
       payload: {
         name: 'Eiffel Tower',
-        userId: VALID_USER_ID,
         tripId: VALID_TRIP_ID,
       },
     });

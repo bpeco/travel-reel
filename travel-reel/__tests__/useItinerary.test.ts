@@ -111,7 +111,7 @@ describe('useItinerary', () => {
 
       expect(result.current.itinerary).toEqual(mockItinerary);
       expect(result.current.error).toBeNull();
-      expect(apiModule.api.getItinerary).toHaveBeenCalledWith('itin-1', 'test-user-id');
+      expect(apiModule.api.getItinerary).toHaveBeenCalledWith('itin-1');
     });
 
     it('should handle fetch errors', async () => {
@@ -275,7 +275,6 @@ describe('useItinerary', () => {
       });
 
       expect(apiModule.api.addStop).toHaveBeenCalledWith('itin-1', {
-        userId: 'test-user-id',
         dayId: 'day-1',
         placeId: 'p3',
         name: 'Tokyo Skytree',
@@ -423,7 +422,7 @@ describe('useItinerary', () => {
         error: null,
       });
 
-      expect(apiModule.api.removeStop).toHaveBeenCalledWith('itin-1', 'stop-1', 'test-user-id');
+      expect(apiModule.api.removeStop).toHaveBeenCalledWith('itin-1', 'stop-1');
 
       // Check that local state was updated and reindexed
       await waitFor(() => {
@@ -618,7 +617,6 @@ describe('useItinerary', () => {
       });
 
       expect(apiModule.api.reorderStops).toHaveBeenCalledWith('itin-1', {
-        userId: 'test-user-id',
         dayId: 'day-1',
         stopIds: ['stop-2', 'stop-1'],
       });

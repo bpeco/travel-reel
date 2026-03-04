@@ -13,7 +13,6 @@ export const ProcessReelRequestSchema = z.object({
       'URL must be from TikTok or Instagram'
     ),
   tripId: z.string().uuid('tripId must be a valid UUID'),
-  userId: z.string().uuid('userId must be a valid UUID'),
 });
 
 export type ProcessReelRequest = z.infer<typeof ProcessReelRequestSchema>;
@@ -102,7 +101,6 @@ export interface JobStatusResponse {
 export const ConfirmItineraryWithDaysSchema = z.object({
   tripId: z.string().uuid('tripId must be a valid UUID'),
   reelId: z.string().uuid('reelId must be a valid UUID'),
-  userId: z.string().uuid('userId must be a valid UUID'),
   itineraryName: z.string().min(1).max(200),
   days: z.array(z.object({
     dayNumber: z.number().int().min(1),
@@ -119,30 +117,25 @@ export const ConfirmItineraryWithDaysSchema = z.object({
 export type ConfirmItineraryWithDaysRequest = z.infer<typeof ConfirmItineraryWithDaysSchema>;
 
 export const AddDaySchema = z.object({
-  userId: z.string().uuid('userId must be a valid UUID'),
   name: z.string().max(200).nullish(),
   plannedDate: z.string().nullish(),
 });
 
 export const UpdateDaySchema = z.object({
-  userId: z.string().uuid('userId must be a valid UUID'),
   name: z.string().max(200).nullish(),
   plannedDate: z.string().nullish(),
 });
 
 export const ReorderDaysSchema = z.object({
-  userId: z.string().uuid('userId must be a valid UUID'),
   dayIds: z.array(z.string().uuid()),
 });
 
 export const MoveStopSchema = z.object({
-  userId: z.string().uuid('userId must be a valid UUID'),
   targetDayId: z.string().uuid('targetDayId must be a valid UUID'),
   targetOrderIndex: z.number().int().min(0).optional(),
 });
 
 export const BulkSavePlacesSchema = z.object({
-  userId: z.string().uuid('userId must be a valid UUID'),
   reelId: z.string().uuid('reelId must be a valid UUID').optional(),
   places: z
     .array(

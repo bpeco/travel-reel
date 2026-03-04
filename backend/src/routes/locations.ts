@@ -13,7 +13,6 @@ import { geocodeLocation } from '../services/places.service';
 
 const AddLocationRequestSchema = z.object({
   name: z.string().min(1, 'Location name is required').max(200),
-  userId: z.string().uuid('userId must be a valid UUID'),
   tripId: z.string().uuid('tripId must be a valid UUID'),
 });
 
@@ -35,7 +34,8 @@ export async function locationsRoute(app: FastifyInstance): Promise<void> {
       });
     }
 
-    const { name, userId, tripId } = parseResult.data;
+    const { name, tripId } = parseResult.data;
+    const userId = request.userId;
 
     try {
       // Get reel and validate it exists

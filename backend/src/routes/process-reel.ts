@@ -43,7 +43,8 @@ export async function processReelRoute(app: FastifyInstance): Promise<void> {
       });
     }
 
-    const { url, tripId, userId } = parseResult.data;
+    const { url, tripId } = parseResult.data;
+    const userId = request.userId;
 
     // Check AI data sharing consent
     const hasConsent = await checkAIConsent(userId);

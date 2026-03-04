@@ -96,7 +96,7 @@ export default function AddReelScreen() {
 
     setValidationError(null);
 
-    const jobId = await submitReel(url, tripId, user.id);
+    const jobId = await submitReel(url, tripId);
     if (jobId) {
       posthog?.capture('itinerary_created_manual', { trip_id: tripId });
       router.push({

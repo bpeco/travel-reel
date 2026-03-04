@@ -8,7 +8,7 @@ export async function chatRoute(app: FastifyInstance): Promise<void> {
   app.post('/chat', { preHandler: authMiddleware }, async (request, reply) => {
     try {
       // Check AI data sharing consent
-      const userId = (request as any).userId;
+      const userId = request.userId;
       const hasConsent = await checkAIConsent(userId);
       if (!hasConsent) {
         return reply.status(403).send({
@@ -21,7 +21,7 @@ export async function chatRoute(app: FastifyInstance): Promise<void> {
         headers: {
           'Content-Type': 'application/json',
           'Authorization': request.headers.authorization || '',
-          'X-User-Id': (request as any).userId,
+          'X-User-Id': request.userId,
         },
         body: JSON.stringify(request.body),
       });

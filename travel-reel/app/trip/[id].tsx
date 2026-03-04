@@ -99,7 +99,7 @@ export default function TripDetailScreen() {
         setTrip(data);
 
         if (user) {
-          const itinResponse = await api.getItinerariesForTrip(id, user.id);
+          const itinResponse = await api.getItinerariesForTrip(id);
           if (itinResponse.data) {
             setItineraries(itinResponse.data.itineraries);
           }
@@ -193,7 +193,7 @@ export default function TripDetailScreen() {
     setEditingItinerary(null);
 
     if (result.name !== undefined) {
-      await api.updateItinerary(editingItinerary.id, user.id, { name: result.name });
+      await api.updateItinerary(editingItinerary.id, { name: result.name });
     }
   }, [editingItinerary, user]);
 

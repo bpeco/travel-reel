@@ -151,7 +151,6 @@ export default function SavePlacesScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     const response = await api.saveTripPlaces(tripId, {
-      userId: user.id,
       reelId,
       places: toSave.map((p) => ({
         locationId: p.resolvedLocation!.locationId!,

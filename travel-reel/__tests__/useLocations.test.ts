@@ -312,7 +312,6 @@ describe('useLocations', () => {
 
       expect(apiModule.api.addLocation).toHaveBeenCalledWith('reel-123', {
         name: 'New Location',
-        userId: 'test-user-id',
         tripId: 'trip-456',
       });
     });
