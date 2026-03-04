@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     SUPABASE_JWT_SECRET: str
     OPENAI_API_KEY: str
     GOOGLE_PLACES_API_KEY: str
+    INTERNAL_API_SECRET: str = ""
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8", "extra": "ignore"}
 

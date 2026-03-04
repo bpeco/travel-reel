@@ -36,7 +36,7 @@ describe('useProcessReel', () => {
 
       let jobId: string | null = null;
       await act(async () => {
-        jobId = await result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1', 'user-1');
+        jobId = await result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1');
       });
 
       expect(jobId).toBe('job-123');
@@ -55,7 +55,7 @@ describe('useProcessReel', () => {
       const { result } = renderHook(() => useProcessReel());
 
       await act(async () => {
-        await result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1', 'user-1');
+        await result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1');
       });
 
       expect(result.current.submitError).toBe(
@@ -74,7 +74,7 @@ describe('useProcessReel', () => {
       const { result } = renderHook(() => useProcessReel());
 
       await act(async () => {
-        await result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1', 'user-1');
+        await result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1');
       });
 
       expect(result.current.submitError).toBe('Monthly reel limit reached');
@@ -90,7 +90,7 @@ describe('useProcessReel', () => {
       const { result } = renderHook(() => useProcessReel());
 
       await act(async () => {
-        await result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1', 'user-1');
+        await result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1');
       });
 
       expect(result.current.submitError).toBe('This reel is already in your trip');
@@ -106,7 +106,7 @@ describe('useProcessReel', () => {
       const { result } = renderHook(() => useProcessReel());
 
       await act(async () => {
-        await result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1', 'user-1');
+        await result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1');
       });
 
       expect(result.current.submitError).toBe(
@@ -124,7 +124,7 @@ describe('useProcessReel', () => {
       const { result } = renderHook(() => useProcessReel());
 
       await act(async () => {
-        await result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1', 'user-1');
+        await result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1');
       });
 
       expect(result.current.submitError).toBe(
@@ -144,7 +144,7 @@ describe('useProcessReel', () => {
 
       let submitPromise: Promise<string | null>;
       act(() => {
-        submitPromise = result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1', 'user-1');
+        submitPromise = result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1');
       });
 
       expect(result.current.isSubmitting).toBe(true);
@@ -291,7 +291,7 @@ describe('useProcessReel', () => {
 
       let jobId: string | null = null;
       await act(async () => {
-        jobId = await result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1', 'user-1');
+        jobId = await result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1');
       });
 
       expect(jobId).toBeNull();
@@ -315,7 +315,7 @@ describe('useProcessReel', () => {
       const { result } = renderHook(() => useProcessReel());
 
       await act(async () => {
-        await result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1', 'user-1');
+        await result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1');
       });
 
       expect(result.current.submitError).toBe(
@@ -335,7 +335,7 @@ describe('useProcessReel', () => {
       const { result } = renderHook(() => useProcessReel());
 
       await act(async () => {
-        await result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1', 'user-1');
+        await result.current.submitReel('https://vm.tiktok.com/test/', 'trip-1');
       });
 
       expect(result.current.jobId).toBe('job-1');

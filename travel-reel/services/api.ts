@@ -76,7 +76,6 @@ export const api = {
   processReel(params: {
     url: string;
     tripId: string;
-    userId: string;
   }): Promise<ApiResponse<ProcessReelResponse>> {
     return request<ProcessReelResponse>('POST', '/process-reel', params);
   },
@@ -87,7 +86,7 @@ export const api = {
 
   addLocation(
     reelId: string,
-    params: { name: string; userId: string; tripId: string }
+    params: { name: string; tripId: string }
   ): Promise<ApiResponse<{ location: ExtractedLocation }>> {
     return request<{ location: ExtractedLocation }>(
       'POST',
@@ -99,7 +98,6 @@ export const api = {
   createItinerary(params: {
     reelId: string;
     tripId: string;
-    userId: string;
   }): Promise<ApiResponse<{ itinerary: ItineraryResponse }>> {
     return request<{ itinerary: ItineraryResponse }>(
       'POST',
@@ -119,51 +117,46 @@ export const api = {
   },
 
   getItinerary(
-    itineraryId: string,
-    userId: string
+    itineraryId: string
   ): Promise<ApiResponse<{ itinerary: ItineraryResponse }>> {
     return request<{ itinerary: ItineraryResponse }>(
       'GET',
-      `/itineraries/${itineraryId}?userId=${userId}`
+      `/itineraries/${itineraryId}`
     );
   },
 
   getItinerariesForTrip(
-    tripId: string,
-    userId: string
+    tripId: string
   ): Promise<ApiResponse<{ itineraries: ItinerarySummary[] }>> {
     return request<{ itineraries: ItinerarySummary[] }>(
       'GET',
-      `/itineraries?tripId=${tripId}&userId=${userId}`
+      `/itineraries?tripId=${tripId}`
     );
   },
 
   getItinerariesWithStops(
-    tripId: string,
-    userId: string
+    tripId: string
   ): Promise<ApiResponse<{ itineraries: ItinerarySummaryWithStops[] }>> {
     return request<{ itineraries: ItinerarySummaryWithStops[] }>(
       'GET',
-      `/itineraries?tripId=${tripId}&userId=${userId}&includeStops=true`
+      `/itineraries?tripId=${tripId}&includeStops=true`
     );
   },
 
   updateItinerary(
     itineraryId: string,
-    userId: string,
     updates: { name?: string }
   ): Promise<ApiResponse<{ itinerary: { id: string; name: string } }>> {
     return request<{ itinerary: { id: string; name: string } }>(
       'PATCH',
       `/itineraries/${itineraryId}`,
-      { userId, ...updates }
+      updates
     );
   },
 
   addStop(
     itineraryId: string,
     params: {
-      userId: string;
       dayId: string;
       placeId: string;
       name: string;
@@ -183,18 +176,17 @@ export const api = {
 
   removeStop(
     itineraryId: string,
-    stopId: string,
-    userId: string
+    stopId: string
   ): Promise<ApiResponse<{ success: boolean }>> {
     return request<{ success: boolean }>(
       'DELETE',
-      `/itineraries/${itineraryId}/stops/${stopId}?userId=${userId}`
+      `/itineraries/${itineraryId}/stops/${stopId}`
     );
   },
 
   reorderStops(
     itineraryId: string,
-    params: { userId: string; dayId: string; stopIds: string[] }
+    params: { dayId: string; stopIds: string[] }
   ): Promise<ApiResponse<{ success: boolean }>> {
     return request<{ success: boolean }>(
       'PATCH',
@@ -206,7 +198,7 @@ export const api = {
   // Day management
   addDay(
     itineraryId: string,
-    params: { userId: string; name?: string | null; plannedDate?: string | null }
+    params: { name?: string | null; plannedDate?: string | null }
   ): Promise<ApiResponse<{ day: ItineraryDay }>> {
     return request<{ day: ItineraryDay }>(
       'POST',
@@ -217,19 +209,18 @@ export const api = {
 
   removeDay(
     itineraryId: string,
-    dayId: string,
-    userId: string
+    dayId: string
   ): Promise<ApiResponse<{ success: boolean }>> {
     return request<{ success: boolean }>(
       'DELETE',
-      `/itineraries/${itineraryId}/days/${dayId}?userId=${userId}`
+      `/itineraries/${itineraryId}/days/${dayId}`
     );
   },
 
   updateDay(
     itineraryId: string,
     dayId: string,
-    params: { userId: string; name?: string | null; plannedDate?: string | null }
+    params: { name?: string | null; plannedDate?: string | null }
   ): Promise<ApiResponse<{ day: ItineraryDay }>> {
     return request<{ day: ItineraryDay }>(
       'PATCH',
@@ -240,7 +231,7 @@ export const api = {
 
   reorderDays(
     itineraryId: string,
-    params: { userId: string; dayIds: string[] }
+    params: { dayIds: string[] }
   ): Promise<ApiResponse<{ success: boolean }>> {
     return request<{ success: boolean }>(
       'PATCH',
@@ -252,7 +243,7 @@ export const api = {
   moveStop(
     itineraryId: string,
     stopId: string,
-    params: { userId: string; targetDayId: string; targetOrderIndex?: number }
+    params: { targetDayId: string; targetOrderIndex?: number }
   ): Promise<ApiResponse<{ success: boolean }>> {
     return request<{ success: boolean }>(
       'PATCH',
@@ -272,20 +263,18 @@ export const api = {
 
   getTripPlaces(
     tripId: string,
-    userId: string,
     category?: string
   ): Promise<ApiResponse<{ places: TripPlace[] }>> {
-    const categoryParam = category ? `&category=${category}` : '';
+    const categoryParam = category ? `?category=${category}` : '';
     return request<{ places: TripPlace[] }>(
       'GET',
-      `/trips/${tripId}/places?userId=${userId}${categoryParam}`
+      `/trips/${tripId}/places${categoryParam}`
     );
   },
 
   saveTripPlaces(
     tripId: string,
     params: {
-      userId: string;
       reelId?: string;
       places: Array<{
         locationId: string;
@@ -303,12 +292,11 @@ export const api = {
 
   deleteTripPlace(
     tripId: string,
-    placeId: string,
-    userId: string
+    placeId: string
   ): Promise<ApiResponse<void>> {
     return request<void>(
       'DELETE',
-      `/trips/${tripId}/places/${placeId}?userId=${userId}`
+      `/trips/${tripId}/places/${placeId}`
     );
   },
 

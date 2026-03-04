@@ -116,7 +116,7 @@ export function useLocations(): UseLocationsReturn {
       }
 
       try {
-        const response = await api.addLocation(reelId, { name, userId: user.id, tripId });
+        const response = await api.addLocation(reelId, { name, tripId });
 
         if (response.error || !response.data) {
           throw new Error(response.error || 'Failed to add location');

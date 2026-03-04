@@ -54,7 +54,7 @@ export function useTripPlaces(): UseTripPlacesReturn {
       setError(null);
 
       try {
-        const response = await api.getTripPlaces(tripId, user.id, category);
+        const response = await api.getTripPlaces(tripId, category);
         if (response.error) {
           setError(response.error);
           setPlaces([]);
@@ -79,7 +79,7 @@ export function useTripPlaces(): UseTripPlacesReturn {
       }
 
       try {
-        const response = await api.deleteTripPlace(tripId, placeId, user.id);
+        const response = await api.deleteTripPlace(tripId, placeId);
         if (response.error) {
           return { error: response.error };
         }

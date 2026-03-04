@@ -1,5 +1,6 @@
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { authMiddleware } from '../middleware/auth';
 import { jobService } from '../services/job.service';
 import { JobStatusResponse } from '../types/api.types';
 
@@ -8,7 +9,7 @@ const JobParamsSchema = z.object({
 });
 
 export async function jobRoute(app: FastifyInstance): Promise<void> {
-  app.get('/job/:id', async (request, reply) => {
+  app.get('/job/:id', { preHandler: authMiddleware }, async (request, reply) => {
     const parseResult = JobParamsSchema.safeParse(request.params);
     if (!parseResult.success) {
       return reply.status(400).send({

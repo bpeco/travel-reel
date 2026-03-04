@@ -2,6 +2,13 @@ import { FastifyRequest, FastifyReply } from 'fastify';
 import { createClient } from '@supabase/supabase-js';
 import { getEnv } from '../config/env';
 
+// Augment FastifyRequest so all route handlers can access request.userId
+declare module 'fastify' {
+  interface FastifyRequest {
+    userId: string;
+  }
+}
+
 let _supabase: ReturnType<typeof createClient> | null = null;
 
 function getSupabase() {
@@ -31,8 +38,8 @@ export async function authMiddleware(
       return reply.status(401).send({ error: 'Invalid or expired token' });
     }
 
-    // Attach userId to request for downstream handlers
-    (request as any).userId = data.user.id;
+    // Attach JWT-derived userId to request for downstream handlers
+    request.userId = data.user.id;
   } catch {
     return reply.status(401).send({ error: 'Authentication failed' });
   }

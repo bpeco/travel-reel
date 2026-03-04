@@ -13,9 +13,10 @@ async def get_current_user_id(
     settings: Settings = Depends(get_settings),
 ) -> str:
     """Extract and verify user ID from Supabase JWT token or trusted internal header."""
-    # Trust X-User-Id from the Node proxy (internal traffic only)
+    # Trust X-User-Id only when accompanied by a valid internal secret
     internal_user_id = request.headers.get("x-user-id")
-    if internal_user_id:
+    internal_secret = request.headers.get("x-internal-secret")
+    if internal_user_id and internal_secret and settings.INTERNAL_API_SECRET and internal_secret == settings.INTERNAL_API_SECRET:
         return internal_user_id
 
     auth_header = request.headers.get("authorization", "")

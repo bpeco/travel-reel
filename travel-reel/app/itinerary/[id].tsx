@@ -633,7 +633,6 @@ export default function ItineraryScreen() {
     const response = await api.confirmNewItinerary({
       tripId: pendingReel.tripId,
       reelId: pendingReel.reelId,
-      userId: user.id,
       itineraryName: finalName,
       days,
     });

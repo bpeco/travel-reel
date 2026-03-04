@@ -83,7 +83,7 @@ export async function accountRoute(app: FastifyInstance): Promise<void> {
     '/auth/apple-token',
     { preHandler: authMiddleware },
     async (request, reply) => {
-      const userId = (request as any).userId as string;
+      const userId = request.userId;
 
       const parseResult = AppleTokenBodySchema.safeParse(request.body);
       if (!parseResult.success) {
@@ -139,7 +139,7 @@ export async function accountRoute(app: FastifyInstance): Promise<void> {
     '/account',
     { preHandler: authMiddleware },
     async (request, reply) => {
-      const userId = (request as any).userId as string;
+      const userId = request.userId;
 
       try {
         const supabaseAdmin = getSupabaseAdmin();

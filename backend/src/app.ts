@@ -16,9 +16,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     disableRequestLogging: true,
   });
 
-  // CORS
+  // CORS — disabled: mobile-only app, no browser clients
   await app.register(cors, {
-    origin: true,
+    origin: false,
   });
 
   // Health check

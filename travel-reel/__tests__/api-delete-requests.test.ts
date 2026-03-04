@@ -37,7 +37,7 @@ describe('API DELETE requests', () => {
   });
 
   it('should NOT include Content-Type header on DELETE requests without body', async () => {
-    await api.removeStop('itinerary-id', 'stop-id', 'user-id');
+    await api.removeStop('itinerary-id', 'stop-id');
 
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringContaining('/itineraries/itinerary-id/stops/stop-id'),
@@ -56,7 +56,7 @@ describe('API DELETE requests', () => {
   });
 
   it('should NOT include Content-Type header on removeDay', async () => {
-    await api.removeDay('itinerary-id', 'day-id', 'user-id');
+    await api.removeDay('itinerary-id', 'day-id');
 
     const call = (global.fetch as jest.Mock).mock.calls[0];
     const headers = call[1].headers;
@@ -64,7 +64,7 @@ describe('API DELETE requests', () => {
   });
 
   it('should NOT include Content-Type header on deleteTripPlace', async () => {
-    await api.deleteTripPlace('trip-id', 'place-id', 'user-id');
+    await api.deleteTripPlace('trip-id', 'place-id');
 
     const call = (global.fetch as jest.Mock).mock.calls[0];
     const headers = call[1].headers;
@@ -72,7 +72,7 @@ describe('API DELETE requests', () => {
   });
 
   it('should INCLUDE Content-Type header on POST requests with body', async () => {
-    await api.processReel({ url: 'https://tiktok.com/test', tripId: 'trip-id', userId: 'user-id' });
+    await api.processReel({ url: 'https://tiktok.com/test', tripId: 'trip-id' });
 
     const call = (global.fetch as jest.Mock).mock.calls[0];
     const headers = call[1].headers;
@@ -80,7 +80,7 @@ describe('API DELETE requests', () => {
   });
 
   it('should INCLUDE Content-Type header on PATCH requests with body', async () => {
-    await api.updateItinerary('itinerary-id', 'user-id', { name: 'New Name' });
+    await api.updateItinerary('itinerary-id', { name: 'New Name' });
 
     const call = (global.fetch as jest.Mock).mock.calls[0];
     const headers = call[1].headers;
