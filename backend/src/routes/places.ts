@@ -1,5 +1,6 @@
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { authMiddleware } from '../middleware/auth';
 import { validateTripOwnership } from '../services/supabase.service';
 import {
   bulkSavePlaces,
@@ -43,7 +44,7 @@ const DeletePlaceQuerySchema = z.object({
 
 export async function placesRoute(app: FastifyInstance): Promise<void> {
   // POST /trips/:tripId/places — Bulk save places to trip
-  app.post('/trips/:tripId/places', async (request, reply) => {
+  app.post('/trips/:tripId/places', { preHandler: authMiddleware }, async (request, reply) => {
     const { tripId } = request.params as { tripId: string };
 
     // Validate tripId is UUID
@@ -87,7 +88,7 @@ export async function placesRoute(app: FastifyInstance): Promise<void> {
   });
 
   // GET /trips/:tripId/places — List saved places (optional category filter)
-  app.get('/trips/:tripId/places', async (request, reply) => {
+  app.get('/trips/:tripId/places', { preHandler: authMiddleware }, async (request, reply) => {
     const { tripId } = request.params as { tripId: string };
 
     // Validate tripId is UUID
@@ -127,7 +128,7 @@ export async function placesRoute(app: FastifyInstance): Promise<void> {
   });
 
   // DELETE /trips/:tripId/places/:id — Soft-delete a saved place
-  app.delete('/trips/:tripId/places/:id', async (request, reply) => {
+  app.delete('/trips/:tripId/places/:id', { preHandler: authMiddleware }, async (request, reply) => {
     const { tripId, id } = request.params as { tripId: string; id: string };
 
     // Validate UUIDs

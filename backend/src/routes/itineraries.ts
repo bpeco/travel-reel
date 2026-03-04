@@ -1,5 +1,6 @@
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { authMiddleware } from '../middleware/auth';
 import {
   ConfirmItineraryWithDaysSchema,
   AddDaySchema,
@@ -32,7 +33,7 @@ const CreateItinerarySchema = z.object({
 
 export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
   // POST /itineraries — Create optimized itinerary
-  app.post('/itineraries', async (request, reply) => {
+  app.post('/itineraries', { preHandler: authMiddleware }, async (request, reply) => {
     const parseResult = CreateItinerarySchema.safeParse(request.body);
     if (!parseResult.success) {
       return reply.status(400).send({
@@ -62,7 +63,7 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
   });
 
   // POST /itineraries/confirm — Create a confirmed itinerary with days and stops
-  app.post('/itineraries/confirm', async (request, reply) => {
+  app.post('/itineraries/confirm', { preHandler: authMiddleware }, async (request, reply) => {
     const parseResult = ConfirmItineraryWithDaysSchema.safeParse(request.body);
     if (!parseResult.success) {
       const fieldErrors = parseResult.error.flatten().fieldErrors;
@@ -96,7 +97,7 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
   });
 
   // GET /itineraries/:id — Fetch itinerary with days and stops
-  app.get('/itineraries/:id', async (request, reply) => {
+  app.get('/itineraries/:id', { preHandler: authMiddleware }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const { userId } = request.query as { userId?: string };
 
@@ -123,7 +124,7 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
   });
 
   // GET /itineraries — List itineraries for a trip
-  app.get('/itineraries', async (request, reply) => {
+  app.get('/itineraries', { preHandler: authMiddleware }, async (request, reply) => {
     const { tripId, userId, includeStops } = request.query as {
       tripId?: string;
       userId?: string;
@@ -156,7 +157,7 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
   });
 
   // PATCH /itineraries/:id — Update itinerary name
-  app.patch('/itineraries/:id', async (request, reply) => {
+  app.patch('/itineraries/:id', { preHandler: authMiddleware }, async (request, reply) => {
     const { id } = request.params as { id: string };
 
     if (!z.string().uuid().safeParse(id).success) {
@@ -203,7 +204,7 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
   });
 
   // POST /itineraries/:id/stops — Add a stop to a day of an itinerary
-  app.post('/itineraries/:id/stops', async (request, reply) => {
+  app.post('/itineraries/:id/stops', { preHandler: authMiddleware }, async (request, reply) => {
     const { id } = request.params as { id: string };
 
     if (!z.string().uuid().safeParse(id).success) {
@@ -259,7 +260,7 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
   });
 
   // DELETE /itineraries/:id/stops/:stopId — Remove a stop from an itinerary
-  app.delete('/itineraries/:id/stops/:stopId', async (request, reply) => {
+  app.delete('/itineraries/:id/stops/:stopId', { preHandler: authMiddleware }, async (request, reply) => {
     const { id, stopId } = request.params as { id: string; stopId: string };
     const { userId } = request.query as { userId?: string };
 
@@ -293,7 +294,7 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
   });
 
   // PATCH /itineraries/:id/stops/reorder — Reorder stops within a day
-  app.patch('/itineraries/:id/stops/reorder', async (request, reply) => {
+  app.patch('/itineraries/:id/stops/reorder', { preHandler: authMiddleware }, async (request, reply) => {
     const { id } = request.params as { id: string };
 
     if (!z.string().uuid().safeParse(id).success) {
@@ -339,7 +340,7 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
   // ── Day Management Endpoints ──
 
   // POST /itineraries/:id/days — Add a day to an itinerary
-  app.post('/itineraries/:id/days', async (request, reply) => {
+  app.post('/itineraries/:id/days', { preHandler: authMiddleware }, async (request, reply) => {
     const { id } = request.params as { id: string };
 
     if (!z.string().uuid().safeParse(id).success) {
@@ -373,7 +374,7 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
   });
 
   // DELETE /itineraries/:id/days/:dayId — Remove a day
-  app.delete('/itineraries/:id/days/:dayId', async (request, reply) => {
+  app.delete('/itineraries/:id/days/:dayId', { preHandler: authMiddleware }, async (request, reply) => {
     const { id, dayId } = request.params as { id: string; dayId: string };
     const { userId } = request.query as { userId?: string };
 
@@ -401,7 +402,7 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
   });
 
   // PATCH /itineraries/:id/days/:dayId — Update a day
-  app.patch('/itineraries/:id/days/:dayId', async (request, reply) => {
+  app.patch('/itineraries/:id/days/:dayId', { preHandler: authMiddleware }, async (request, reply) => {
     const { id, dayId } = request.params as { id: string; dayId: string };
 
     if (!z.string().uuid().safeParse(id).success) {
@@ -439,7 +440,7 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
   });
 
   // PATCH /itineraries/:id/days/reorder — Reorder days
-  app.patch('/itineraries/:id/days/reorder', async (request, reply) => {
+  app.patch('/itineraries/:id/days/reorder', { preHandler: authMiddleware }, async (request, reply) => {
     const { id } = request.params as { id: string };
 
     if (!z.string().uuid().safeParse(id).success) {
@@ -472,7 +473,7 @@ export async function itinerariesRoute(app: FastifyInstance): Promise<void> {
   });
 
   // PATCH /itineraries/:id/stops/:stopId/move — Move stop between days
-  app.patch('/itineraries/:id/stops/:stopId/move', async (request, reply) => {
+  app.patch('/itineraries/:id/stops/:stopId/move', { preHandler: authMiddleware }, async (request, reply) => {
     const { id, stopId } = request.params as { id: string; stopId: string };
 
     if (!z.string().uuid().safeParse(id).success) {

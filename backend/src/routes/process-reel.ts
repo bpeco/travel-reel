@@ -1,4 +1,5 @@
 import { FastifyInstance } from 'fastify';
+import { authMiddleware } from '../middleware/auth';
 import { ProcessReelRequestSchema } from '../types/api.types';
 import { jobService } from '../services/job.service';
 import {
@@ -32,7 +33,7 @@ import { getCountryBounds, isLocationInBounds } from '../utils/country-coordinat
 import { ExtractedLocation, ExtractedDestination, DayGroup, ExtractedPlace } from '../types/job.types';
 
 export async function processReelRoute(app: FastifyInstance): Promise<void> {
-  app.post('/process-reel', async (request, reply) => {
+  app.post('/process-reel', { preHandler: authMiddleware }, async (request, reply) => {
     // Validate request body
     const parseResult = ProcessReelRequestSchema.safeParse(request.body);
     if (!parseResult.success) {

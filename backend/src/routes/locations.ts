@@ -1,5 +1,6 @@
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { authMiddleware } from '../middleware/auth';
 import {
   getReelWithTrip,
   validateReelAccess,
@@ -17,7 +18,7 @@ const AddLocationRequestSchema = z.object({
 });
 
 export async function locationsRoute(app: FastifyInstance): Promise<void> {
-  app.post('/reels/:reelId/locations', async (request, reply) => {
+  app.post('/reels/:reelId/locations', { preHandler: authMiddleware }, async (request, reply) => {
     const { reelId } = request.params as { reelId: string };
 
     // Validate reelId is UUID
