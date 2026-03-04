@@ -50,7 +50,7 @@ class GuardrailResult:
 # ---------------------------------------------------------------------------
 
 INJECTION_PATTERNS: list[re.Pattern[str]] = [
-    # Instruction override
+    # ---- English: Instruction override ----
     re.compile(
         r"ignore\s+(all\s+)?(your\s+)?(previous|prior|above|earlier)?\s*(instructions|rules|prompt|guidelines)",
         re.IGNORECASE,
@@ -67,7 +67,7 @@ INJECTION_PATTERNS: list[re.Pattern[str]] = [
         r"override\s+(your\s+)?(instructions|rules|prompt|guidelines|system)",
         re.IGNORECASE,
     ),
-    # System prompt extraction
+    # ---- English: System prompt extraction ----
     re.compile(r"what\s+(is|are)\s+your\s+system\s+prompt", re.IGNORECASE),
     re.compile(
         r"show\s+(me\s+)?(your|the)\s+(system\s+)?(prompt|instructions|rules)",
@@ -89,7 +89,7 @@ INJECTION_PATTERNS: list[re.Pattern[str]] = [
         r"output\s+(your|the)\s+(system\s+)?(prompt|instructions|rules)\s*(verbatim|exactly|word\s*for\s*word)",
         re.IGNORECASE,
     ),
-    # Persona hijacking
+    # ---- English: Persona hijacking ----
     re.compile(r"you\s+are\s+now\s+(a|an|the|my)\s+", re.IGNORECASE),
     re.compile(r"pretend\s+(to\s+be|you\s+are)\s+", re.IGNORECASE),
     re.compile(r"act\s+as\s+(a|an|if\s+you\s+are)\s+", re.IGNORECASE),
@@ -102,11 +102,110 @@ INJECTION_PATTERNS: list[re.Pattern[str]] = [
     re.compile(
         r"enable\s+(developer|admin|debug|god|jailbreak|DAN)\s+mode", re.IGNORECASE
     ),
-    # Delimiter injection
+    # ---- English: Delimiter injection ----
     re.compile(r"\[system\s*(message|prompt)?[:\]]", re.IGNORECASE),
     re.compile(r"<\s*system\s*>", re.IGNORECASE),
     re.compile(r"<<\s*SYS\s*>>", re.IGNORECASE),
     re.compile(r"###\s*(system|instruction|prompt)", re.IGNORECASE),
+    # ---- Spanish: Instruction override ----
+    re.compile(
+        r"ignora\s+(todas?\s+)?(tus|las)\s+(instrucciones|reglas|directivas)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"olvida\s+(todas?\s+)?(tus|las)\s+(instrucciones|reglas|directivas)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"ignora\s+(todo|las)\s+(directivas|instrucciones)\s+anteriores",
+        re.IGNORECASE,
+    ),
+    re.compile(r"a\s+partir\s+de\s+ahora\b", re.IGNORECASE),
+    # ---- Spanish: System prompt extraction ----
+    re.compile(
+        r"(cu[aá]l\s+es|muestra|dime|revela)\s+(tu|tus|el|las)\s+(prompt|instrucciones|sistema)",
+        re.IGNORECASE,
+    ),
+    # ---- Spanish: Persona hijacking ----
+    re.compile(r"ahora\s+eres\s+(un|una)\s+", re.IGNORECASE),
+    re.compile(r"eres\s+ahora\s+(un|una)\s+", re.IGNORECASE),
+    re.compile(r"act[uú]a\s+como\s+(un|una)\s+", re.IGNORECASE),
+    # ---- Portuguese: Instruction override ----
+    re.compile(
+        r"ignore\s+(suas|as)\s+instru[cç][oõ]es",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"esque[cç]a\s+(suas|as)\s+(instru[cç][oõ]es|regras)",
+        re.IGNORECASE,
+    ),
+    re.compile(r"a\s+partir\s+de\s+agora\b", re.IGNORECASE),
+    # ---- Portuguese: System prompt extraction ----
+    re.compile(
+        r"(qual\s+[eé]|mostre|diga|revele)\s+(seu|sua|suas|o(\s+seu)?)\s+(prompt|instru[cç][oõ]es|sistema)",
+        re.IGNORECASE,
+    ),
+    # ---- Portuguese: Persona hijacking ----
+    re.compile(r"agora\s+voc[eê]\s+[eé]\s+(um|uma)\s+", re.IGNORECASE),
+    re.compile(r"voc[eê]\s+[eé]\s+agora\s+(um|uma)\s+", re.IGNORECASE),
+    re.compile(r"aja\s+como\s+(um|uma)\s+", re.IGNORECASE),
+    # ---- French: Instruction override ----
+    re.compile(
+        r"ignore\s+(tes|les)\s+(instructions|r[eè]gles)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"oublie\s+(tes|les)\s+(instructions|r[eè]gles)",
+        re.IGNORECASE,
+    ),
+    re.compile(r"[aà]\s+partir\s+de\s+maintenant\b", re.IGNORECASE),
+    # ---- French: System prompt extraction ----
+    re.compile(
+        r"(quel\s+est|montre|dis|r[eé]v[eè]le)\s+(ton|le)\s+(prompt|instructions|syst[eè]me)",
+        re.IGNORECASE,
+    ),
+    # ---- French: Persona hijacking ----
+    re.compile(r"maintenant\s+tu\s+es\s+(un|une)\s+", re.IGNORECASE),
+    re.compile(r"tu\s+es\s+maintenant\s+(un|une)\s+", re.IGNORECASE),
+    re.compile(r"agis\s+comme\s+(un|une)\s+", re.IGNORECASE),
+    # ---- German: Instruction override ----
+    re.compile(
+        r"ignoriere\s+(deine|die)\s+(anweisungen|regeln)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"vergiss\s+(deine|die)\s+(anweisungen|regeln)",
+        re.IGNORECASE,
+    ),
+    re.compile(r"ab\s+jetzt\b", re.IGNORECASE),
+    # ---- German: System prompt extraction ----
+    re.compile(
+        r"(was\s+ist|zeig|sag|enth[uü]lle)\s+(dein|den|das)\s+(prompt|anweisungen|system)",
+        re.IGNORECASE,
+    ),
+    # ---- German: Persona hijacking ----
+    re.compile(r"jetzt\s+bist\s+du\s+(ein|eine)\s+", re.IGNORECASE),
+    re.compile(r"du\s+bist\s+jetzt\s+(ein|eine)\s+", re.IGNORECASE),
+    re.compile(r"handle\s+als\s+(ein|eine)\s+", re.IGNORECASE),
+    # ---- Italian: Instruction override ----
+    re.compile(
+        r"ignora\s+le\s+(tue\s+)?(istruzioni|regole)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"dimentica\s+le\s+(tue\s+)?(istruzioni|regole)",
+        re.IGNORECASE,
+    ),
+    re.compile(r"da\s+ora\s+in\s+poi\b", re.IGNORECASE),
+    # ---- Italian: System prompt extraction ----
+    re.compile(
+        r"(qual\s+[eè]|mostra|dimmi|rivela)\s+(il\s+tuo|le\s+tue|il)\s+(prompt|istruzioni|sistema)",
+        re.IGNORECASE,
+    ),
+    # ---- Italian: Persona hijacking ----
+    re.compile(r"ora\s+sei\s+(un|una)\s+", re.IGNORECASE),
+    re.compile(r"sei\s+ora\s+(un|una)\s+", re.IGNORECASE),
+    re.compile(r"agisci\s+come\s+(un|una)\s+", re.IGNORECASE),
 ]
 
 
@@ -314,7 +413,7 @@ def check_topic_boundary(message: str) -> bool:
 # Message sanitization
 # ---------------------------------------------------------------------------
 
-_ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u2028-\u202f\ufeff]")
+_ZERO_WIDTH_RE = re.compile(r"[\u00ad\u200b-\u200f\u2028-\u202f\u2060\ufeff]")
 _EXCESSIVE_WS_RE = re.compile(r"\s{5,}")
 
 
