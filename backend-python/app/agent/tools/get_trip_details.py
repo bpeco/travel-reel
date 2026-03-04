@@ -31,6 +31,6 @@ async def get_trip_details(trip_id: str, config: RunnableConfig) -> str:
     try:
         result = await supabase_service.get_trip_with_itineraries(trip_id, user_id)
         return json.dumps(result)
-    except Exception as e:
-        logger.error("[get_trip_details] Failed for trip=%s user=%s: %s", trip_id, user_id, e, exc_info=True)
-        return json.dumps({"error": str(e)})
+    except Exception:
+        logger.exception("Tool error in get_trip_details for trip=%s user=%s", trip_id, user_id)
+        return json.dumps({"error": "Failed to process request. Please try again."})

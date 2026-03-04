@@ -31,6 +31,6 @@ async def get_itinerary_details(itinerary_id: str, config: RunnableConfig) -> st
     try:
         result = await supabase_service.get_itinerary_with_stops(itinerary_id, user_id)
         return json.dumps(result)
-    except Exception as e:
-        logger.error("[get_itinerary_details] Failed for itinerary=%s user=%s: %s", itinerary_id, user_id, e, exc_info=True)
-        return json.dumps({"error": str(e)})
+    except Exception:
+        logger.exception("Tool error in get_itinerary_details for itinerary=%s user=%s", itinerary_id, user_id)
+        return json.dumps({"error": "Failed to process request. Please try again."})

@@ -33,6 +33,28 @@ def strip_markdown(text: str) -> str:
     return text
 
 
+# Patterns that could be used as prompt injection delimiters in user-controlled context
+_CONTEXT_INJECTION_PATTERNS = re.compile(
+    r"|".join([
+        r"\[/?system\]",
+        r"</?system>",
+        r"<\|system\|>",
+        r"<</?SYS>>",
+        r"###\s*system",
+        r"\[/?INST\]",
+        r"<\|[^>]*?\|>",
+    ]),
+    re.IGNORECASE,
+)
+
+
+def sanitize_context(text: str | None) -> str:
+    """Strip prompt injection delimiters from user-controlled context strings."""
+    if not text:
+        return text or ""
+    return _CONTEXT_INJECTION_PATTERNS.sub("", text).strip()
+
+
 @router.post("/chat", response_model=ChatResponse)
 async def chat(
     body: ChatRequest,
@@ -212,17 +234,21 @@ async def chat(
             body.trip_context and body.trip_context.is_creation_mode
         )
 
-        # Build context hint
+        # Build context hint (sanitize all user-controlled fields)
         context_hint = ""
         tc = body.trip_context
         if tc:
+            safe_trip_name = sanitize_context(tc.trip_name)
+            safe_itin_name = sanitize_context(tc.itinerary_name)
+            safe_stops = sanitize_context(tc.stops_context)
+
             if tc.is_creation_mode and tc.stops_context:
                 context_hint = (
                     f"\n[DRAFT MODE — This itinerary does NOT exist in the database yet. "
                     f"The user is previewing stops extracted from a reel before confirming."
                     f"\nTrip ID: {tc.trip_id}"
-                    f'\nItinerary name: "{tc.itinerary_name or "Untitled"}"'
-                    f"\nCurrent draft stops:\n{tc.stops_context}"
+                    f'\nItinerary name: "{safe_itin_name or "Untitled"}"'
+                    f"\nCurrent draft stops:\n{safe_stops}"
                     f"\n\nIMPORTANT: Do NOT call get_itinerary_details, get_trip_details, or get_user_trips — the data above IS the current state."
                     f'\nTo add a stop: use search_nearby_places to find it, then call add_stop_to_itinerary with itineraryId="00000000-0000-0000-0000-000000000000".'
                     f'\nTo remove a stop: call remove_stop_from_itinerary with itineraryId="00000000-0000-0000-0000-000000000000" and stopId="00000000-0000-0000-0000-000000000000" plus the stop name.]'
@@ -231,8 +257,8 @@ async def chat(
                 # User is viewing a specific itinerary — be directive
                 if tc.itinerary_id:
                     context_hint = (
-                        f'\n[Context: User is viewing itinerary "{tc.itinerary_name}" (ID: {tc.itinerary_id})'
-                        f' in trip "{tc.trip_name or "Untitled"}" (ID: {tc.trip_id}).'
+                        f'\n[Context: User is viewing itinerary "{safe_itin_name}" (ID: {tc.itinerary_id})'
+                        f' in trip "{safe_trip_name or "Untitled"}" (ID: {tc.trip_id}).'
                         f'\n\nIMPORTANT: The user is asking about THIS specific itinerary.'
                         f' Start by calling get_itinerary_details with itineraryId="{tc.itinerary_id}"'
                         f' to see the full stops list. Do NOT call get_trip_details unless the user explicitly'
@@ -241,8 +267,8 @@ async def chat(
                 else:
                     # User is viewing a trip (no specific itinerary) — general context
                     context_hint = "\n[Context: User is viewing"
-                    if tc.trip_name:
-                        context_hint += f' trip "{tc.trip_name}" (ID: {tc.trip_id})'
+                    if safe_trip_name:
+                        context_hint += f' trip "{safe_trip_name}" (ID: {tc.trip_id})'
                     else:
                         context_hint += f" trip (ID: {tc.trip_id})"
                     context_hint += "]"
