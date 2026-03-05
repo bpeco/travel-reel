@@ -5,9 +5,9 @@ import {
   checkRejectedUrl,
   checkMonthlyLimit,
   validateTripOwnership,
-  checkReelExistsInTrip,
   checkAIConsent,
-  createReel,
+  checkTripReelExists,
+  findOrCreateReel,
   linkReelToTrip,
   updateReelStatus,
   updateReelType,
@@ -79,14 +79,6 @@ export async function processReelRoute(app: FastifyInstance): Promise<void> {
       });
     }
 
-    // Check if this URL is already in this trip
-    const existsInTrip = await checkReelExistsInTrip(url, tripId);
-    if (existsInTrip) {
-      return reply.status(409).send({
-        error: 'This reel is already in your trip',
-      });
-    }
-
     // Check if URL was already processed successfully (deduplication)
     const existingReel = await findCompletedReelByUrl(url);
     if (existingReel) {
@@ -136,7 +128,8 @@ async function reuseExistingReel(
       isReusing: true,
     });
 
-    // Just link the existing reel to this trip (no need to create a new reel record)
+    // Check if already linked before linking (for conditional increment)
+    const alreadyLinked = await checkTripReelExists(existingReel.reel.id, tripId);
     await linkReelToTrip(existingReel.reel.id, tripId, userId);
 
     // Get full location data for response
@@ -147,13 +140,15 @@ async function reuseExistingReel(
     });
     const locations = await getLocationsFromReel(existingReel.reel.id);
 
-    // Increment user's reel count (this still counts toward their limit)
+    // Only count toward monthly limit if this is a new reel+trip combination
     jobService.updateProgress(jobId, {
       step: 'Finalizing...',
       percent: 90,
       isReusing: true,
     });
-    await incrementReelCount(userId);
+    if (!alreadyLinked) {
+      await incrementReelCount(userId);
+    }
 
     // Build result based on reel type
     const reelType = (existingReel.reel.reel_type as ReelType) || 'single-day';
@@ -176,14 +171,15 @@ async function processReel(
   let reelId: string | undefined;
 
   try {
-    // Step 1: Create reel record (without trip_id) and link to trip
+    // Step 1: Find or create reel record and link to trip
     jobService.updateProgress(jobId, {
       step: 'Preparing...',
       percent: 5,
     });
 
-    const reel = await createReel(url);
+    const reel = await findOrCreateReel(url);
     reelId = reel.id;
+    const alreadyLinkedToTrip = await checkTripReelExists(reelId, tripId);
     await linkReelToTrip(reelId, tripId, userId);
     await updateReelStatus(reelId, 'processing');
 
@@ -486,7 +482,9 @@ async function processReel(
           is_travel_reel: true,
         });
 
-        await incrementReelCount(userId);
+        if (!alreadyLinkedToTrip) {
+          await incrementReelCount(userId);
+        }
 
         const result = {
           reelId,
@@ -649,8 +647,10 @@ async function processReel(
         is_travel_reel: true,
       });
 
-      // Only increment on successful completion
-      await incrementReelCount(userId);
+      // Only increment on successful completion if not already linked
+      if (!alreadyLinkedToTrip) {
+        await incrementReelCount(userId);
+      }
 
       // Build result based on reel type
       const result = buildJobResult(

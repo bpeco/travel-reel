@@ -194,6 +194,55 @@ export async function createReel(
 }
 
 /**
+ * Check if a trip_reels junction record already exists for this reel+trip pair.
+ */
+export async function checkTripReelExists(
+  reelId: string,
+  tripId: string
+): Promise<boolean> {
+  const { data, error } = await getSupabase()
+    .from('trip_reels')
+    .select('id')
+    .eq('trip_id', tripId)
+    .eq('reel_id', reelId)
+    .maybeSingle();
+
+  if (error) throw new Error(`Failed to check trip_reels: ${error.message}`);
+  return !!data;
+}
+
+/**
+ * Find an existing reel by URL, or create a new one.
+ * If the reel exists (e.g. from a failed prior attempt), resets it to pending.
+ */
+export async function findOrCreateReel(
+  url: string
+): Promise<ReelRecord> {
+  const { data: existing, error: findError } = await getSupabase()
+    .from('reels')
+    .select('*')
+    .eq('url', url)
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  if (findError) throw new Error(`Failed to find reel: ${findError.message}`);
+
+  if (existing) {
+    const { data: updated, error: updateError } = await getSupabase()
+      .from('reels')
+      .update({ processing_status: 'pending', error_message: null })
+      .eq('id', existing.id)
+      .select()
+      .single();
+
+    if (updateError) throw new Error(`Failed to reset reel: ${updateError.message}`);
+    return updated as ReelRecord;
+  }
+
+  return createReel(url);
+}
+
+/**
  * Link a reel to a trip via trip_reels junction table.
  */
 export async function linkReelToTrip(

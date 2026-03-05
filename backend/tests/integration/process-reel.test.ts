@@ -13,7 +13,12 @@ jest.mock('../../src/services/supabase.service', () => ({
     limit: 10,
   }),
   validateTripOwnership: jest.fn().mockResolvedValue(true),
-  checkReelExistsInTrip: jest.fn().mockResolvedValue(false),
+  checkTripReelExists: jest.fn().mockResolvedValue(false),
+  findOrCreateReel: jest.fn().mockResolvedValue({
+    id: 'reel-123',
+    url: 'https://www.tiktok.com/@user/video/123',
+    processing_status: 'pending',
+  }),
   createReel: jest.fn().mockResolvedValue({
     id: 'reel-123',
     url: 'https://www.tiktok.com/@user/video/123',
@@ -110,7 +115,8 @@ const supabaseService = jest.requireMock(
   checkRejectedUrl: jest.Mock;
   checkMonthlyLimit: jest.Mock;
   validateTripOwnership: jest.Mock;
-  checkReelExistsInTrip: jest.Mock;
+  checkTripReelExists: jest.Mock;
+  findOrCreateReel: jest.Mock;
   createReel: jest.Mock;
   linkReelToTrip: jest.Mock;
   updateReelStatus: jest.Mock;
@@ -358,8 +364,31 @@ describe('API Routes', () => {
       resetEnv();
     });
 
-    it('should reject duplicate URL in same trip', async () => {
-      supabaseService.checkReelExistsInTrip.mockResolvedValueOnce(true);
+    it('should allow reprocessing same URL in same trip', async () => {
+      // Simulate reel already linked to this trip
+      supabaseService.checkTripReelExists.mockResolvedValueOnce(true);
+
+      // Mock findCompletedReelByUrl to return existing data (reuse path)
+      supabaseService.findCompletedReelByUrl.mockResolvedValueOnce({
+        reel: {
+          id: 'existing-reel-456',
+          url: VALID_TIKTOK_URL,
+          transcript: 'Visit Tokyo Tower',
+          is_travel_reel: true,
+          processing_status: 'completed' as const,
+          error_message: null,
+          reel_type: 'single-day',
+        },
+        locationExtractions: [{ raw_text: 'Tokyo Tower', resolved_location_id: 'loc-1' }],
+      });
+
+      supabaseService.getLocationsFromReel.mockResolvedValueOnce([{
+        rawText: 'Tokyo Tower',
+        resolvedLocation: {
+          name: 'Tokyo Tower', lat: 35.6586, lng: 139.7454,
+          placeId: 'ChIJ_tower', category: 'landmark', city: 'Tokyo', country: 'Japan',
+        },
+      }]);
 
       const res = await app.inject({
         method: 'POST',
@@ -371,8 +400,18 @@ describe('API Routes', () => {
         },
       });
 
-      expect(res.statusCode).toBe(409);
-      expect(res.json().error).toBe('This reel is already in your trip');
+      expect(res.statusCode).toBe(202);
+
+      // Wait for async processing
+      await new Promise((r) => setTimeout(r, 200));
+
+      const { jobId } = res.json();
+      const jobRes = await app.inject({ method: 'GET', url: `/job/${jobId}` });
+      const body = jobRes.json();
+
+      expect(body.status).toBe('completed');
+      // Should NOT increment reel count since already linked
+      expect(supabaseService.incrementReelCount).not.toHaveBeenCalled();
     });
 
     it('should reject request with missing fields', async () => {
