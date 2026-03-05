@@ -20,6 +20,7 @@ import {
   saveReelLocation,
   findCompletedReelByUrl,
   getLocationsFromReel,
+  getPlacesFromReel,
   getTripDestination,
 } from '../services/supabase.service';
 import { downloadAudio, downloadVideo, YtdlpError, SubtitleTier } from '../services/ytdlp.service';
@@ -154,9 +155,21 @@ async function reuseExistingReel(
 
     // Build result based on reel type
     const reelType = (existingReel.reel.reel_type as ReelType) || 'single-day';
-    const result = buildJobResult(existingReel.reel.id, existingReel.reel.transcript || '', reelType, locations);
 
-    jobService.completeJob(jobId, result);
+    if (reelType === 'recommendations' || reelType === 'destination-guide') {
+      const places = await getPlacesFromReel(existingReel.reel.id);
+      const result = {
+        reelId: existingReel.reel.id,
+        transcript: existingReel.reel.transcript || '',
+        isTravelReel: true as const,
+        reelType,
+        places,
+      };
+      jobService.completeJob(jobId, result);
+    } else {
+      const result = buildJobResult(existingReel.reel.id, existingReel.reel.transcript || '', reelType, locations);
+      jobService.completeJob(jobId, result);
+    }
   } catch (error) {
     const message =
       error instanceof Error ? error.message : 'Unknown error reusing reel';

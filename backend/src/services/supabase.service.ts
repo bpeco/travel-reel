@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { getEnv } from '../config/env';
-import { ResolvedLocation, ExtractedLocation } from '../types/job.types';
+import { ResolvedLocation, ExtractedLocation, ExtractedPlace } from '../types/job.types';
 import { ReelType } from './classification.service';
 
 let _supabase: SupabaseClient | null = null;
@@ -599,6 +599,76 @@ export async function getLocationsFromReel(
     dayNumber: row.day_number ?? undefined,
     resolvedLocation: row.locations
       ? {
+          name: row.locations.name,
+          lat: row.locations.lat,
+          lng: row.locations.lng,
+          placeId: row.locations.google_place_id,
+          category: row.locations.category,
+          city: row.locations.city || undefined,
+          country: row.locations.country || undefined,
+          photoUrl: row.locations.photo_url || undefined,
+          rating: row.locations.rating || undefined,
+          priceLevel: row.locations.price_level || undefined,
+        }
+      : undefined,
+  }));
+}
+
+/**
+ * Get places from reel_locations for a recommendations/destination-guide reel.
+ */
+export async function getPlacesFromReel(
+  reelId: string
+): Promise<ExtractedPlace[]> {
+  const { data, error } = await getSupabase()
+    .from('reel_locations')
+    .select(`
+      raw_text,
+      context,
+      locations:resolved_location_id (
+        id,
+        name,
+        lat,
+        lng,
+        google_place_id,
+        category,
+        city,
+        country,
+        photo_url,
+        rating,
+        price_level
+      )
+    `)
+    .eq('reel_id', reelId);
+
+  if (error) throw new Error(`Failed to get places from reel: ${error.message}`);
+  if (!data) return [];
+
+  type ReelLocationRow = {
+    raw_text: string;
+    context: string | null;
+    locations: {
+      id: string;
+      name: string;
+      lat: number;
+      lng: number;
+      google_place_id: string;
+      category: string;
+      city: string | null;
+      country: string | null;
+      photo_url: string | null;
+      rating: number | null;
+      price_level: number | null;
+    } | null;
+  };
+
+  return (data as unknown as ReelLocationRow[]).map((row) => ({
+    rawText: row.raw_text,
+    category: row.locations?.category || 'landmarks',
+    creatorTip: row.context || undefined,
+    resolvedLocation: row.locations
+      ? {
+          locationId: row.locations.id,
           name: row.locations.name,
           lat: row.locations.lat,
           lng: row.locations.lng,
