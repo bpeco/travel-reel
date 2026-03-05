@@ -28,6 +28,7 @@ import { colors, gradients, shadows, spacing, borderRadius, typography, textStyl
 
 interface SelectablPlace extends ExtractedPlace {
   selected: boolean;
+  alreadySaved: boolean;
 }
 
 const COLLAPSED_TIP_HEIGHT = 32;
@@ -113,8 +114,26 @@ export default function SavePlacesScreen() {
   const [places, setPlaces] = useState<SelectablPlace[]>([]);
   const [reelId, setReelId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [savedLocationIds, setSavedLocationIds] = useState<Set<string>>(new Set());
+  const [loadingSaved, setLoadingSaved] = useState(true);
 
   useEffect(() => {
+    if (!user || !tripId) {
+      setLoadingSaved(false);
+      return;
+    }
+    api.getTripPlaces(tripId, user.id).then((response) => {
+      if (!response.error && response.data) {
+        const ids = new Set(response.data.places.map((p: Record<string, unknown>) => (p.location_id ?? p.locationId) as string));
+        setSavedLocationIds(ids);
+      }
+      // Silent failure: empty set means no banners shown
+      setLoadingSaved(false);
+    });
+  }, [tripId, user]);
+
+  useEffect(() => {
+    if (loadingSaved) return;
     const pending = getPendingPlaces();
     if (!pending) {
       router.back();
@@ -122,21 +141,28 @@ export default function SavePlacesScreen() {
     }
     setReelId(pending.reelId);
     setPlaces(
-      pending.places.map((p) => ({
-        ...p,
-        selected: !!p.resolvedLocation,
-      }))
+      pending.places.map((p) => {
+        const alreadySaved = !!p.resolvedLocation?.locationId && savedLocationIds.has(p.resolvedLocation.locationId);
+        return {
+          ...p,
+          selected: alreadySaved ? false : !!p.resolvedLocation,
+          alreadySaved,
+        };
+      })
     );
-  }, []);
+  }, [loadingSaved]);
 
   const togglePlace = useCallback((index: number) => {
+    const item = places[index];
+    if (!item || item.alreadySaved) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setPlaces((prev) =>
       prev.map((p, i) => (i === index ? { ...p, selected: !p.selected } : p))
     );
-  }, []);
+  }, [places]);
 
   const selectedCount = places.filter((p) => p.selected && p.resolvedLocation).length;
+  const alreadySavedCount = places.filter((p) => p.alreadySaved).length;
 
   const handleSave = useCallback(async () => {
     if (!user || !tripId || !reelId) return;
@@ -195,11 +221,12 @@ export default function SavePlacesScreen() {
       <TouchableOpacity
         style={[
           styles.card,
-          { backgroundColor: c.card, opacity: dimmed ? 0.5 : 1 },
+          { backgroundColor: c.card, opacity: item.alreadySaved ? 0.7 : dimmed ? 0.5 : 1 },
           isDark ? shadows.cardDark : shadows.card,
         ]}
         onPress={() => togglePlace(index)}
-        activeOpacity={0.85}
+        activeOpacity={item.alreadySaved ? 1 : 0.85}
+        disabled={item.alreadySaved}
       >
         {/* Photo */}
         <View style={styles.photoContainer}>
@@ -222,16 +249,30 @@ export default function SavePlacesScreen() {
             </LinearGradient>
           )}
 
-          {/* Selection indicator */}
-          <View style={styles.selectIndicator}>
-            {item.selected ? (
-              <View style={styles.selectedCircle}>
-                <Check size={14} color={colors.white} strokeWidth={3} />
+          {/* Already-saved overlay + ribbon */}
+          {item.alreadySaved && (
+            <>
+              <View style={styles.savedOverlay} />
+              <View style={styles.ribbonClip}>
+                <View style={styles.ribbonBar}>
+                  <Text style={styles.ribbonText}>ALREADY SAVED</Text>
+                </View>
               </View>
-            ) : (
-              <Circle size={22} color={colors.white} strokeWidth={2} />
-            )}
-          </View>
+            </>
+          )}
+
+          {/* Selection indicator */}
+          {!item.alreadySaved && (
+            <View style={styles.selectIndicator}>
+              {item.selected ? (
+                <View style={styles.selectedCircle}>
+                  <Check size={14} color={colors.white} strokeWidth={3} />
+                </View>
+              ) : (
+                <Circle size={22} color={colors.white} strokeWidth={2} />
+              )}
+            </View>
+          )}
         </View>
 
         {/* Content */}
@@ -303,19 +344,29 @@ export default function SavePlacesScreen() {
 
         {/* Subtitle */}
         <Text style={[styles.subtitle, { color: c.mutedForeground }]}>
-          {places.length} places found. Deselect any you don't want to save.
+          {alreadySavedCount > 0
+            ? `${places.length} places found. ${alreadySavedCount} already saved.`
+            : `${places.length} places found. Deselect any you don't want to save.`}
         </Text>
 
         {/* Grid */}
-        <FlatList
-          data={places}
-          keyExtractor={(_, i) => String(i)}
-          renderItem={renderItem}
-          numColumns={2}
-          columnWrapperStyle={styles.columnWrapper}
-          contentContainerStyle={styles.gridContent}
-          showsVerticalScrollIndicator={false}
-        />
+        {loadingSaved && places.length === 0 ? (
+          <ActivityIndicator
+            style={styles.loadingIndicator}
+            size="large"
+            color={c.accent}
+          />
+        ) : (
+          <FlatList
+            data={places}
+            keyExtractor={(_, i) => String(i)}
+            renderItem={renderItem}
+            numColumns={2}
+            columnWrapperStyle={styles.columnWrapper}
+            contentContainerStyle={styles.gridContent}
+            showsVerticalScrollIndicator={false}
+          />
+        )}
 
         {/* Bottom Bar */}
         <View
@@ -495,5 +546,45 @@ const styles = StyleSheet.create({
     paddingTop: spacing[3],
     borderTopWidth: 1,
     borderTopColor: 'rgba(0,0,0,0.05)',
+  },
+  loadingIndicator: {
+    flex: 1,
+    alignSelf: 'center',
+    marginTop: spacing[12],
+  },
+  savedOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+  },
+  ribbonClip: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: 100,
+    height: 100,
+    overflow: 'hidden',
+    zIndex: 2,
+  },
+  ribbonBar: {
+    position: 'absolute',
+    top: 14,
+    left: -28,
+    width: 120,
+    backgroundColor: colors.coral,
+    paddingVertical: 3,
+    alignItems: 'center',
+    transform: [{ rotate: '-45deg' }],
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.3,
+    shadowRadius: 2,
+    elevation: 3,
+  },
+  ribbonText: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontFamily: typography.fontFamily.bold,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
 });
