@@ -92,7 +92,7 @@ export default function ProcessingScreen() {
     setSubmitPhase('submitting');
 
     (async () => {
-      const newJobId = await submitReel(url, tripId, user.id);
+      const newJobId = await submitReel(url, tripId);
       if (newJobId) {
         setActiveJobId(newJobId);
         setSubmitPhase('submitted');

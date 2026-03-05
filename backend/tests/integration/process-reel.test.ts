@@ -187,7 +187,6 @@ describe('API Routes', () => {
         payload: {
           url: VALID_TIKTOK_URL,
           tripId: VALID_TRIP_ID,
-          userId: VALID_USER_ID,
         },
       });
 
@@ -204,7 +203,6 @@ describe('API Routes', () => {
         payload: {
           url: VALID_INSTAGRAM_URL,
           tripId: VALID_TRIP_ID,
-          userId: VALID_USER_ID,
         },
       });
 
@@ -219,7 +217,6 @@ describe('API Routes', () => {
         payload: {
           url: 'not-a-url',
           tripId: VALID_TRIP_ID,
-          userId: VALID_USER_ID,
         },
       });
 
@@ -234,7 +231,6 @@ describe('API Routes', () => {
         payload: {
           url: 'https://www.youtube.com/watch?v=123',
           tripId: VALID_TRIP_ID,
-          userId: VALID_USER_ID,
         },
       });
 
@@ -249,21 +245,6 @@ describe('API Routes', () => {
         payload: {
           url: VALID_TIKTOK_URL,
           tripId: 'not-a-uuid',
-          userId: VALID_USER_ID,
-        },
-      });
-
-      expect(res.statusCode).toBe(400);
-    });
-
-    it('should reject invalid userId', async () => {
-      const res = await app.inject({
-        method: 'POST',
-        url: '/process-reel',
-        payload: {
-          url: VALID_TIKTOK_URL,
-          tripId: VALID_TRIP_ID,
-          userId: 'not-a-uuid',
         },
       });
 
@@ -282,7 +263,6 @@ describe('API Routes', () => {
         payload: {
           url: VALID_TIKTOK_URL,
           tripId: VALID_TRIP_ID,
-          userId: VALID_USER_ID,
         },
       });
 
@@ -299,7 +279,6 @@ describe('API Routes', () => {
         payload: {
           url: VALID_TIKTOK_URL,
           tripId: VALID_TRIP_ID,
-          userId: VALID_USER_ID,
         },
       });
 
@@ -319,7 +298,6 @@ describe('API Routes', () => {
         payload: {
           url: VALID_TIKTOK_URL,
           tripId: VALID_TRIP_ID,
-          userId: VALID_USER_ID,
         },
       });
 
@@ -347,7 +325,6 @@ describe('API Routes', () => {
         payload: {
           url: VALID_TIKTOK_URL,
           tripId: VALID_TRIP_ID,
-          userId: VALID_USER_ID,
         },
       });
 
@@ -396,7 +373,6 @@ describe('API Routes', () => {
         payload: {
           url: VALID_TIKTOK_URL,
           tripId: VALID_TRIP_ID,
-          userId: VALID_USER_ID,
         },
       });
 
@@ -442,7 +418,6 @@ describe('API Routes', () => {
         payload: {
           url: VALID_TIKTOK_URL,
           tripId: VALID_TRIP_ID,
-          userId: VALID_USER_ID,
         },
       });
 
@@ -485,7 +460,6 @@ describe('API Routes', () => {
         payload: {
           url: VALID_TIKTOK_URL,
           tripId: VALID_TRIP_ID,
-          userId: VALID_USER_ID,
         },
       });
 
@@ -565,7 +539,6 @@ describe('API Routes', () => {
         payload: {
           url: VALID_TIKTOK_URL,
           tripId: VALID_TRIP_ID,
-          userId: VALID_USER_ID,
         },
       });
 
@@ -624,7 +597,6 @@ describe('API Routes', () => {
         payload: {
           url: VALID_TIKTOK_URL,
           tripId: VALID_TRIP_ID,
-          userId: VALID_USER_ID,
         },
       });
 
@@ -655,7 +627,6 @@ describe('API Routes', () => {
         payload: {
           url: VALID_TIKTOK_URL,
           tripId: VALID_TRIP_ID,
-          userId: VALID_USER_ID,
         },
       });
 
@@ -670,7 +641,7 @@ describe('API Routes', () => {
 
       // Job should be failed due to non-travel content
       expect(body.status).toBe('failed');
-      expect(body.error).toContain('travel content');
+      expect(body.error).toContain('No identifiable places found');
     });
 
   });

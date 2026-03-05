@@ -48,8 +48,9 @@ Recommended starting point:
 - Return the exact name as it appears in the locations array.
 - If no locations are extracted or it's unclear, this can be null.
 
-If additional subtitle context is provided, use it to identify location names shown on screen but not spoken aloud. The transcript is the primary source.
-Cross-reference the transcript and post description. The description may list locations not mentioned in the spoken content, and vice versa. Extract ALL unique locations from BOTH sources. In descriptions, look for emoji markers (📍🏛️🍕), numbered lists, and bullet points as location delimiters.
+If additional subtitle context is provided, use it to identify location names shown on screen but not spoken aloud.
+Cross-reference the transcript and post description. Extract ALL unique locations from BOTH sources. In descriptions, look for emoji markers (📍🏛️🍕), numbered lists, and bullet points as location delimiters.
+Description authority rule (CRITICAL): The post description and @handles are MORE RELIABLE than the transcript for proper nouns and venue names. Whisper frequently mishears brand names, restaurant names, and proper nouns. When the description (or an @handle decoded to a venue name) and the transcript disagree on a venue name, ALWAYS use the description's version. Example: if the transcript says "Uncle's Burger" but the description has @unclesburgernyc or "Uncle's Burgers NYC", output "Uncle's Burgers NYC".
 `;
 
 function buildDescriptionSection(descriptionText?: string): string {
@@ -57,11 +58,11 @@ function buildDescriptionSection(descriptionText?: string): string {
   const descWords = descriptionText.split(/\s+/);
   const truncatedDesc = descWords.length > 400 ? descWords.slice(0, 400).join(' ') + '...' : descriptionText;
   return `
-
-Post description/caption:
+Post description/caption (use this as the authoritative source for venue/place names):
 """
 ${truncatedDesc}
-"""`;
+"""
+`;
 }
 
 export function buildLocationExtractionUserPrompt(
@@ -74,7 +75,11 @@ export function buildLocationExtractionUserPrompt(
     ? `This video is about traveling in ${country}. All locations mentioned are likely in ${country} unless clearly stated otherwise.\n\n`
     : '';
 
-  let prompt = `${countryLine}Extract all specific named locations from the transcript below.
+  let prompt = `${countryLine}`;
+
+  prompt += buildDescriptionSection(descriptionText);
+
+  prompt += `${prompt.endsWith('\n') ? '' : '\n'}Extract all specific named locations from the transcript below. Where a name in the transcript differs from a name in the description above, use the description's version.
 If none are mentioned, return locations=[].
 
 Transcript:
@@ -88,8 +93,6 @@ ${transcript}`;
 Additional context from video subtitles:
 ${truncatedSubs}`;
   }
-
-  prompt += buildDescriptionSection(descriptionText);
 
   return prompt;
 }
@@ -145,8 +148,9 @@ Recommended starting point:
 - Return the exact name as it appears in the locations array.
 - If no locations are extracted for a day or it's unclear, this can be null.
 
-If additional subtitle context is provided, use it to identify location names shown on screen but not spoken aloud. The transcript is the primary source.
-Cross-reference the transcript and post description. The description may list locations not mentioned in the spoken content, and vice versa. Extract ALL unique locations from BOTH sources. In descriptions, look for emoji markers (📍🏛️🍕), numbered lists, and bullet points as location delimiters.
+If additional subtitle context is provided, use it to identify location names shown on screen but not spoken aloud.
+Cross-reference the transcript and post description. Extract ALL unique locations from BOTH sources. In descriptions, look for emoji markers (📍🏛️🍕), numbered lists, and bullet points as location delimiters.
+Description authority rule (CRITICAL): The post description and @handles are MORE RELIABLE than the transcript for proper nouns and venue names. Whisper frequently mishears brand names, restaurant names, and proper nouns. When the description (or an @handle decoded to a venue name) and the transcript disagree on a venue name, ALWAYS use the description's version. Example: if the transcript says "Uncle's Burger" but the description has @unclesburgernyc or "Uncle's Burgers NYC", output "Uncle's Burgers NYC".
 `;
 
 export function buildMultiDayExtractionUserPrompt(
@@ -164,7 +168,11 @@ export function buildMultiDayExtractionUserPrompt(
     ? `The trip is expected to be ${dayCount} days long.\n\n`
     : '';
 
-  let prompt = `${countryLine}${dayHint}Extract all specific named locations from the transcript below, assigning each to its day_number.
+  let prompt = `${countryLine}${dayHint}`;
+
+  prompt += buildDescriptionSection(descriptionText);
+
+  prompt += `${prompt.endsWith('\n') ? '' : '\n'}Extract all specific named locations from the transcript below, assigning each to its day_number. Where a name in the transcript differs from a name in the description above, use the description's version.
 
 Transcript:
 ${transcript}`;
@@ -177,8 +185,6 @@ ${transcript}`;
 Additional context from video subtitles:
 ${truncatedSubs}`;
   }
-
-  prompt += buildDescriptionSection(descriptionText);
 
   return prompt;
 }
@@ -206,8 +212,10 @@ For each destination extract:
 - country: The country it belongs to
 - context: A concise tip or overall recommendation the creator gives about this destination
 
-If additional subtitle context is provided, use it to identify destination names shown on screen but not spoken aloud. The transcript is the primary source.
-Cross-reference the transcript and post description. The description may list destinations not mentioned in the spoken content, and vice versa. Extract ALL unique destinations from BOTH sources. In descriptions, look for emoji markers (📍🏛️🍕), numbered lists, and bullet points as location delimiters.`;
+If additional subtitle context is provided, use it to identify destination names shown on screen but not spoken aloud.
+Cross-reference the transcript and post description. Extract ALL unique destinations from BOTH sources. In descriptions, look for emoji markers (📍🏛️🍕), numbered lists, and bullet points as location delimiters.
+Description authority rule (CRITICAL): The post description and @handles are MORE RELIABLE than the transcript for proper nouns and place names. Whisper frequently mishears city names, brand names, and proper nouns. When the description and the transcript disagree on a place name, ALWAYS use the description's version.
+`;
 
 export function buildDestinationGuideExtractionUserPrompt(
   transcript: string,
@@ -219,7 +227,11 @@ export function buildDestinationGuideExtractionUserPrompt(
     ? `This video is a destination guide about ${country}.\n\n`
     : '';
 
-  let prompt = `${countryLine}Extract all destination cities/towns/regions recommended in the transcript below.
+  let prompt = `${countryLine}`;
+
+  prompt += buildDescriptionSection(descriptionText);
+
+  prompt += `${prompt.endsWith('\n') ? '' : '\n'}Extract all destination cities/towns/regions recommended in the transcript below. Where a name in the transcript differs from a name in the description above, use the description's version.
 
 Transcript:
 ${transcript}`;
@@ -233,17 +245,15 @@ Additional context from video subtitles:
 ${truncatedSubs}`;
   }
 
-  prompt += buildDescriptionSection(descriptionText);
-
   return prompt;
 }
 
 // --- Recommendations extraction ---
 
-export const RECOMMENDATIONS_EXTRACTION_SYSTEM_PROMPT = `You are a strict travel recommendations extractor.
+export const RECOMMENDATIONS_EXTRACTION_SYSTEM_PROMPT = `You are a location extractor for a travel app.
 
 Task:
-Extract ONLY specific, named places mentioned in the transcript as part of a curated recommendations list.
+Extract specific, named, real-world places mentioned in the transcript. This includes curated lists, single-venue reviews, food/drink reviews, activity reviews, and any content featuring named public venues.
 
 Definition of "place":
 A specific venue or POI that can be searched on a map (restaurant, cafe, bar, park, shop, landmark, museum, beach).
@@ -265,7 +275,7 @@ Hard rules:
 - Deduplicate repeated mentions of the same place.
 - When a country context is provided, use it to disambiguate names.
 - When possible, include the city or neighborhood in the location name to help with geocoding (e.g., "Pizzeria Da Michele Napoli").
-- If the transcript is not about travel, set is_travel_related=false and return places=[].
+- Set is_travel_related=true if the transcript mentions at least one specific, named public venue or place. Set is_travel_related=false and return places=[] ONLY if no identifiable named places are mentioned.
 
 For each place extract:
 - name: The exact name of the place as mentioned
@@ -277,7 +287,9 @@ City and country:
 - If not explicitly stated, infer from context.
 
 If additional subtitle context is provided, use it to identify place names shown on screen but not spoken aloud. The transcript is the primary source.
-Cross-reference the transcript and post description. The description may list places not mentioned in the spoken content, and vice versa. Extract ALL unique places from BOTH sources. In descriptions, look for emoji markers (📍🏛️🍕), numbered lists, and bullet points as location delimiters.`;
+Cross-reference the transcript and post description. The description may list places not mentioned in the spoken content, and vice versa. Extract ALL unique places from BOTH sources. In descriptions, look for emoji markers (📍🏛️🍕), numbered lists, and bullet points as location delimiters.
+When a venue name appears in the description (directly or via an @handle like @7thstreetburgernyc → "7th Street Burger NYC") and a phonetically similar but different name appears in the transcript, prefer the description's version — transcription tools frequently mishear proper nouns and brand names.
+`;
 
 export function buildRecommendationsExtractionUserPrompt(
   transcript: string,
@@ -289,7 +301,11 @@ export function buildRecommendationsExtractionUserPrompt(
     ? `This video is a recommendations list about places in ${country}.\n\n`
     : '';
 
-  let prompt = `${countryLine}Extract all specific named places from the recommendations list in the transcript below.
+  let prompt = `${countryLine}`;
+
+  prompt += buildDescriptionSection(descriptionText);
+
+  prompt += `${prompt.endsWith('\n') ? '' : '\n'}Extract all specific named places (restaurants, bars, cafes, shops, parks, landmarks, venues, etc.) mentioned in the transcript below. Where a name in the transcript differs from a name in the description above, use the description's version.
 
 Transcript:
 ${transcript}`;
@@ -302,8 +318,6 @@ ${transcript}`;
 Additional context from video subtitles:
 ${truncatedSubs}`;
   }
-
-  prompt += buildDescriptionSection(descriptionText);
 
   return prompt;
 }

@@ -44,7 +44,7 @@ describe('Places Routes', () => {
         method: 'POST',
         url: '/trips/d290f1ee-6c54-4b01-90e6-d701748f0851/places',
         payload: {
-          userId: 'd290f1ee-6c54-4b01-90e6-d701748f0852',
+
           reelId: 'd290f1ee-6c54-4b01-90e6-d701748f0853',
           places: [
             {
@@ -95,7 +95,7 @@ describe('Places Routes', () => {
         method: 'POST',
         url: '/trips/d290f1ee-6c54-4b01-90e6-d701748f0851/places',
         payload: {
-          userId: 'd290f1ee-6c54-4b01-90e6-d701748f0852',
+
           places: [
             {
               locationId: 'd290f1ee-6c54-4b01-90e6-d701748f0854',
@@ -123,7 +123,6 @@ describe('Places Routes', () => {
         method: 'POST',
         url: '/trips/invalid-uuid/places',
         payload: {
-          userId: 'user-1',
           places: [
             {
               locationId: 'loc-1',
@@ -144,7 +143,6 @@ describe('Places Routes', () => {
         method: 'POST',
         url: '/trips/d290f1ee-6c54-4b01-90e6-d701748f0851/places',
         payload: {
-          userId: 'user-1',
           places: [
             {
               locationId: 'd290f1ee-6c54-4b01-90e6-d701748f0851',
@@ -165,7 +163,7 @@ describe('Places Routes', () => {
         method: 'POST',
         url: '/trips/d290f1ee-6c54-4b01-90e6-d701748f0851/places',
         payload: {
-          userId: 'd290f1ee-6c54-4b01-90e6-d701748f0852',
+
           places: [
             {
               locationId: 'd290f1ee-6c54-4b01-90e6-d701748f0854',
@@ -186,7 +184,6 @@ describe('Places Routes', () => {
         method: 'POST',
         url: '/trips/d290f1ee-6c54-4b01-90e6-d701748f0851/places',
         payload: {
-          userId: 'user-1',
           places: [],
         },
       });
@@ -230,9 +227,6 @@ describe('Places Routes', () => {
       const response = await app.inject({
         method: 'GET',
         url: '/trips/d290f1ee-6c54-4b01-90e6-d701748f0851/places',
-        query: {
-          userId: 'd290f1ee-6c54-4b01-90e6-d701748f0852',
-        },
       });
 
       expect(response.statusCode).toBe(200);
@@ -252,7 +246,6 @@ describe('Places Routes', () => {
         method: 'GET',
         url: '/trips/d290f1ee-6c54-4b01-90e6-d701748f0851/places',
         query: {
-          userId: 'd290f1ee-6c54-4b01-90e6-d701748f0852',
           category: 'gastronomy',
         },
       });
@@ -267,9 +260,6 @@ describe('Places Routes', () => {
       const response = await app.inject({
         method: 'GET',
         url: '/trips/d290f1ee-6c54-4b01-90e6-d701748f0851/places',
-        query: {
-          userId: 'd290f1ee-6c54-4b01-90e6-d701748f0852',
-        },
       });
 
       expect(response.statusCode).toBe(403);
@@ -284,9 +274,6 @@ describe('Places Routes', () => {
       const response = await app.inject({
         method: 'DELETE',
         url: '/trips/d290f1ee-6c54-4b01-90e6-d701748f0851/places/d290f1ee-6c54-4b01-90e6-d701748f0852',
-        query: {
-          userId: 'd290f1ee-6c54-4b01-90e6-d701748f0853',
-        },
       });
 
       expect(response.statusCode).toBe(204);
@@ -297,9 +284,6 @@ describe('Places Routes', () => {
       const response = await app.inject({
         method: 'DELETE',
         url: '/trips/d290f1ee-6c54-4b01-90e6-d701748f0851/places/invalid-uuid',
-        query: {
-          userId: 'user-1',
-        },
       });
 
       expect(response.statusCode).toBe(400);
@@ -314,9 +298,6 @@ describe('Places Routes', () => {
       const response = await app.inject({
         method: 'DELETE',
         url: '/trips/d290f1ee-6c54-4b01-90e6-d701748f0851/places/d290f1ee-6c54-4b01-90e6-d701748f0852',
-        query: {
-          userId: 'd290f1ee-6c54-4b01-90e6-d701748f0853',
-        },
       });
 
       expect(response.statusCode).toBe(403);

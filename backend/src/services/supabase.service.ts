@@ -151,12 +151,13 @@ export async function checkReelExistsInTrip(
   url: string,
   tripId: string
 ): Promise<boolean> {
-  // First find the reel by URL
+  // First find the reel by URL (exclude failed reels so retries aren't blocked)
   const { data: reel, error: reelError } = await getSupabase()
     .from('reels')
     .select('id')
     .eq('url', url)
     .is('deleted_at', null)
+    .neq('processing_status', 'failed')
     .maybeSingle();
 
   if (reelError) throw new Error(`Failed to check reel: ${reelError.message}`);
@@ -176,10 +177,51 @@ export async function checkReelExistsInTrip(
 
 /**
  * Create a new reel record in pending status (without trip_id).
+ * If a failed reel with the same URL exists, reset it for retry instead of inserting a duplicate.
  */
 export async function createReel(
   url: string
 ): Promise<ReelRecord> {
+  // Check if a failed reel with this URL already exists
+  const { data: existingReel, error: findError } = await getSupabase()
+    .from('reels')
+    .select('id')
+    .eq('url', url)
+    .eq('processing_status', 'failed')
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  if (findError) throw new Error(`Failed to check existing reel: ${findError.message}`);
+
+  if (existingReel) {
+    // Clean up stale reel_locations from the failed attempt
+    const { error: deleteLocationsError } = await getSupabase()
+      .from('reel_locations')
+      .delete()
+      .eq('reel_id', existingReel.id);
+
+    if (deleteLocationsError) throw new Error(`Failed to clean up reel locations: ${deleteLocationsError.message}`);
+
+    // Reset the reel to pending for a fresh retry
+    const { data: resetReel, error: resetError } = await getSupabase()
+      .from('reels')
+      .update({
+        processing_status: 'pending' as const,
+        transcript: null,
+        error_message: null,
+        reel_type: null,
+        is_travel_reel: null,
+        recommended_start_location: null,
+      })
+      .eq('id', existingReel.id)
+      .select()
+      .single();
+
+    if (resetError) throw new Error(`Failed to reset reel: ${resetError.message}`);
+    return resetReel as ReelRecord;
+  }
+
+  // No existing failed reel — insert a new one
   const { data, error } = await getSupabase()
     .from('reels')
     .insert({

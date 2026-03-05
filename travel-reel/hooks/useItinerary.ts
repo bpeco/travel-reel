@@ -47,7 +47,7 @@ export function useItinerary(): UseItineraryReturn {
         setLoading(true);
         setError(null);
 
-        const response = await api.getItinerary(itineraryId, user.id);
+        const response = await api.getItinerary(itineraryId);
 
         if (response.error || !response.data) {
           throw new Error(response.error || 'Failed to fetch itinerary');
@@ -68,7 +68,7 @@ export function useItinerary(): UseItineraryReturn {
     async (itineraryId: string) => {
       if (!user) return;
       try {
-        const response = await api.getItinerary(itineraryId, user.id);
+        const response = await api.getItinerary(itineraryId);
         if (!response.error && response.data) {
           setItinerary(response.data.itinerary);
         }
@@ -86,10 +86,7 @@ export function useItinerary(): UseItineraryReturn {
       }
 
       try {
-        const response = await api.addStop(itineraryId, {
-          userId: user.id,
-          ...params,
-        });
+        const response = await api.addStop(itineraryId, params);
 
         if (response.error || !response.data) {
           return { stop: null, error: response.error || 'Failed to add stop' };
@@ -125,7 +122,7 @@ export function useItinerary(): UseItineraryReturn {
       }
 
       try {
-        const response = await api.removeStop(itineraryId, stopId, user.id);
+        const response = await api.removeStop(itineraryId, stopId);
 
         if (response.error) {
           return { error: response.error };
@@ -180,7 +177,6 @@ export function useItinerary(): UseItineraryReturn {
         });
 
         const response = await api.reorderStops(itineraryId, {
-          userId: user.id,
           dayId,
           stopIds,
         });
@@ -208,7 +204,6 @@ export function useItinerary(): UseItineraryReturn {
 
       try {
         const response = await api.addDay(itineraryId, {
-          userId: user.id,
           name,
           plannedDate,
         });
@@ -240,7 +235,7 @@ export function useItinerary(): UseItineraryReturn {
       }
 
       try {
-        const response = await api.removeDay(itineraryId, dayId, user.id);
+        const response = await api.removeDay(itineraryId, dayId);
 
         if (response.error) {
           return { error: response.error };
@@ -270,10 +265,7 @@ export function useItinerary(): UseItineraryReturn {
       }
 
       try {
-        const response = await api.updateDay(itineraryId, dayId, {
-          userId: user.id,
-          ...updates,
-        });
+        const response = await api.updateDay(itineraryId, dayId, updates);
 
         if (response.error || !response.data) {
           return { error: response.error || 'Failed to update day' };
@@ -320,7 +312,6 @@ export function useItinerary(): UseItineraryReturn {
         });
 
         const response = await api.reorderDays(itineraryId, {
-          userId: user.id,
           dayIds,
         });
 
@@ -346,7 +337,6 @@ export function useItinerary(): UseItineraryReturn {
 
       try {
         const response = await api.moveStop(itineraryId, stopId, {
-          userId: user.id,
           targetDayId,
           targetOrderIndex,
         });

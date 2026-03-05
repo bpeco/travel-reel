@@ -152,7 +152,6 @@ export interface ItinerarySummaryWithStops extends ItinerarySummary {
 export interface ConfirmItineraryRequest {
   tripId: string;
   reelId: string;
-  userId: string;
   itineraryName: string;
   days: Array<{
     dayNumber: number;

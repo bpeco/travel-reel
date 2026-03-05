@@ -1,4 +1,5 @@
 import { FastifyInstance } from 'fastify';
+import { getEnv } from '../config/env';
 import { authMiddleware } from '../middleware/auth';
 import { checkAIConsent } from '../services/supabase.service';
 
@@ -8,7 +9,7 @@ export async function chatRoute(app: FastifyInstance): Promise<void> {
   app.post('/chat', { preHandler: authMiddleware }, async (request, reply) => {
     try {
       // Check AI data sharing consent
-      const userId = (request as any).userId;
+      const userId = request.userId;
       const hasConsent = await checkAIConsent(userId);
       if (!hasConsent) {
         return reply.status(403).send({
@@ -21,7 +22,8 @@ export async function chatRoute(app: FastifyInstance): Promise<void> {
         headers: {
           'Content-Type': 'application/json',
           'Authorization': request.headers.authorization || '',
-          'X-User-Id': (request as any).userId,
+          'X-User-Id': request.userId,
+          'X-Internal-Secret': getEnv().INTERNAL_API_SECRET,
         },
         body: JSON.stringify(request.body),
       });

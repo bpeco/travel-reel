@@ -88,8 +88,7 @@ export function useProcessReel() {
   const submitReel = useCallback(
     async (
       url: string,
-      tripId: string,
-      userId: string
+      tripId: string
     ): Promise<string | null> => {
       if (!hasAIConsent) {
         showAIConsentModal();
@@ -106,7 +105,6 @@ export function useProcessReel() {
       const { data, error, status } = await api.processReel({
         url,
         tripId,
-        userId,
       });
 
       if (error || !data) {

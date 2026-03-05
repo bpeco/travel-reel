@@ -94,6 +94,8 @@ const VALID_UUID = '00000000-0000-0000-0000-000000000001';
 const VALID_UUID_2 = '00000000-0000-0000-0000-000000000002';
 const VALID_UUID_3 = '00000000-0000-0000-0000-000000000003';
 const VALID_UUID_4 = '00000000-0000-0000-0000-000000000004';
+// userId injected by the mock auth middleware (from tests/setup.ts)
+const AUTH_USER_ID = '660e8400-e29b-41d4-a716-446655440000';
 
 const mockItineraryResponse = {
   id: VALID_UUID,
@@ -170,7 +172,6 @@ describe('POST /itineraries', () => {
       payload: {
         reelId: VALID_UUID_2,
         tripId: VALID_UUID_3,
-        userId: VALID_UUID,
       },
     });
 
@@ -182,7 +183,7 @@ describe('POST /itineraries', () => {
     expect(mockCreateItinerary).toHaveBeenCalledWith({
       reelId: VALID_UUID_2,
       tripId: VALID_UUID_3,
-      userId: VALID_UUID,
+      userId: AUTH_USER_ID,
     });
   });
 
@@ -217,7 +218,6 @@ describe('POST /itineraries', () => {
       payload: {
         reelId: VALID_UUID_2,
         tripId: VALID_UUID_3,
-        userId: VALID_UUID,
       },
     });
 
@@ -235,7 +235,6 @@ describe('POST /itineraries', () => {
       payload: {
         reelId: VALID_UUID_2,
         tripId: VALID_UUID_3,
-        userId: VALID_UUID,
       },
     });
 
@@ -251,7 +250,6 @@ describe('POST /itineraries', () => {
       payload: {
         reelId: VALID_UUID_2,
         tripId: VALID_UUID_3,
-        userId: VALID_UUID,
       },
     });
 
@@ -279,7 +277,7 @@ describe('GET /itineraries/:id', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: `/itineraries/${VALID_UUID}?userId=${VALID_UUID}`,
+      url: `/itineraries/${VALID_UUID}`,
     });
 
     expect(response.statusCode).toBe(200);
@@ -292,16 +290,7 @@ describe('GET /itineraries/:id', () => {
   it('should return 400 for invalid UUID', async () => {
     const response = await app.inject({
       method: 'GET',
-      url: '/itineraries/not-a-uuid?userId=' + VALID_UUID,
-    });
-
-    expect(response.statusCode).toBe(400);
-  });
-
-  it('should return 400 when userId is missing', async () => {
-    const response = await app.inject({
-      method: 'GET',
-      url: `/itineraries/${VALID_UUID}`,
+      url: '/itineraries/not-a-uuid',
     });
 
     expect(response.statusCode).toBe(400);
@@ -312,7 +301,7 @@ describe('GET /itineraries/:id', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: `/itineraries/${VALID_UUID}?userId=${VALID_UUID}`,
+      url: `/itineraries/${VALID_UUID}`,
     });
 
     expect(response.statusCode).toBe(404);
@@ -350,7 +339,7 @@ describe('GET /itineraries', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: `/itineraries?tripId=${VALID_UUID_3}&userId=${VALID_UUID}`,
+      url: `/itineraries?tripId=${VALID_UUID_3}`,
     });
 
     expect(response.statusCode).toBe(200);
@@ -361,16 +350,7 @@ describe('GET /itineraries', () => {
   it('should return 400 when tripId is missing', async () => {
     const response = await app.inject({
       method: 'GET',
-      url: `/itineraries?userId=${VALID_UUID}`,
-    });
-
-    expect(response.statusCode).toBe(400);
-  });
-
-  it('should return 400 when userId is missing', async () => {
-    const response = await app.inject({
-      method: 'GET',
-      url: `/itineraries?tripId=${VALID_UUID_3}`,
+      url: `/itineraries`,
     });
 
     expect(response.statusCode).toBe(400);
@@ -381,7 +361,7 @@ describe('GET /itineraries', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: `/itineraries?tripId=${VALID_UUID_3}&userId=${VALID_UUID}`,
+      url: `/itineraries?tripId=${VALID_UUID_3}`,
     });
 
     expect(response.statusCode).toBe(404);
@@ -403,7 +383,7 @@ describe('GET /itineraries', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: `/itineraries?tripId=${VALID_UUID_3}&userId=${VALID_UUID}`,
+      url: `/itineraries?tripId=${VALID_UUID_3}`,
     });
 
     expect(response.statusCode).toBe(200);
@@ -486,7 +466,7 @@ describe('GET /itineraries?includeStops=true', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: `/itineraries?tripId=${VALID_UUID_3}&userId=${VALID_UUID}&includeStops=true`,
+      url: `/itineraries?tripId=${VALID_UUID_3}&includeStops=true`,
     });
 
     expect(response.statusCode).toBe(200);
@@ -495,7 +475,7 @@ describe('GET /itineraries?includeStops=true', () => {
     expect(body.itineraries[0].days).toHaveLength(1);
     expect(body.itineraries[0].days[0].stops).toHaveLength(2);
     expect(body.itineraries[0].days[0].stops[0].location.name).toBe('Eiffel Tower');
-    expect(mockGetItinerariesWithStops).toHaveBeenCalledWith(VALID_UUID_3, VALID_UUID);
+    expect(mockGetItinerariesWithStops).toHaveBeenCalledWith(VALID_UUID_3, AUTH_USER_ID);
     expect(mockGetItinerariesForTrip).not.toHaveBeenCalled();
   });
 
@@ -515,11 +495,11 @@ describe('GET /itineraries?includeStops=true', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: `/itineraries?tripId=${VALID_UUID_3}&userId=${VALID_UUID}`,
+      url: `/itineraries?tripId=${VALID_UUID_3}`,
     });
 
     expect(response.statusCode).toBe(200);
-    expect(mockGetItinerariesForTrip).toHaveBeenCalledWith(VALID_UUID_3, VALID_UUID);
+    expect(mockGetItinerariesForTrip).toHaveBeenCalledWith(VALID_UUID_3, AUTH_USER_ID);
     expect(mockGetItinerariesWithStops).not.toHaveBeenCalled();
   });
 
@@ -528,7 +508,7 @@ describe('GET /itineraries?includeStops=true', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: `/itineraries?tripId=${VALID_UUID_3}&userId=${VALID_UUID}&includeStops=true`,
+      url: `/itineraries?tripId=${VALID_UUID_3}&includeStops=true`,
     });
 
     expect(response.statusCode).toBe(200);
@@ -562,7 +542,6 @@ describe('PATCH /itineraries/:id', () => {
       method: 'PATCH',
       url: `/itineraries/${VALID_UUID}`,
       payload: {
-        userId: VALID_UUID,
         name: 'Updated Name',
       },
     });
@@ -572,7 +551,7 @@ describe('PATCH /itineraries/:id', () => {
     expect(body.itinerary.name).toBe('Updated Name');
     expect(mockUpdateItinerary).toHaveBeenCalledWith(
       VALID_UUID,
-      VALID_UUID,
+      AUTH_USER_ID,
       { name: 'Updated Name' }
     );
   });
@@ -581,19 +560,6 @@ describe('PATCH /itineraries/:id', () => {
     const response = await app.inject({
       method: 'PATCH',
       url: '/itineraries/not-a-uuid',
-      payload: {
-        userId: VALID_UUID,
-        name: 'Updated',
-      },
-    });
-
-    expect(response.statusCode).toBe(400);
-  });
-
-  it('should return 400 for missing userId', async () => {
-    const response = await app.inject({
-      method: 'PATCH',
-      url: `/itineraries/${VALID_UUID}`,
       payload: {
         name: 'Updated',
       },
@@ -606,9 +572,7 @@ describe('PATCH /itineraries/:id', () => {
     const response = await app.inject({
       method: 'PATCH',
       url: `/itineraries/${VALID_UUID}`,
-      payload: {
-        userId: VALID_UUID,
-      },
+      payload: {},
     });
 
     expect(response.statusCode).toBe(400);
@@ -621,7 +585,6 @@ describe('PATCH /itineraries/:id', () => {
       method: 'PATCH',
       url: `/itineraries/${VALID_UUID}`,
       payload: {
-        userId: VALID_UUID,
         name: 'Updated',
       },
     });
@@ -636,7 +599,6 @@ describe('PATCH /itineraries/:id', () => {
       method: 'PATCH',
       url: `/itineraries/${VALID_UUID}`,
       payload: {
-        userId: VALID_UUID,
         name: 'Updated',
       },
     });
@@ -651,7 +613,6 @@ describe('PATCH /itineraries/:id', () => {
       method: 'PATCH',
       url: `/itineraries/${VALID_UUID}`,
       payload: {
-        userId: VALID_UUID,
         name: 'Updated',
       },
     });
@@ -699,7 +660,6 @@ describe('POST /itineraries/:id/stops', () => {
       method: 'POST',
       url: `/itineraries/${VALID_UUID}/stops`,
       payload: {
-        userId: VALID_UUID_2,
         dayId: VALID_UUID_4,
         placeId: 'ChIJ3',
         name: 'Notre Dame',
@@ -719,7 +679,7 @@ describe('POST /itineraries/:id/stops', () => {
     expect(mockAddStop).toHaveBeenCalledWith({
       itineraryId: VALID_UUID,
       dayId: VALID_UUID_4,
-      userId: VALID_UUID_2,
+      userId: AUTH_USER_ID,
       placeId: 'ChIJ3',
       name: 'Notre Dame',
       lat: 48.8530,
@@ -735,7 +695,6 @@ describe('POST /itineraries/:id/stops', () => {
       method: 'POST',
       url: '/itineraries/not-a-uuid/stops',
       payload: {
-        userId: VALID_UUID_2,
         dayId: VALID_UUID_4,
         placeId: 'ChIJ3',
         name: 'Notre Dame',
@@ -755,7 +714,6 @@ describe('POST /itineraries/:id/stops', () => {
       method: 'POST',
       url: `/itineraries/${VALID_UUID}/stops`,
       payload: {
-        userId: VALID_UUID_2,
         placeId: 'ChIJ3',
         name: 'Notre Dame',
         lat: 48.8530,
@@ -776,7 +734,6 @@ describe('POST /itineraries/:id/stops', () => {
       method: 'POST',
       url: `/itineraries/${VALID_UUID}/stops`,
       payload: {
-        userId: VALID_UUID_2,
         dayId: VALID_UUID_4,
         placeId: 'ChIJ3',
         name: 'Notre Dame',
@@ -798,7 +755,6 @@ describe('POST /itineraries/:id/stops', () => {
       method: 'POST',
       url: `/itineraries/${VALID_UUID}/stops`,
       payload: {
-        userId: VALID_UUID_2,
         dayId: VALID_UUID_4,
         placeId: 'ChIJ3',
         name: 'Notre Dame',
@@ -832,7 +788,7 @@ describe('DELETE /itineraries/:id/stops/:stopId', () => {
 
     const response = await app.inject({
       method: 'DELETE',
-      url: `/itineraries/${VALID_UUID}/stops/${VALID_UUID_2}?userId=${VALID_UUID_3}`,
+      url: `/itineraries/${VALID_UUID}/stops/${VALID_UUID_2}`,
     });
 
     expect(response.statusCode).toBe(200);
@@ -841,14 +797,14 @@ describe('DELETE /itineraries/:id/stops/:stopId', () => {
     expect(mockRemoveStop).toHaveBeenCalledWith({
       itineraryId: VALID_UUID,
       stopId: VALID_UUID_2,
-      userId: VALID_UUID_3,
+      userId: AUTH_USER_ID,
     });
   });
 
   it('should return 400 for invalid itinerary UUID', async () => {
     const response = await app.inject({
       method: 'DELETE',
-      url: `/itineraries/not-a-uuid/stops/${VALID_UUID_2}?userId=${VALID_UUID_3}`,
+      url: `/itineraries/not-a-uuid/stops/${VALID_UUID_2}`,
     });
 
     expect(response.statusCode).toBe(400);
@@ -859,7 +815,7 @@ describe('DELETE /itineraries/:id/stops/:stopId', () => {
   it('should return 400 for invalid stop UUID', async () => {
     const response = await app.inject({
       method: 'DELETE',
-      url: `/itineraries/${VALID_UUID}/stops/not-a-uuid?userId=${VALID_UUID_3}`,
+      url: `/itineraries/${VALID_UUID}/stops/not-a-uuid`,
     });
 
     expect(response.statusCode).toBe(400);
@@ -867,23 +823,12 @@ describe('DELETE /itineraries/:id/stops/:stopId', () => {
     expect(body.error).toBe('stopId must be a valid UUID');
   });
 
-  it('should return 400 for missing userId query param', async () => {
-    const response = await app.inject({
-      method: 'DELETE',
-      url: `/itineraries/${VALID_UUID}/stops/${VALID_UUID_2}`,
-    });
-
-    expect(response.statusCode).toBe(400);
-    const body = JSON.parse(response.body);
-    expect(body.error).toBe('userId query parameter is required and must be a valid UUID');
-  });
-
   it('should return 404 when stop not found', async () => {
     mockRemoveStop.mockRejectedValue(new Error('Stop not found'));
 
     const response = await app.inject({
       method: 'DELETE',
-      url: `/itineraries/${VALID_UUID}/stops/${VALID_UUID_2}?userId=${VALID_UUID_3}`,
+      url: `/itineraries/${VALID_UUID}/stops/${VALID_UUID_2}`,
     });
 
     expect(response.statusCode).toBe(404);
@@ -896,7 +841,7 @@ describe('DELETE /itineraries/:id/stops/:stopId', () => {
 
     const response = await app.inject({
       method: 'DELETE',
-      url: `/itineraries/${VALID_UUID}/stops/${VALID_UUID_2}?userId=${VALID_UUID_3}`,
+      url: `/itineraries/${VALID_UUID}/stops/${VALID_UUID_2}`,
     });
 
     expect(response.statusCode).toBe(500);
@@ -925,7 +870,6 @@ describe('PATCH /itineraries/:id/stops/reorder', () => {
       method: 'PATCH',
       url: `/itineraries/${VALID_UUID}/stops/reorder`,
       payload: {
-        userId: VALID_UUID_2,
         dayId: VALID_UUID_4,
         stopIds: [VALID_UUID_3, VALID_UUID_2, VALID_UUID],
       },
@@ -937,7 +881,7 @@ describe('PATCH /itineraries/:id/stops/reorder', () => {
     expect(mockReorderStops).toHaveBeenCalledWith({
       itineraryId: VALID_UUID,
       dayId: VALID_UUID_4,
-      userId: VALID_UUID_2,
+      userId: AUTH_USER_ID,
       stopIds: [VALID_UUID_3, VALID_UUID_2, VALID_UUID],
     });
   });
@@ -947,7 +891,6 @@ describe('PATCH /itineraries/:id/stops/reorder', () => {
       method: 'PATCH',
       url: '/itineraries/not-a-uuid/stops/reorder',
       payload: {
-        userId: VALID_UUID_2,
         dayId: VALID_UUID_4,
         stopIds: [VALID_UUID_3, VALID_UUID_2, VALID_UUID],
       },
@@ -958,27 +901,11 @@ describe('PATCH /itineraries/:id/stops/reorder', () => {
     expect(body.error).toBe('id must be a valid UUID');
   });
 
-  it('should return 400 for missing userId', async () => {
-    const response = await app.inject({
-      method: 'PATCH',
-      url: `/itineraries/${VALID_UUID}/stops/reorder`,
-      payload: {
-        dayId: VALID_UUID_4,
-        stopIds: [VALID_UUID_3, VALID_UUID_2, VALID_UUID],
-      },
-    });
-
-    expect(response.statusCode).toBe(400);
-    const body = JSON.parse(response.body);
-    expect(body.error).toBe('Validation failed');
-  });
-
   it('should return 400 for missing dayId', async () => {
     const response = await app.inject({
       method: 'PATCH',
       url: `/itineraries/${VALID_UUID}/stops/reorder`,
       payload: {
-        userId: VALID_UUID_2,
         stopIds: [VALID_UUID_3, VALID_UUID_2, VALID_UUID],
       },
     });
@@ -995,7 +922,6 @@ describe('PATCH /itineraries/:id/stops/reorder', () => {
       method: 'PATCH',
       url: `/itineraries/${VALID_UUID}/stops/reorder`,
       payload: {
-        userId: VALID_UUID_2,
         dayId: VALID_UUID_4,
         stopIds: [VALID_UUID_3, VALID_UUID_2, VALID_UUID],
       },
@@ -1013,7 +939,6 @@ describe('PATCH /itineraries/:id/stops/reorder', () => {
       method: 'PATCH',
       url: `/itineraries/${VALID_UUID}/stops/reorder`,
       payload: {
-        userId: VALID_UUID_2,
         dayId: VALID_UUID_4,
         stopIds: [VALID_UUID_3, VALID_UUID_2, VALID_UUID],
       },
@@ -1041,7 +966,6 @@ describe('POST /itineraries/confirm', () => {
   const validPayload = {
     tripId: VALID_UUID_3,
     reelId: VALID_UUID_2,
-    userId: VALID_UUID,
     itineraryName: 'Paris Day Trip',
     days: [
       {
@@ -1078,7 +1002,7 @@ describe('POST /itineraries/confirm', () => {
     expect(mockCreateConfirmedItinerary).toHaveBeenCalledWith({
       tripId: VALID_UUID_3,
       reelId: VALID_UUID_2,
-      userId: VALID_UUID,
+      userId: AUTH_USER_ID,
       itineraryName: 'Paris Day Trip',
       days: [
         {
@@ -1189,7 +1113,6 @@ describe('Day Management Endpoints', () => {
         method: 'POST',
         url: `/itineraries/${VALID_UUID}/days`,
         payload: {
-          userId: VALID_UUID_2,
           name: 'Day 2',
         },
       });
@@ -1206,9 +1129,7 @@ describe('Day Management Endpoints', () => {
       const response = await app.inject({
         method: 'POST',
         url: `/itineraries/${VALID_UUID}/days`,
-        payload: {
-          userId: VALID_UUID_2,
-        },
+        payload: {},
       });
 
       expect(response.statusCode).toBe(404);
@@ -1221,7 +1142,7 @@ describe('Day Management Endpoints', () => {
 
       const response = await app.inject({
         method: 'DELETE',
-        url: `/itineraries/${VALID_UUID}/days/${VALID_UUID_4}?userId=${VALID_UUID_2}`,
+        url: `/itineraries/${VALID_UUID}/days/${VALID_UUID_4}`,
       });
 
       expect(response.statusCode).toBe(200);
@@ -1232,7 +1153,7 @@ describe('Day Management Endpoints', () => {
     it('should return 400 for invalid dayId', async () => {
       const response = await app.inject({
         method: 'DELETE',
-        url: `/itineraries/${VALID_UUID}/days/not-a-uuid?userId=${VALID_UUID_2}`,
+        url: `/itineraries/${VALID_UUID}/days/not-a-uuid`,
       });
 
       expect(response.statusCode).toBe(400);
@@ -1253,7 +1174,6 @@ describe('Day Management Endpoints', () => {
         method: 'PATCH',
         url: `/itineraries/${VALID_UUID}/days/${VALID_UUID_4}`,
         payload: {
-          userId: VALID_UUID_2,
           name: 'Updated Day',
           plannedDate: '2026-06-15',
         },
@@ -1273,7 +1193,6 @@ describe('Day Management Endpoints', () => {
         method: 'PATCH',
         url: `/itineraries/${VALID_UUID}/days/reorder`,
         payload: {
-          userId: VALID_UUID_2,
           dayIds: [VALID_UUID_4, VALID_UUID_3],
         },
       });
@@ -1292,7 +1211,6 @@ describe('Day Management Endpoints', () => {
         method: 'PATCH',
         url: `/itineraries/${VALID_UUID}/stops/${VALID_UUID_2}/move`,
         payload: {
-          userId: VALID_UUID_3,
           targetDayId: VALID_UUID_4,
           targetOrderIndex: 0,
         },
@@ -1308,7 +1226,6 @@ describe('Day Management Endpoints', () => {
         method: 'PATCH',
         url: `/itineraries/${VALID_UUID}/stops/not-a-uuid/move`,
         payload: {
-          userId: VALID_UUID_3,
           targetDayId: VALID_UUID_4,
         },
       });

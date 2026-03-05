@@ -49,18 +49,18 @@ export async function classifyReel(
             type: 'function',
             function: {
               name: 'classify_reel',
-              description: 'Classify a travel video transcript by type',
+              description: 'Classify content by whether it features identifiable real-world places',
               parameters: {
                 type: 'object',
                 properties: {
                   is_travel_related: {
                     type: 'boolean',
-                    description: 'Whether the transcript is about travel',
+                    description: 'Whether the content features specific, named, real-world places that can be geocoded',
                   },
                   reel_type: {
                     type: 'string',
                     enum: ['single-day', 'multi-day', 'destination-guide', 'city-guide', 'recommendations'],
-                    description: 'The type of travel content',
+                    description: 'The type of location-based content',
                   },
                   day_count: {
                     type: ['integer', 'null'],

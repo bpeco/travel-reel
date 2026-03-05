@@ -1,5 +1,6 @@
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { authMiddleware } from '../middleware/auth';
 import { validateTripOwnership } from '../services/supabase.service';
 import {
   bulkSavePlaces,
@@ -8,7 +9,6 @@ import {
 } from '../services/trip-places.service';
 
 const BulkSavePlacesSchema = z.object({
-  userId: z.string().uuid('userId must be a valid UUID'),
   reelId: z.string().uuid('reelId must be a valid UUID').optional(),
   places: z
     .array(
@@ -31,19 +31,14 @@ const BulkSavePlacesSchema = z.object({
 });
 
 const ListPlacesQuerySchema = z.object({
-  userId: z.string().uuid('userId must be a valid UUID'),
   category: z
     .enum(['gastronomy', 'landmarks', 'culture', 'activities', 'shopping', 'nightlife', 'nature', 'destination'])
     .optional(),
 });
 
-const DeletePlaceQuerySchema = z.object({
-  userId: z.string().uuid('userId must be a valid UUID'),
-});
-
 export async function placesRoute(app: FastifyInstance): Promise<void> {
   // POST /trips/:tripId/places — Bulk save places to trip
-  app.post('/trips/:tripId/places', async (request, reply) => {
+  app.post('/trips/:tripId/places', { preHandler: authMiddleware }, async (request, reply) => {
     const { tripId } = request.params as { tripId: string };
 
     // Validate tripId is UUID
@@ -60,7 +55,8 @@ export async function placesRoute(app: FastifyInstance): Promise<void> {
       });
     }
 
-    const { userId, reelId, places } = parseResult.data;
+    const { reelId, places } = parseResult.data;
+    const userId = request.userId;
 
     try {
       // Validate trip ownership
@@ -87,7 +83,7 @@ export async function placesRoute(app: FastifyInstance): Promise<void> {
   });
 
   // GET /trips/:tripId/places — List saved places (optional category filter)
-  app.get('/trips/:tripId/places', async (request, reply) => {
+  app.get('/trips/:tripId/places', { preHandler: authMiddleware }, async (request, reply) => {
     const { tripId } = request.params as { tripId: string };
 
     // Validate tripId is UUID
@@ -104,7 +100,8 @@ export async function placesRoute(app: FastifyInstance): Promise<void> {
       });
     }
 
-    const { userId, category } = parseResult.data;
+    const { category } = parseResult.data;
+    const userId = request.userId;
 
     try {
       // Validate trip ownership
@@ -127,7 +124,7 @@ export async function placesRoute(app: FastifyInstance): Promise<void> {
   });
 
   // DELETE /trips/:tripId/places/:id — Soft-delete a saved place
-  app.delete('/trips/:tripId/places/:id', async (request, reply) => {
+  app.delete('/trips/:tripId/places/:id', { preHandler: authMiddleware }, async (request, reply) => {
     const { tripId, id } = request.params as { tripId: string; id: string };
 
     // Validate UUIDs
@@ -138,16 +135,7 @@ export async function placesRoute(app: FastifyInstance): Promise<void> {
       return reply.status(400).send({ error: 'id must be a valid UUID' });
     }
 
-    // Validate query params
-    const parseResult = DeletePlaceQuerySchema.safeParse(request.query);
-    if (!parseResult.success) {
-      return reply.status(400).send({
-        error: 'Validation failed',
-        details: parseResult.error.flatten().fieldErrors,
-      });
-    }
-
-    const { userId } = parseResult.data;
+    const userId = request.userId;
 
     try {
       // Validate trip ownership
