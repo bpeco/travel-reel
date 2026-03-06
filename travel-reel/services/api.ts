@@ -272,20 +272,18 @@ export const api = {
 
   getTripPlaces(
     tripId: string,
-    userId: string,
     category?: string
   ): Promise<ApiResponse<{ places: TripPlace[] }>> {
-    const categoryParam = category ? `&category=${category}` : '';
+    const categoryParam = category ? `?category=${category}` : '';
     return request<{ places: TripPlace[] }>(
       'GET',
-      `/trips/${tripId}/places?userId=${userId}${categoryParam}`
+      `/trips/${tripId}/places${categoryParam}`
     );
   },
 
   saveTripPlaces(
     tripId: string,
     params: {
-      userId: string;
       reelId?: string;
       places: Array<{
         locationId: string;

@@ -122,7 +122,7 @@ export default function SavePlacesScreen() {
       setLoadingSaved(false);
       return;
     }
-    api.getTripPlaces(tripId, user.id).then((response) => {
+    api.getTripPlaces(tripId).then((response) => {
       if (!response.error && response.data) {
         const ids = new Set(response.data.places.map((p: Record<string, unknown>) => (p.location_id ?? p.locationId) as string));
         setSavedLocationIds(ids);
@@ -177,7 +177,6 @@ export default function SavePlacesScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     const response = await api.saveTripPlaces(tripId, {
-      userId: user.id,
       reelId,
       places: toSave.map((p) => ({
         locationId: p.resolvedLocation!.locationId!,
