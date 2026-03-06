@@ -29,22 +29,29 @@
 - AuthContext exposes: `hasAIConsent`, `showAIConsentModal`, `hideAIConsentModal`, `grantAIConsent`
 - `useProcessReel` checks consent before submitting
 
-## 4 Reel Types
+## 5 Reel Types
 
 | Type | Description | Output |
 |------|-------------|--------|
 | `single-day` | One-day itinerary | Ordered stops in 1 day |
 | `multi-day` | Multi-day itinerary | dayGroups with stops per day |
-| `destination-guide` | City/country overview | Locations with suggestedDays + highlights |
+| `destination-guide` | Country/region overview | Locations saved as places |
+| `city-guide` | City-specific guide | Locations saved as places |
 | `recommendations` | Place recommendations | Saved places (trip_places), not itinerary |
 
-## 3-Tier Subtitle Strategy
+Both `destination-guide` and `city-guide` route through the recommendations extraction pipeline and save as trip_places (not itineraries).
 
-In `process-reel.ts` / `ytdlp.service.ts`:
+## 5-Tier Content Pipeline
 
-1. **Tier 1:** Manual subtitles available -> use them directly (skip Whisper entirely)
-2. **Tier 2:** Auto-generated subtitles available -> use them + also run Whisper (combine)
-3. **Tier 3:** No subtitles -> Whisper transcription only (original flow)
+In `process-reel.ts` / `ytdlp.service.ts` / `vision.service.ts`:
+
+1. **Tier 1:** Manual subtitles available -> use directly (skip Whisper)
+2. **Tier 2:** Auto-generated subtitles -> use them + run Whisper (combine)
+3. **Tier 3:** No subtitles -> Whisper transcription only
+4. **Tier 4:** Music video (Whisper returns < 15 words, no subs) -> vision pipeline: ffmpeg extracts frames (1/sec, max 30), gpt-4.1-mini reads overlay text from frames
+5. **Tier 5:** Carousel content (`contentType === 'carousel'`) -> use post description directly (no audio/video)
+
+yt-dlp now also captures `description`, `title`, and `contentType` metadata, passed to classification + extraction as supplementary context.
 
 Job result includes `subtitleTier` to indicate which path was taken.
 
@@ -58,18 +65,7 @@ If a reel URL was already processed successfully in another trip:
 
 ## PendingItineraryContext
 
-Frontend context that holds draft itinerary state between the processing/validation screen and the itinerary confirmation screen.
-
-```typescript
-interface PendingReelData {
-  reelType: 'single-day' | 'multi-day' | 'destination-guide' | 'recommendations';
-  tripId: string;
-  reelId: string;
-  tripName: string;
-  itineraryName: string;
-  days: PendingDay[];  // Always array, 1 element for single-day
-}
-```
+Frontend context that holds draft itinerary state between the processing/validation screen and the itinerary confirmation screen. Supports all 5 reel types. See `travel-reel/contexts/PendingItineraryContext.tsx` for the `PendingReelData` interface.
 
 Methods: `setPendingReel`, `clearPending`, `updateDayStops`
 

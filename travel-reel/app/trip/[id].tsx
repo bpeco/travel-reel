@@ -346,6 +346,7 @@ export default function TripDetailScreen() {
   }
 
   const itineraryCount = itineraries.length;
+  const hasContent = itineraries.length > 0 || allPlaces.length > 0;
 
   return (
     <View style={[styles.container, { backgroundColor: c.background }]}>
@@ -448,17 +449,19 @@ export default function TripDetailScreen() {
 
       {renderTabContent()}
 
-      <View style={[styles.addReelBottomContainer, { paddingBottom: insets.bottom }]}>
-        <Button
-          variant="outline"
-          size="lg"
-          fullWidth
-          onPress={handleAddReel}
-          leftIcon={<Plus size={18} color={c.primary} strokeWidth={2.5} />}
-        >
-          Add from Reel
-        </Button>
-      </View>
+      {hasContent && (
+        <View style={[styles.addReelBottomContainer, { paddingBottom: insets.bottom }]}>
+          <Button
+            variant="outline"
+            size="lg"
+            fullWidth
+            onPress={handleAddReel}
+            leftIcon={<Plus size={18} color={c.primary} strokeWidth={2.5} />}
+          >
+            Add from Reel
+          </Button>
+        </View>
+      )}
 
       <DatePickerModal
         visible={datePickerVisible}

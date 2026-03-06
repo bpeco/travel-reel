@@ -15,7 +15,7 @@ Node.js backend proxies `/chat` requests to Python service:
 - Adds `X-User-Id` internal header
 - Python service trusts `X-User-Id` for internal calls only
 
-## Tools (8)
+## Tools (9)
 
 | Tool | Purpose | Mutating? |
 |------|---------|-----------|
@@ -26,6 +26,7 @@ Node.js backend proxies `/chat` requests to Python service:
 | `search_nearby_places` | Google Places search for POIs | No |
 | `add_stop_to_itinerary` | Propose stop addition | Yes (requires confirmation) |
 | `remove_stop_from_itinerary` | Propose stop removal | Yes (requires confirmation) |
+| `move_stop_between_days` | Propose moving stop to different day | Yes (requires confirmation) |
 | `create_itinerary` | Create itinerary from reel | Yes (requires confirmation) |
 
 ## Sessions
@@ -35,11 +36,15 @@ Node.js backend proxies `/chat` requests to Python service:
 - Cleanup every 5 minutes
 - Sessions keyed by sessionId (UUID generated on first message)
 
-## Guardrails
+## Guardrails (4-step hybrid pipeline)
 
-- **Prompt injection detection:** instruction overrides, persona hijacking, delimiter injection
-- **Topic boundary enforcement:** blocks non-travel requests
-- **Input sanitization:** zero-width chars, whitespace normalization
+1. **Prompt injection detection** (regex, ~0ms): instruction overrides, persona hijacking, delimiter injection
+2. **Harmful content blocking** (regex, ~0ms): code generation, medical/legal/financial advice — checked BEFORE travel keywords
+3. **Travel topic fast-path** (regex, ~0ms): if obviously travel-related, skip LLM
+4. **Topic classification** (gpt-4o-mini, ~200ms): only called when regex fast-path doesn't match; fails open
+
+Also includes `generate_deflection_message()` (gpt-4o-mini) for localized rejection messages in user's language.
+Input sanitization: zero-width chars, whitespace normalization.
 
 ## Rate Limiting (per-user, sliding window)
 
@@ -49,14 +54,16 @@ Node.js backend proxies `/chat` requests to Python service:
 | `searchPlacesRateLimiter` | 10 searches/min |
 | `mutationRateLimiter` | 15 add/remove ops/min |
 
-## Confirmation Flow
+## Batch Confirmation Flow
 
-1. Agent calls a mutating tool (add_stop, remove_stop, create_itinerary)
-2. Tool returns a `pendingAction` with type, description, and params
-3. Response sent to client with `pendingAction` field
-4. Client shows confirmation UI (ActionCard component)
-5. User confirms/cancels -> client sends `confirmAction: true/false`
-6. On confirm: action is executed; on cancel: action is dismissed
+1. Agent calls mutating tools (add_stop, remove_stop, move_stop, create_itinerary) — may produce multiple in one turn
+2. Tools return `pendingActions: PendingAction[]` (batch array, not singular)
+3. Response sent to client with `pendingActions` field
+4. Client shows single ActionCard with numbered list + "Confirm All / Cancel All"
+5. User confirms/cancels -> client sends `confirmActions: { confirmed: bool, actions: PendingAction[] }`
+6. On confirm: all actions executed with partial failure handling + summary response; on cancel: all dismissed
+
+Action types: `add_stop`, `remove_stop`, `create_itinerary`, `move_stop`
 
 ## System Prompt
 

@@ -78,10 +78,11 @@ backend/                             # Node.js API (Fastify 5.2.1)
 │   │   └── chat.ts                  # Proxy to Python Scout AI service
 │   ├── services/
 │   │   ├── job.service.ts           # In-memory job store (24h TTL, hourly cleanup)
-│   │   ├── ytdlp.service.ts         # Video download + 3-tier subtitle detection
+│   │   ├── ytdlp.service.ts         # Video download + subtitle detection + metadata
 │   │   ├── whisper.service.ts       # OpenAI Whisper transcription
-│   │   ├── classification.service.ts # gpt-4.1-mini reel type classification
-│   │   ├── location-extraction.service.ts # gpt-4.1-mini function calling (4 extraction types)
+│   │   ├── vision.service.ts        # Frame extraction (ffmpeg) + gpt-4.1-mini overlay text reading
+│   │   ├── classification.service.ts # gpt-4.1-mini reel type classification (5 types)
+│   │   ├── location-extraction.service.ts # gpt-4.1-mini function calling (5 extraction types)
 │   │   ├── places.service.ts        # Google Places Text Search API v1
 │   │   ├── supabase.service.ts      # Database operations (service_role)
 │   │   ├── itinerary.service.ts     # Itinerary CRUD + route optimization
@@ -96,8 +97,8 @@ backend/                             # Node.js API (Fastify 5.2.1)
 │   │   ├── categories.ts            # Google Place type → app category
 │   │   └── country-coordinates.ts   # 150+ country bounding boxes
 │   ├── prompts/
-│   │   ├── classification.ts        # Reel type + travel validation prompt
-│   │   └── location-extraction.ts   # Multi-type extraction prompt (4 reel types)
+│   │   ├── classification.ts        # Reel type + travel validation prompt (5 types)
+│   │   └── location-extraction.ts   # Multi-type extraction prompt (5 reel types)
 │   └── scripts/
 │       └── download_audio.py        # yt-dlp Python wrapper
 ├── tests/                           # Jest: unit/ + integration/
@@ -119,13 +120,13 @@ backend-python/                      # Python API (Scout AI only)
 │   │   ├── state.py                 # AgentState TypedDict
 │   │   ├── session.py               # In-memory sessions (30-min TTL, gpt-4o-mini summarization)
 │   │   ├── prompts.py               # System prompt
-│   │   ├── actions.py               # Execute confirmed mutations
-│   │   ├── guardrails.py            # Prompt injection + topic boundary
+│   │   ├── actions.py               # Execute confirmed batch mutations
+│   │   ├── guardrails.py            # Hybrid guardrails (regex + LLM topic classification)
 │   │   ├── rate_limiter.py          # Sliding-window per-user rate limiter
-│   │   └── tools/                   # 8 tools
+│   │   └── tools/                   # 9 tools
 │   │       ├── get_user_trips.py, get_trip_details.py, get_itinerary_details.py
 │   │       ├── get_trip_places.py, search_nearby_places.py
-│   │       ├── add_stop.py, remove_stop.py, create_itinerary.py
+│   │       ├── add_stop.py, remove_stop.py, create_itinerary.py, move_stop.py
 │   └── types/chat.py
 ├── tests/                           # pytest: unit/ + integration/
 ├── Dockerfile                       # Python 3.11-slim + uvicorn
@@ -138,13 +139,13 @@ backend-python/                      # Python API (Scout AI only)
 | API | Model/Version | Cost |
 |-----|--------------|------|
 | OpenAI Whisper | whisper-1, max 25MB | ~$0.006/min |
-| OpenAI (extraction + classification + Scout agent) | gpt-4.1-mini | ~$0.002/reel, ~$0.001/chat |
-| OpenAI (session summarization) | gpt-4o-mini | Minimal |
+| OpenAI (extraction + classification + Scout agent + vision) | gpt-4.1-mini | ~$0.002/reel, ~$0.001/chat |
+| OpenAI (session summarization + guardrail topic classification) | gpt-4o-mini | Minimal |
 | Google Places Text Search API v1 | With country bounding box bias | ~$0.034/lookup |
 | Google Places Autocomplete | Frontend search modal | Per-request |
 
 ## App Categories
 
-7 categories: `gastronomy`, `landmarks`, `culture`, `activities`, `shopping`, `nightlife`, `nature`
+8 categories: `gastronomy`, `landmarks`, `culture`, `activities`, `shopping`, `nightlife`, `nature`, `destination`
 
 Mapped from 70+ Google Places types in `utils/categories.ts`.

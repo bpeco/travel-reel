@@ -31,7 +31,7 @@ reels:                                              -- Shared across trips via t
   - transcript (TEXT, nullable)
   - is_travel_reel (BOOLEAN, nullable)
   - processing_status (ENUM: 'pending'|'processing'|'completed'|'failed')
-  - reel_type (TEXT, nullable, CHECK: 'single-day'|'multi-day'|'destination-guide'|'recommendations')
+  - reel_type (TEXT, nullable, CHECK: 'single-day'|'multi-day'|'destination-guide'|'city-guide'|'recommendations')
   - recommended_start_location (TEXT, nullable)
   - error_message (TEXT, nullable)
   - created_at, updated_at, deleted_at (TIMESTAMPTZ)

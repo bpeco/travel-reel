@@ -13,7 +13,7 @@ Errors:   400 (invalid URL), 401, 403, 409 (duplicate), 422 (not travel), 429 (r
 ```
 - Validates URL (TikTok/Instagram regex), trip ownership, monthly limit (10/month free), uniqueness
 - Deduplication: if URL already processed elsewhere, reuses transcript + extractions (isReusing flag)
-- 3-tier subtitle strategy: manual subtitles > auto-generated > Whisper transcription
+- 5-tier content pipeline: manual subs > auto subs > Whisper > vision extraction > carousel description
 
 **GET /job/:id** -- Poll processing status
 ```
@@ -126,11 +126,12 @@ Response: { success: true }
 
 **POST /chat** -- Scout AI (proxied from Node.js to Python service)
 ```
-Request:  { message, sessionId?, tripContext?: { tripId }, confirmAction?: boolean }
-Response: { response, sessionId, pendingAction?: PendingAction }
+Request:  { message, sessionId?, tripContext?: { tripId }, confirmActions?: { confirmed: bool, actions: PendingAction[] } }
+Response: { response, sessionId, pendingActions?: PendingAction[] }
 ```
 - Node.js backend proxies to Python service, passing Authorization header + X-User-Id
 - Rate limited: 20 msgs/min per user
+- Batch confirmations: multiple actions confirmed/cancelled at once
 
 ## Health
 
