@@ -127,7 +127,6 @@ export default function SavePlacesScreen() {
         const ids = new Set(response.data.places.map((p: Record<string, unknown>) => (p.location_id ?? p.locationId) as string));
         setSavedLocationIds(ids);
       }
-      // Silent failure: empty set means no banners shown
       setLoadingSaved(false);
     });
   }, [tripId, user]);
@@ -142,7 +141,8 @@ export default function SavePlacesScreen() {
     setReelId(pending.reelId);
     setPlaces(
       pending.places.map((p) => {
-        const alreadySaved = !!p.resolvedLocation?.locationId && savedLocationIds.has(p.resolvedLocation.locationId);
+        const locId = p.resolvedLocation?.locationId;
+        const alreadySaved = !!locId && savedLocationIds.has(locId);
         return {
           ...p,
           selected: alreadySaved ? false : !!p.resolvedLocation,
@@ -559,20 +559,21 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     left: 0,
-    width: 100,
-    height: 100,
+    width: 105,
+    height: 105,
     overflow: 'hidden',
     zIndex: 2,
   },
   ribbonBar: {
     position: 'absolute',
     top: 14,
-    left: -28,
-    width: 120,
+    left: -24,
+    width: 130,
     backgroundColor: colors.coral,
     paddingVertical: 3,
     alignItems: 'center',
-    transform: [{ rotate: '-45deg' }],
+    paddingRight: 8,
+    transform: [{ rotate: '-40deg' }],
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.3,
@@ -581,9 +582,9 @@ const styles = StyleSheet.create({
   },
   ribbonText: {
     color: '#FFFFFF',
-    fontSize: 9,
+    fontSize: 8,
     fontFamily: typography.fontFamily.bold,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.3,
   },
 });
