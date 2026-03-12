@@ -4,633 +4,939 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Reelify — Turn Travel Reels into Itineraries</title>
-  <meta name="description" content="Stop scrolling and start exploring. Turn your saved travel videos into a booked itinerary in seconds.">
+  <meta name="description" content="Stop scrolling and start exploring. Paste a TikTok or Instagram travel reel and get an optimized itinerary in seconds.">
+  <meta property="og:title" content="Reelify — Turn Travel Reels into Itineraries">
+  <meta property="og:description" content="Paste a travel reel, get an itinerary. AI-powered trip planning from your favorite creators.">
+  <meta property="og:type" content="website">
   <link rel="icon" href="icon.png" type="image/png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <style>
-    *, *::before, *::after {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --coral: #FF6B6B;
+      --coral-dark: #EE5A24;
+      --navy: #1A1A2E;
+      --gray-900: #1a1a1a;
+      --gray-700: #444;
+      --gray-500: #777;
+      --gray-300: #ccc;
+      --gray-100: #f5f5f5;
+      --warm-bg: #FFF8F4;
+      --warm-light: #FFF1EB;
     }
+
+    html { scroll-behavior: smooth; }
 
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      min-height: 100vh;
-      background: linear-gradient(135deg, #FFF5EE 0%, #FFE8D6 40%, #FFDBC5 100%);
-      color: #2D2D2D;
+      color: var(--gray-900);
+      background: #fff;
       overflow-x: hidden;
-      position: relative;
+      -webkit-font-smoothing: antialiased;
     }
 
-    /* Decorative planes */
-    .plane {
+    /* ── Nav ── */
+    nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      background: rgba(255,255,255,0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(0,0,0,0.06);
+      transition: box-shadow 0.3s;
+    }
+    nav.scrolled { box-shadow: 0 2px 20px rgba(0,0,0,0.06); }
+    .nav-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 32px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .nav-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+    }
+    .nav-logo img { width: 36px; height: 36px; border-radius: 10px; }
+    .nav-logo span { font-size: 20px; font-weight: 800; color: var(--navy); letter-spacing: -0.5px; }
+    .nav-links { display: flex; align-items: center; gap: 32px; }
+    .nav-links a {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--gray-500);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--gray-900); }
+    .nav-cta {
+      padding: 8px 20px;
+      background: var(--navy);
+      color: #fff !important;
+      border-radius: 10px;
+      font-weight: 600 !important;
+      font-size: 13px !important;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .nav-cta:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(26,26,46,0.25); }
+
+    /* ── Hero ── */
+    .hero {
+      padding: 140px 32px 80px;
+      background: linear-gradient(180deg, var(--warm-bg) 0%, #fff 100%);
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: '';
       position: absolute;
-      opacity: 0.06;
-      z-index: 0;
+      top: -200px;
+      right: -200px;
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, rgba(255,107,107,0.08) 0%, transparent 70%);
       pointer-events: none;
     }
-    .plane-1 {
-      top: 8%;
-      right: 12%;
-      transform: rotate(-15deg);
-    }
-    .plane-2 {
-      bottom: 15%;
-      left: 5%;
-      transform: rotate(25deg) scaleX(-1);
-    }
-    .plane-3 {
-      top: 50%;
-      right: 3%;
-      transform: rotate(45deg);
-    }
-
-    .container {
-      max-width: 1100px;
+    .hero-inner {
+      max-width: 1200px;
       margin: 0 auto;
-      padding: 60px 32px 40px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      position: relative;
-      z-index: 1;
-    }
-
-    /* Main row: content + phone side by side on desktop */
-    .main-row {
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       gap: 60px;
-      width: 100%;
-      margin-bottom: 40px;
-    }
-
-    .content-col {
-      flex: 1;
-      max-width: 500px;
-    }
-
-    /* Logo */
-    .logo {
-      display: flex;
       align-items: center;
-      gap: 12px;
+    }
+    .hero-content { position: relative; z-index: 1; }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255,107,107,0.1);
+      color: var(--coral-dark);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 50px;
       margin-bottom: 24px;
     }
-
-    .logo-icon {
-      width: 72px;
-      height: 72px;
-      border-radius: 18px;
+    .hero-badge::before { content: ''; width: 6px; height: 6px; background: var(--coral); border-radius: 50%; }
+    .hero h1 {
+      font-size: 56px;
+      font-weight: 900;
+      line-height: 1.05;
+      letter-spacing: -2.5px;
+      color: var(--navy);
+      margin-bottom: 20px;
     }
-
-    .logo span {
-      font-size: 36px;
-      font-weight: 700;
-      color: #1A1A2E;
-      letter-spacing: -0.5px;
-    }
-
-    /* Coming soon badge */
-    .coming-soon-badge {
-      display: inline-block;
-      background: linear-gradient(135deg, #FF6B6B, #EE5A24);
-      color: white;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 2px;
-      text-transform: uppercase;
-      padding: 6px 18px;
-      border-radius: 50px;
-      margin-bottom: 28px;
-    }
-
-    /* Headline */
-    h1 {
-      font-size: 44px;
-      font-weight: 800;
-      line-height: 1.1;
-      color: #1A1A2E;
-      margin-bottom: 16px;
-      letter-spacing: -1.5px;
-      text-align: center;
-    }
-
-    h1 .highlight {
-      background: linear-gradient(135deg, #FF6B6B, #EE5A24);
+    .hero h1 .gradient {
+      background: linear-gradient(135deg, var(--coral), var(--coral-dark));
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
     }
-
-    /* Subtitle */
-    .subtitle {
-      font-size: 17px;
-      color: #666;
+    .hero-sub {
+      font-size: 18px;
       line-height: 1.6;
-      margin-bottom: 24px;
-      font-weight: 400;
-      text-align: center;
+      color: var(--gray-500);
       max-width: 480px;
-    }
-
-    /* Separator */
-    .separator {
-      font-size: 24px;
-      color: #FF6B6B;
-      margin-bottom: 28px;
-      text-align: center;
-      user-select: none;
-    }
-
-    /* Signup card */
-    .signup-card {
-      width: 100%;
-      max-width: 460px;
-      background: rgba(255, 255, 255, 0.6);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border: 1px solid rgba(255, 255, 255, 0.8);
-      border-radius: 20px;
-      padding: 28px 28px 24px;
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.06);
       margin-bottom: 36px;
     }
-
-    .card-label {
-      font-size: 13px;
-      font-weight: 600;
-      color: #999;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      margin-bottom: 16px;
-    }
-
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .input-wrapper {
-      position: relative;
-    }
-
-    .input-wrapper svg {
-      position: absolute;
-      left: 16px;
-      top: 50%;
-      transform: translateY(-50%);
-      color: #B0B0B0;
-      pointer-events: none;
-    }
-
-    input {
-      width: 100%;
-      padding: 15px 16px 15px 48px;
-      border: 2px solid rgba(0, 0, 0, 0.06);
-      border-radius: 14px;
-      font-size: 16px;
-      font-family: inherit;
-      background: rgba(255, 255, 255, 0.85);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      transition: all 0.2s ease;
-      outline: none;
-      color: #2D2D2D;
-    }
-
-    input::placeholder {
-      color: #B0B0B0;
-    }
-
-    input:focus {
-      border-color: #FF6B6B;
-      background: rgba(255, 255, 255, 0.95);
-      box-shadow: 0 0 0 4px rgba(255, 107, 107, 0.1);
-    }
-
-    .btn {
-      width: 100%;
-      padding: 15px 32px;
+    .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 28px;
+      background: linear-gradient(135deg, var(--coral), var(--coral-dark));
+      color: #fff;
       border: none;
       border-radius: 14px;
-      font-size: 17px;
+      font-size: 16px;
       font-weight: 700;
       font-family: inherit;
-      color: white;
-      background: linear-gradient(135deg, #FF6B6B, #EE5A24);
       cursor: pointer;
-      transition: all 0.2s ease;
-      display: flex;
+      transition: transform 0.2s, box-shadow 0.2s;
+      text-decoration: none;
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(238,90,36,0.35); }
+    .btn-secondary {
+      display: inline-flex;
       align-items: center;
-      justify-content: center;
-      gap: 10px;
-      letter-spacing: 0.3px;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .btn::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(135deg, #FF7B7B, #FF6A34);
-      opacity: 0;
-      transition: opacity 0.2s ease;
-    }
-
-    .btn:hover::before {
-      opacity: 1;
-    }
-
-    .btn:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 8px 24px rgba(238, 90, 36, 0.35);
-    }
-
-    .btn:active {
-      transform: translateY(0);
-    }
-
-    .btn:disabled {
-      cursor: not-allowed;
-      opacity: 0.8;
-      transform: none;
-    }
-
-    .btn:disabled:hover {
-      box-shadow: none;
-    }
-
-    .btn span {
-      position: relative;
-      z-index: 1;
-    }
-
-    .spinner {
-      width: 20px;
-      height: 20px;
-      border: 2.5px solid rgba(255, 255, 255, 0.3);
-      border-top-color: white;
-      border-radius: 50%;
-      animation: spin 0.6s linear infinite;
-      position: relative;
-      z-index: 1;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-
-    .disclaimer {
-      font-size: 12px;
-      color: #aaa;
-      text-align: center;
-      margin-top: 14px;
-    }
-
-    .message {
-      margin-top: 14px;
-      padding: 12px 16px;
-      border-radius: 12px;
-      font-size: 14px;
-      font-weight: 500;
-      display: none;
-      animation: fadeIn 0.3s ease;
-    }
-
-    .message.success {
-      display: block;
-      background: rgba(16, 185, 129, 0.1);
-      color: #059669;
-      border: 1px solid rgba(16, 185, 129, 0.2);
-    }
-
-    .message.error {
-      display: block;
-      background: rgba(239, 68, 68, 0.1);
-      color: #DC2626;
-      border: 1px solid rgba(239, 68, 68, 0.2);
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(-4px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    .success-state {
-      display: none;
-      animation: fadeIn 0.4s ease;
-      text-align: center;
-      width: 100%;
-      max-width: 460px;
-    }
-
-    .success-state.visible {
-      display: block;
-    }
-
-    .success-state h2 {
-      font-size: 28px;
-      font-weight: 700;
-      color: #1A1A2E;
-      margin-bottom: 12px;
-    }
-
-    .success-state p {
+      gap: 8px;
+      padding: 14px 28px;
+      background: transparent;
+      color: var(--gray-700);
+      border: 2px solid rgba(0,0,0,0.1);
+      border-radius: 14px;
       font-size: 16px;
-      color: #666;
-      line-height: 1.6;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      text-decoration: none;
     }
+    .btn-secondary:hover { border-color: rgba(0,0,0,0.2); background: var(--gray-100); }
 
-    /* Phone mockup */
-    .phone-wrapper {
-      flex-shrink: 0;
+    /* Phone cluster in hero */
+    .hero-phones {
+      position: relative;
       display: flex;
-      align-items: center;
       justify-content: center;
+      align-items: center;
+      min-height: 580px;
     }
-
-    .phone {
-      width: 260px;
-      height: 540px;
-      background: #1A1A2E;
-      border-radius: 44px;
-      padding: 12px;
-      box-shadow:
-        0 25px 60px rgba(0, 0, 0, 0.15),
-        0 10px 20px rgba(0, 0, 0, 0.1),
-        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    .phone-device {
+      background: var(--navy);
+      border-radius: 40px;
+      padding: 10px;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.15), 0 10px 20px rgba(0,0,0,0.08);
       position: relative;
       transition: transform 0.4s ease;
     }
-
-    .phone:hover {
-      transform: scale(1.02);
-    }
-
-    .phone-screen {
-      width: 100%;
-      height: 100%;
-      border-radius: 34px;
+    .phone-device:hover { transform: scale(1.02); }
+    .phone-device .screen {
+      border-radius: 32px;
       overflow: hidden;
       background: #000;
-      position: relative;
     }
-
-    .phone-screen img {
+    .phone-device .screen img {
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
     }
-
-    .phone-notch {
+    .phone-main { width: 260px; z-index: 2; }
+    .phone-main .screen { width: 240px; height: 520px; }
+    .phone-back {
+      width: 220px;
       position: absolute;
-      top: 0;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 120px;
-      height: 28px;
-      background: #1A1A2E;
-      border-radius: 0 0 18px 18px;
-      z-index: 2;
+      z-index: 1;
     }
+    .phone-back .screen { width: 200px; height: 435px; }
+    .phone-left { left: -30px; top: 40px; transform: rotate(-6deg); opacity: 0.85; }
+    .phone-right { right: -30px; top: 40px; transform: rotate(6deg); opacity: 0.85; }
 
-    .phone-notch::after {
-      content: '';
-      position: absolute;
-      top: 10px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 8px;
-      height: 8px;
-      background: #2D2D44;
-      border-radius: 50%;
-    }
-
-    /* Footer */
-    .footer {
+    /* ── Section shared ── */
+    section { padding: 100px 32px; }
+    .section-inner { max-width: 1200px; margin: 0 auto; }
+    .section-label {
       font-size: 13px;
-      color: #aaa;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--coral);
+      margin-bottom: 12px;
+    }
+    .section-title {
+      font-size: 42px;
+      font-weight: 800;
+      letter-spacing: -1.5px;
+      line-height: 1.1;
+      color: var(--navy);
+      margin-bottom: 16px;
+    }
+    .section-subtitle {
+      font-size: 17px;
+      color: var(--gray-500);
+      line-height: 1.6;
+      max-width: 560px;
+    }
+
+    /* ── How it works ── */
+    .how-it-works { background: var(--warm-bg); }
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 32px;
+      margin-top: 56px;
+    }
+    .step {
+      background: #fff;
+      border-radius: 20px;
+      padding: 36px 28px;
+      border: 1px solid rgba(0,0,0,0.05);
+      transition: transform 0.3s, box-shadow 0.3s;
+    }
+    .step:hover { transform: translateY(-4px); box-shadow: 0 12px 32px rgba(0,0,0,0.06); }
+    .step-number {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--coral), var(--coral-dark));
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 800;
+      margin-bottom: 20px;
+    }
+    .step h3 {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 10px;
+    }
+    .step p {
+      font-size: 15px;
+      color: var(--gray-500);
+      line-height: 1.6;
+    }
+
+    /* ── Features ── */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 24px;
+      margin-top: 56px;
+    }
+    .feature-card {
+      background: var(--warm-bg);
+      border-radius: 20px;
+      padding: 36px 32px;
+      border: 1px solid rgba(0,0,0,0.04);
+      transition: transform 0.3s, box-shadow 0.3s;
+    }
+    .feature-card:hover { transform: translateY(-4px); box-shadow: 0 12px 32px rgba(0,0,0,0.06); }
+    .feature-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      margin-bottom: 18px;
+    }
+    .fi-coral { background: rgba(255,107,107,0.12); }
+    .fi-blue { background: rgba(59,130,246,0.12); }
+    .fi-green { background: rgba(16,185,129,0.12); }
+    .fi-purple { background: rgba(139,92,246,0.12); }
+    .feature-card h3 {
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 8px;
+    }
+    .feature-card p {
+      font-size: 15px;
+      color: var(--gray-500);
+      line-height: 1.6;
+    }
+
+    /* ── Showcase (screenshots) ── */
+    .showcase { background: var(--navy); color: #fff; overflow: hidden; }
+    .showcase .section-label { color: rgba(255,107,107,0.8); }
+    .showcase .section-title { color: #fff; }
+    .showcase .section-subtitle { color: rgba(255,255,255,0.5); }
+    .screenshot-scroll {
+      display: flex;
+      gap: 24px;
+      margin-top: 56px;
+      padding-bottom: 8px;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .screenshot-scroll::-webkit-scrollbar { display: none; }
+    .screenshot-item {
+      flex-shrink: 0;
+      scroll-snap-align: center;
+    }
+    .screenshot-phone {
+      width: 220px;
+      background: #2a2a40;
+      border-radius: 36px;
+      padding: 10px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+      transition: transform 0.3s;
+    }
+    .screenshot-phone:hover { transform: scale(1.03); }
+    .screenshot-phone .screen {
+      border-radius: 28px;
+      overflow: hidden;
+      background: #000;
+    }
+    .screenshot-phone .screen img {
+      width: 200px;
+      height: 433px;
+      object-fit: cover;
+      display: block;
+    }
+    .screenshot-caption {
+      text-align: center;
+      margin-top: 16px;
+      font-size: 14px;
+      font-weight: 600;
+      color: rgba(255,255,255,0.7);
+    }
+
+    /* ── Scout AI ── */
+    .scout { background: #fff; }
+    .scout-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 60px;
+      align-items: center;
+      margin-top: 56px;
+    }
+    .scout-phone { display: flex; justify-content: center; }
+    .scout-phone .phone-device { background: #2a2a40; }
+    .scout-phone .screen { width: 260px; height: 563px; }
+    .scout-features { display: flex; flex-direction: column; gap: 24px; }
+    .scout-feat {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+    }
+    .scout-feat-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: rgba(255,107,107,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 18px;
+    }
+    .scout-feat h4 {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 4px;
+    }
+    .scout-feat p {
+      font-size: 14px;
+      color: var(--gray-500);
+      line-height: 1.5;
+    }
+
+    /* ── CTA / Waitlist ── */
+    .cta-section {
+      background: linear-gradient(135deg, var(--warm-bg) 0%, var(--warm-light) 100%);
       text-align: center;
     }
-
-    /* Responsive */
-    @media (max-width: 768px) {
-      .container {
-        padding: 44px 20px 32px;
-      }
-
-      .main-row {
-        flex-direction: column;
-        gap: 40px;
-      }
-
-      .content-col {
-        max-width: 100%;
-        text-align: center;
-      }
-
-      h1 {
-        font-size: 34px;
-        letter-spacing: -1px;
-      }
-
-      .subtitle {
-        font-size: 15px;
-        margin-bottom: 20px;
-      }
-
-      .signup-card {
-        padding: 22px 20px 20px;
-      }
-
-      .phone {
-        width: 220px;
-        height: 455px;
-        border-radius: 36px;
-      }
-
-      .phone-screen {
-        border-radius: 28px;
-      }
-
-      .phone-notch {
-        width: 100px;
-        height: 24px;
-        border-radius: 0 0 14px 14px;
-      }
-
-      .plane-1 { display: none; }
-      .plane-3 { display: none; }
+    .cta-section .section-title { max-width: 600px; margin: 0 auto 16px; }
+    .cta-section .section-subtitle { max-width: 480px; margin: 0 auto 40px; }
+    .waitlist-form {
+      max-width: 480px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 20px;
+      padding: 32px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.06);
+      border: 1px solid rgba(0,0,0,0.05);
+    }
+    .waitlist-form .form-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .waitlist-form input {
+      flex: 1;
+      padding: 14px 16px;
+      border: 2px solid rgba(0,0,0,0.07);
+      border-radius: 12px;
+      font-size: 15px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s;
+      color: var(--gray-900);
+      background: #fff;
+    }
+    .waitlist-form input::placeholder { color: var(--gray-300); }
+    .waitlist-form input:focus { border-color: var(--coral); }
+    .waitlist-form .btn-primary { width: 100%; justify-content: center; }
+    .form-disclaimer {
+      font-size: 12px;
+      color: var(--gray-300);
+      margin-top: 12px;
+    }
+    .form-message {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 500;
+      display: none;
+    }
+    .form-message.success {
+      display: block;
+      background: rgba(16,185,129,0.1);
+      color: #059669;
+    }
+    .form-message.error {
+      display: block;
+      background: rgba(239,68,68,0.1);
+      color: #DC2626;
+    }
+    .success-state {
+      display: none;
+      text-align: center;
+      padding: 20px 0;
+    }
+    .success-state.visible { display: block; }
+    .success-state .check {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: rgba(16,185,129,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 16px;
+      font-size: 28px;
+    }
+    .success-state h3 {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 8px;
+    }
+    .success-state p {
+      font-size: 15px;
+      color: var(--gray-500);
+      line-height: 1.5;
     }
 
-    @media (max-width: 380px) {
-      h1 {
-        font-size: 28px;
-      }
+    /* Spinner */
+    .spinner {
+      width: 20px; height: 20px;
+      border: 2.5px solid rgba(255,255,255,0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
-      .phone {
-        width: 190px;
-        height: 393px;
+    /* ── Footer ── */
+    footer {
+      padding: 40px 32px;
+      border-top: 1px solid rgba(0,0,0,0.06);
+    }
+    .footer-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .footer-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .footer-left img { width: 28px; height: 28px; border-radius: 8px; }
+    .footer-left span { font-size: 14px; color: var(--gray-500); }
+    .footer-links { display: flex; gap: 24px; }
+    .footer-links a {
+      font-size: 13px;
+      color: var(--gray-500);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+    .footer-links a:hover { color: var(--gray-900); }
+
+    /* ── Mobile nav toggle ── */
+    .nav-toggle {
+      display: none;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 4px;
+    }
+    .nav-toggle svg { display: block; }
+
+    /* ── Responsive ── */
+    @media (max-width: 900px) {
+      .hero-inner { grid-template-columns: 1fr; text-align: center; }
+      .hero h1 { font-size: 40px; letter-spacing: -1.5px; }
+      .hero-sub { margin: 0 auto 36px; }
+      .hero-actions { justify-content: center; }
+      .hero-phones { min-height: 420px; margin-top: 40px; }
+      .phone-main { width: 220px; }
+      .phone-main .screen { width: 200px; height: 433px; }
+      .phone-back { width: 180px; }
+      .phone-back .screen { width: 160px; height: 347px; }
+      .phone-left { left: -10px; top: 30px; }
+      .phone-right { right: -10px; top: 30px; }
+      .steps { grid-template-columns: 1fr; max-width: 440px; margin-left: auto; margin-right: auto; }
+      .features-grid { grid-template-columns: 1fr; }
+      .scout-grid { grid-template-columns: 1fr; }
+      .scout-phone { order: -1; }
+      .section-title { font-size: 32px; }
+      .footer-inner { flex-direction: column; gap: 16px; text-align: center; }
+      .nav-links { display: none; }
+      .nav-toggle { display: block; }
+      .nav-links.open {
+        display: flex;
+        flex-direction: column;
+        position: absolute;
+        top: 64px;
+        left: 0;
+        right: 0;
+        background: rgba(255,255,255,0.97);
+        backdrop-filter: blur(16px);
+        padding: 20px 32px;
+        border-bottom: 1px solid rgba(0,0,0,0.06);
+        gap: 16px;
       }
+    }
+
+    @media (max-width: 480px) {
+      .hero { padding: 120px 20px 60px; }
+      section { padding: 72px 20px; }
+      .hero h1 { font-size: 32px; }
+      .hero-phones { min-height: 340px; }
+      .phone-main { width: 180px; }
+      .phone-main .screen { width: 160px; height: 347px; }
+      .phone-back { display: none; }
+      .waitlist-form .form-row { flex-direction: column; }
+      .hero-actions { flex-direction: column; align-items: stretch; }
     }
   </style>
 </head>
 <body>
 
-  <!-- Decorative paper planes -->
-  <svg class="plane plane-1" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#EE5A24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M22 2L11 13"/>
-    <path d="M22 2L15 22L11 13L2 9L22 2Z"/>
-  </svg>
-  <svg class="plane plane-2" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#EE5A24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M22 2L11 13"/>
-    <path d="M22 2L15 22L11 13L2 9L22 2Z"/>
-  </svg>
-  <svg class="plane plane-3" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#EE5A24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M22 2L11 13"/>
-    <path d="M22 2L15 22L11 13L2 9L22 2Z"/>
-  </svg>
-
-  <div class="container">
-    <!-- Logo -->
-    <div class="logo">
-      <img class="logo-icon" src="icon.png" alt="Reelify">
+<!-- Nav -->
+<nav id="navbar">
+  <div class="nav-inner">
+    <a href="#" class="nav-logo">
+      <img src="icon.png" alt="Reelify">
       <span>Reelify</span>
+    </a>
+    <button class="nav-toggle" onclick="document.querySelector('.nav-links').classList.toggle('open')" aria-label="Menu">
+      <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <div class="nav-links">
+      <a href="#how-it-works">How it works</a>
+      <a href="#features">Features</a>
+      <a href="#screenshots">App</a>
+      <a href="#scout">Scout AI</a>
+      <a href="#waitlist" class="nav-cta">Join Waitlist</a>
     </div>
-
-    <!-- Coming soon badge -->
-    <div class="coming-soon-badge">Coming Soon</div>
-
-    <!-- Main row: content + phone -->
-    <div class="main-row">
-      <div class="content-col">
-        <div id="form-state">
-          <h1>Your favorite reels,<br><span class="highlight">now your next trip.</span></h1>
-          <p class="subtitle">Stop scrolling and start exploring. Turn your saved travel videos into a booked itinerary in seconds.</p>
-
-          <!-- Separator -->
-          <div class="separator">~</div>
-
-          <!-- Signup card -->
-          <div class="signup-card">
-            <div class="card-label">Get early access</div>
-            <form id="waitlist-form" onsubmit="handleSubmit(event)">
-              <div class="form-group">
-                <div class="input-wrapper">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                    <circle cx="12" cy="7" r="4"/>
-                  </svg>
-                  <input type="text" id="name" name="name" placeholder="Your name" required autocomplete="given-name">
-                </div>
-                <div class="input-wrapper">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="2" y="4" width="20" height="16" rx="2"/>
-                    <path d="M22 7l-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
-                  </svg>
-                  <input type="email" id="email" name="email" placeholder="you@email.com" required autocomplete="email">
-                </div>
-                <button type="submit" class="btn" id="submit-btn">
-                  <span>Join the Waitlist &rarr;</span>
-                </button>
-              </div>
-            </form>
-            <p class="disclaimer">No spam, just wanderlust.</p>
-            <div id="message" class="message"></div>
-          </div>
-        </div>
-
-        <!-- Success state -->
-        <div id="success-state" class="success-state">
-          <h2>You're on the list!</h2>
-          <p>We'll let you know when Reelify is ready. Get ready to turn your favorite reels into incredible itineraries.</p>
-        </div>
-      </div>
-
-      <!-- Phone mockup -->
-      <div class="phone-wrapper">
-        <div class="phone">
-          <div class="phone-screen">
-            <div class="phone-notch"></div>
-            <img src="phone-screen.png" alt="Reelify app screenshot">
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Footer -->
-    <div class="footer">&copy; 2026 - Reelify - Coming to iOS &amp; Android.</div>
   </div>
+</nav>
 
-  <script>
-    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbydKNaUbnduR1IdKGsPkt7nTuCvYPLTI3S5p2LyUF8aHPHetfp_7kYvovrhdvYyw23Q/exec';
+<!-- Hero -->
+<section class="hero">
+  <div class="hero-inner">
+    <div class="hero-content">
+      <div class="hero-badge">Coming to iOS & Android</div>
+      <h1>Your favorite reels,<br><span class="gradient">now your next trip.</span></h1>
+      <p class="hero-sub">Paste a TikTok or Instagram travel reel and get an optimized itinerary with maps, places, and an AI assistant to plan every detail.</p>
+      <div class="hero-actions">
+        <a href="#waitlist" class="btn-primary">Get Early Access &rarr;</a>
+        <a href="#how-it-works" class="btn-secondary">See how it works</a>
+      </div>
+    </div>
+    <div class="hero-phones">
+      <div class="phone-device phone-back phone-left">
+        <div class="screen">
+          <img src="screenshots/Screenshot_2.png" alt="Itinerary map view">
+        </div>
+      </div>
+      <div class="phone-device phone-main">
+        <div class="screen">
+          <img src="screenshots/Screenshot_1.png" alt="Reelify home screen">
+        </div>
+      </div>
+      <div class="phone-device phone-back phone-right">
+        <div class="screen">
+          <img src="screenshots/Screenshot_5.png" alt="Itinerary timeline">
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 
-    async function handleSubmit(e) {
-      e.preventDefault();
+<!-- How it works -->
+<section class="how-it-works" id="how-it-works">
+  <div class="section-inner">
+    <div class="section-label">How it works</div>
+    <div class="section-title">From reel to itinerary<br>in three steps</div>
+    <p class="section-subtitle">No more saving reels you'll never revisit. Turn them into a real trip in seconds.</p>
+    <div class="steps">
+      <div class="step">
+        <div class="step-number">1</div>
+        <h3>Paste a reel</h3>
+        <p>Share any TikTok or Instagram travel reel. We extract every location mentioned by the creator.</p>
+      </div>
+      <div class="step">
+        <div class="step-number">2</div>
+        <h3>Review & customize</h3>
+        <p>See all extracted places on a map. Confirm, remove, or add new stops before creating your itinerary.</p>
+      </div>
+      <div class="step">
+        <div class="step-number">3</div>
+        <h3>Get your itinerary</h3>
+        <p>Receive an optimized, day-by-day itinerary with routes, categories, and ratings. Ready to explore.</p>
+      </div>
+    </div>
+  </div>
+</section>
 
-      const nameInput = document.getElementById('name');
-      const emailInput = document.getElementById('email');
-      const submitBtn = document.getElementById('submit-btn');
-      const messageDiv = document.getElementById('message');
+<!-- Features -->
+<section class="features" id="features">
+  <div class="section-inner">
+    <div class="section-label">Features</div>
+    <div class="section-title">Everything you need<br>to plan your trip</div>
+    <p class="section-subtitle">Built for travelers who discover the world through reels and want to actually go there.</p>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon fi-coral">
+          <svg width="22" height="22" fill="none" stroke="#FF6B6B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        </div>
+        <h3>Smart location extraction</h3>
+        <p>AI watches the reel, reads subtitles and on-screen text, and extracts every place mentioned with Google Maps data.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon fi-blue">
+          <svg width="22" height="22" fill="none" stroke="#3B82F6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        </div>
+        <h3>Day-by-day itineraries</h3>
+        <p>Automatically organized with route optimization. Drag and drop stops, add days, and reorder however you like.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon fi-green">
+          <svg width="22" height="22" fill="none" stroke="#10B981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+        </div>
+        <h3>Save places by category</h3>
+        <p>Gastronomy, nightlife, landmarks, nature... Save places from any reel and browse them by category for your trip.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon fi-purple">
+          <svg width="22" height="22" fill="none" stroke="#8B5CF6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </div>
+        <h3>Scout AI assistant</h3>
+        <p>Chat with Scout to find nearby coffee shops, add stops to your itinerary, or reorganize your whole trip.</p>
+      </div>
+    </div>
+  </div>
+</section>
 
-      const name = nameInput.value.trim();
-      const email = emailInput.value.trim();
+<!-- Screenshots showcase -->
+<section class="showcase" id="screenshots">
+  <div class="section-inner">
+    <div class="section-label">The app</div>
+    <div class="section-title">Designed for travelers</div>
+    <p class="section-subtitle">Every screen crafted to make trip planning feel effortless.</p>
+    <div class="screenshot-scroll">
+      <div class="screenshot-item">
+        <div class="screenshot-phone"><div class="screen"><img src="screenshots/Screenshot_1.png" alt="Home"></div></div>
+        <div class="screenshot-caption">Home</div>
+      </div>
+      <div class="screenshot-item">
+        <div class="screenshot-phone"><div class="screen"><img src="screenshots/Screenshot_7.png" alt="Trip Created"></div></div>
+        <div class="screenshot-caption">Trip created</div>
+      </div>
+      <div class="screenshot-item">
+        <div class="screenshot-phone"><div class="screen"><img src="screenshots/Screenshot_6.png" alt="Trip Detail"></div></div>
+        <div class="screenshot-caption">Trip overview</div>
+      </div>
+      <div class="screenshot-item">
+        <div class="screenshot-phone"><div class="screen"><img src="screenshots/Screenshot_5.png" alt="Timeline"></div></div>
+        <div class="screenshot-caption">Day timeline</div>
+      </div>
+      <div class="screenshot-item">
+        <div class="screenshot-phone"><div class="screen"><img src="screenshots/Screenshot_2.png" alt="Map View"></div></div>
+        <div class="screenshot-caption">Map view</div>
+      </div>
+      <div class="screenshot-item">
+        <div class="screenshot-phone"><div class="screen"><img src="screenshots/Screenshot_3.png" alt="Places"></div></div>
+        <div class="screenshot-caption">Saved places</div>
+      </div>
+      <div class="screenshot-item">
+        <div class="screenshot-phone"><div class="screen"><img src="screenshots/Screenshot_4.png" alt="Scout AI"></div></div>
+        <div class="screenshot-caption">Scout AI</div>
+      </div>
+    </div>
+  </div>
+</section>
 
-      // Reset message
-      messageDiv.className = 'message';
-      messageDiv.style.display = 'none';
+<!-- Scout AI -->
+<section class="scout" id="scout">
+  <div class="section-inner">
+    <div class="scout-grid">
+      <div class="scout-phone">
+        <div class="phone-device">
+          <div class="screen">
+            <img src="screenshots/Screenshot_4.png" alt="Scout AI assistant">
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="section-label">Scout AI</div>
+        <div class="section-title">Your personal<br>travel assistant</div>
+        <p class="section-subtitle" style="margin-bottom: 36px;">Ask Scout anything about your trip. It knows your itinerary, your saved places, and can search for new ones nearby.</p>
+        <div class="scout-features">
+          <div class="scout-feat">
+            <div class="scout-feat-icon">
+              <svg width="18" height="18" fill="none" stroke="#FF6B6B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+            </div>
+            <div>
+              <h4>Find nearby places</h4>
+              <p>"Find me coffee shops near the Colosseum" — Scout searches and suggests real places with ratings.</p>
+            </div>
+          </div>
+          <div class="scout-feat">
+            <div class="scout-feat-icon">
+              <svg width="18" height="18" fill="none" stroke="#FF6B6B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+            </div>
+            <div>
+              <h4>Modify your itinerary</h4>
+              <p>Add, remove, or move stops between days — all through natural conversation with confirmation before changes.</p>
+            </div>
+          </div>
+          <div class="scout-feat">
+            <div class="scout-feat-icon">
+              <svg width="18" height="18" fill="none" stroke="#FF6B6B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <div>
+              <h4>Safe & focused</h4>
+              <p>Scout stays on travel topics and always asks for confirmation before making any changes to your trips.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 
-      // Validate
-      if (!name || !email) {
-        showMessage('Please fill in all fields.', 'error');
-        return;
-      }
+<!-- CTA / Waitlist -->
+<section class="cta-section" id="waitlist">
+  <div class="section-inner">
+    <div class="section-label">Early access</div>
+    <div class="section-title">Stop saving reels.<br>Start planning trips.</div>
+    <p class="section-subtitle">Join the waitlist and be the first to turn your favorite travel content into real adventures.</p>
+    <div class="waitlist-form">
+      <div id="form-state">
+        <form id="waitlist-form" onsubmit="handleSubmit(event)">
+          <div class="form-row">
+            <input type="text" id="wl-name" name="name" placeholder="Your name" required autocomplete="given-name">
+            <input type="email" id="wl-email" name="email" placeholder="you@email.com" required autocomplete="email">
+          </div>
+          <button type="submit" class="btn-primary" id="submit-btn">
+            <span>Join the Waitlist</span>
+          </button>
+        </form>
+        <p class="form-disclaimer">We'll review your request and email you when your access is approved.</p>
+        <div id="form-message" class="form-message"></div>
+      </div>
+      <div id="success-state" class="success-state">
+        <div class="check">&#10003;</div>
+        <h3>You're on the list!</h3>
+        <p>We'll review your request and let you know when your access is approved. Get ready to turn your favorite reels into real trips.</p>
+      </div>
+    </div>
+  </div>
+</section>
 
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(email)) {
-        showMessage('Please enter a valid email address.', 'error');
-        return;
-      }
+<!-- Footer -->
+<footer>
+  <div class="footer-inner">
+    <div class="footer-left">
+      <img src="icon.png" alt="Reelify">
+      <span>&copy; 2026 Reelify. Coming to iOS & Android.</span>
+    </div>
+    <div class="footer-links">
+      <a href="privacy.html">Privacy Policy</a>
+      <a href="support.html">Support</a>
+    </div>
+  </div>
+</footer>
 
-      // Loading state
-      submitBtn.disabled = true;
-      submitBtn.innerHTML = '<div class="spinner"></div><span>Joining...</span>';
+<script>
+  // Nav scroll effect
+  const nav = document.getElementById('navbar');
+  window.addEventListener('scroll', () => {
+    nav.classList.toggle('scrolled', window.scrollY > 10);
+  });
 
-      try {
-        await fetch(APPS_SCRIPT_URL, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, user_name: name }),
-        });
+  // Close mobile nav on link click
+  document.querySelectorAll('.nav-links a').forEach(a => {
+    a.addEventListener('click', () => {
+      document.querySelector('.nav-links').classList.remove('open');
+    });
+  });
 
-        showSuccess();
-      } catch (error) {
-        showMessage('Something went wrong. Please try again.', 'error');
-        submitBtn.disabled = false;
-        submitBtn.innerHTML = '<span>Join the Waitlist &rarr;</span>';
-      }
+  // Waitlist form
+  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbydKNaUbnduR1IdKGsPkt7nTuCvYPLTI3S5p2LyUF8aHPHetfp_7kYvovrhdvYyw23Q/exec';
+  const SUPABASE_URL = 'https://kvhpipvfazcoihmjfryq.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt2aHBpcHZmYXpjb2lobWpmcnlxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjkyODk5MDgsImV4cCI6MjA4NDg2NTkwOH0.uOeZ7RbyIHe_aLtoRia67OU3aeKS4BRfxlsaM8zGAAo';
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    const nameInput = document.getElementById('wl-name');
+    const emailInput = document.getElementById('wl-email');
+    const submitBtn = document.getElementById('submit-btn');
+    const messageDiv = document.getElementById('form-message');
+
+    const name = nameInput.value.trim();
+    const email = emailInput.value.trim();
+
+    messageDiv.className = 'form-message';
+    messageDiv.style.display = 'none';
+
+    if (!name || !email) {
+      showMessage('Please fill in all fields.', 'error');
+      return;
     }
 
-    function showMessage(text, type) {
-      const messageDiv = document.getElementById('message');
-      messageDiv.textContent = text;
-      messageDiv.className = 'message ' + type;
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      showMessage('Please enter a valid email address.', 'error');
+      return;
     }
 
-    function showSuccess() {
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<div class="spinner"></div><span>Joining...</span>';
+
+    try {
+      // Send to Google Apps Script (existing)
+      await fetch(APPS_SCRIPT_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, user_name: name }),
+      });
+
+      // Send to Supabase waitlist_emails table
+      await fetch(`${SUPABASE_URL}/rest/v1/waitlist_emails`, {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_ANON_KEY,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=minimal'
+        },
+        body: JSON.stringify({ email, name })
+      });
+
       document.getElementById('form-state').style.display = 'none';
-      const successState = document.getElementById('success-state');
-      successState.classList.add('visible');
+      document.getElementById('success-state').classList.add('visible');
+    } catch (err) {
+      showMessage('Something went wrong. Please try again.', 'error');
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = '<span>Join the Waitlist</span>';
     }
-  </script>
+  }
+
+  function showMessage(text, type) {
+    const el = document.getElementById('form-message');
+    el.textContent = text;
+    el.className = 'form-message ' + type;
+  }
+</script>
+
 </body>
 </html>
