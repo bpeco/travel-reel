@@ -30,6 +30,7 @@ dist/
 
 
 *.txt
+!backend-python/requirements.txt
 *.log
 
 # Claude Code worktrees

@@ -105,7 +105,7 @@ backend/                             # Node.js API (Fastify 5.2.1)
 │   └── scripts/
 │       └── download_audio.py        # yt-dlp Python wrapper
 ├── tests/                           # Jest: unit/ + integration/
-├── Dockerfile                       # Multi-stage: Node 20 builder + Node 20 + Python3 + yt-dlp + ffmpeg
+├── Dockerfile                       # Multi-stage: Node 26 builder + Node 26 + Python3 + yt-dlp + ffmpeg
 ├── railway.json                     # Railway: Dockerfile builder
 └── package.json
 
@@ -135,6 +135,7 @@ backend-python/                      # Python API (Scout AI only)
 ├── tests/                           # pytest: unit/ + integration/
 ├── Dockerfile                       # Python 3.11-slim + uvicorn
 ├── railway.json                     # Railway: Dockerfile + uvicorn start command
+├── requirements.txt                 # Exact versions installed in production
 └── pyproject.toml                   # Python >= 3.11, fastapi, langgraph, langchain-anthropic, supabase
 ```
 

@@ -4,7 +4,7 @@
 
 | Project | Service | Stack | Port |
 |---------|---------|-------|------|
-| **reelify-backend** | api-node | Fastify 5.2.1 (Docker: Node 20 + Python3 + yt-dlp + ffmpeg) | 3000 |
+| **reelify-backend** | api-node | Fastify 5.2.1 (Docker: Node 26 + Python3 + yt-dlp + ffmpeg) | 3000 |
 | **reelify-scout** | api-python | FastAPI (Docker: Python 3.11-slim + uvicorn) | 8080 (via Railway PORT) |
 
 | Environment | api-node URL | api-python URL |
@@ -14,8 +14,8 @@
 
 ### Node.js Dockerfile (backend/)
 ```
-FROM node:20-slim AS builder     # Build TypeScript
-FROM node:20-slim                # Runtime with Python3 + yt-dlp (from GitHub master) + ffmpeg
+FROM node:26-slim AS builder     # Build TypeScript
+FROM node:26-slim                # Runtime with Python3 + yt-dlp (from GitHub master) + ffmpeg
 CMD ["node", "dist/index.js"]
 ```
 
