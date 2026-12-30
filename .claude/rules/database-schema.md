@@ -136,6 +136,12 @@ trips <-1:N- trip_places -N:1-> locations
 | `update_updated_at_column()` | `update_itineraries_updated_at` (BEFORE UPDATE) | itineraries |
 | `sync_itinerary_num_days()` | `trg_sync_itinerary_num_days` (AFTER INSERT/UPDATE/DELETE) | itinerary_days -> itineraries.num_days |
 
+## Scheduled Jobs (pg_cron)
+
+| Job | Schedule | What it does |
+|-----|----------|--------------|
+| `reset-monthly-reel-count` | `0 0 1 * *` (UTC) | Sets `profiles.reels_processed_this_month` back to 0 |
+
 ## RLS Policies
 
 All tables have RLS enabled:
