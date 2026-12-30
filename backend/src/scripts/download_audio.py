@@ -176,6 +176,8 @@ def probe_subtitles(url: str, cookie_file: str | None = None) -> dict:
         "noplaylist": True,
         "logger": _SilentLogger(),
         "skip_download": True,
+        # Photos have no video formats, and without this a photo carousel is an error
+        "ignore_no_formats_error": True,
     }
     add_cookie_opts(probe_opts, cookie_file)
 
@@ -188,10 +190,11 @@ def probe_subtitles(url: str, cookie_file: str | None = None) -> dict:
             description = info.get("description", "") or ""
             title = info.get("title", "") or ""
 
-            # Detect carousel: yt-dlp returns _type=playlist with 0 entries
-            is_carousel = (
-                info.get("_type") == "playlist"
-                and len(info.get("entries", []) or []) == 0
+            # Carousel: a playlist that is empty or starts with a photo. Only the first
+            # entry is ever downloaded, so a photo there leaves nothing to transcribe.
+            entries = list(info.get("entries") or [])
+            is_carousel = info.get("_type") == "playlist" and (
+                not entries or not (entries[0] or {}).get("formats")
             )
             content_type = "carousel" if is_carousel else "video"
 
