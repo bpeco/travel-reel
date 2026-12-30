@@ -159,6 +159,34 @@ class TestChatGuardrails:
             data = resp.json()
             assert "travel" in data["response"].lower()
 
+    def test_topic_check_sees_the_session_history(self):
+        from app.agent.session import session_manager
+
+        session = session_manager.create_session("test-user-123")
+        history = [HumanMessage(content="Paradas?"), AIMessage(content="1. Riccardo")]
+        session.messages = list(history)
+        with (
+            TestClient(app) as client,
+            patch("app.routes.chat.graph") as mock_graph,
+            patch(
+                "app.agent.guardrails.classify_topic_relevance",
+                new_callable=AsyncMock,
+                return_value=True,
+            ) as mock_classify,
+        ):
+            mock_graph.ainvoke = AsyncMock(return_value={"messages": [AIMessage(content="ok")]})
+            resp = client.post(
+                "/chat",
+                json={"message": "sacala", "sessionId": session.id},
+                headers={"Authorization": f"Bearer {_make_token()}"},
+            )
+
+        assert resp.status_code == 200
+        message, seen = mock_classify.call_args[0]
+        assert message == "sacala"
+        assert seen[:2] == history
+        session_manager.clear_all()
+
 
 class TestChatRateLimit:
     def test_rate_limit_enforced(self):
@@ -319,4 +347,6 @@ class TestClaudeMessages:
         assert data["pendingActions"][0]["type"] == "add_stop"
         history = session_manager.get_session(data["sessionId"]).messages
         assert 'Add "Colosseum"' in history[-1].content
+        # As a reply of its own, the agent copies it as text instead of calling the tool again
+        assert not isinstance(history[-1], AIMessage)
         session_manager.clear_all()

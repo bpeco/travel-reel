@@ -15,11 +15,12 @@ import json
 import logging
 import re
 import sys
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Literal
 
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 
 from app.agent.llm import create_llm
 
@@ -369,9 +370,12 @@ Scout helps users manage trips, itineraries, find places, and plan travel.
 
 Classify the user's message as ALLOWED or NOT_ALLOWED.
 
+You may get the recent conversation too. Use it only to understand what the message refers to: "take that one out" is ALLOWED right after Scout listed stops. Judge the message itself: one about an unrelated topic is NOT_ALLOWED even in the middle of a travel conversation.
+
 ALLOWED:
 - Travel planning, trips, itineraries, destinations, places, hotels, flights
 - Conversational follow-ups: confirmations, references, selections ("the first one", "dale", "yes")
+- Requests to add, remove, move or change something that came up in the conversation
 - Greetings, thanks, farewells
 - Questions about the Reelify app features
 - General travel advice (packing, visas, weather, safety, culture, food)
@@ -385,12 +389,30 @@ NOT_ALLOWED:
 Respond with ONLY one word: "allowed" or "not_allowed"."""
 
 
-async def classify_topic_relevance(message: str) -> bool:
+# How much of the conversation the classifier sees
+_CONTEXT_MESSAGES = 4
+_CONTEXT_CHARS = 1000
+
+
+def _with_conversation(message: str, history: Sequence[BaseMessage]) -> str:
+    """The message to classify, preceded by the last few turns if there are any."""
+    turns = [
+        f"{'User' if isinstance(m, HumanMessage) else 'Scout'}: {m.text[:_CONTEXT_CHARS]}"
+        for m in history
+        if isinstance(m, (HumanMessage, AIMessage))
+    ][-_CONTEXT_MESSAGES:]
+    if not turns:
+        return message
+    conversation = "\n".join(turns)
+    return f"Recent conversation:\n{conversation}\n\nMessage to classify:\n{message}"
+
+
+async def classify_topic_relevance(message: str, history: Sequence[BaseMessage] = ()) -> bool:
     """Claude topic classifier. Returns True if on-topic."""
     llm = create_llm(max_tokens=16, thinking=False)
     result = await llm.ainvoke([
         SystemMessage(content=TOPIC_CLASSIFIER_PROMPT),
-        HumanMessage(content=message),
+        HumanMessage(content=_with_conversation(message, history)),
     ])
     return result.text.strip().lower() == "allowed"
 
@@ -430,7 +452,9 @@ def sanitize_message(message: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-async def run_input_guardrails(message: str) -> GuardrailResult:
+async def run_input_guardrails(
+    message: str, history: Sequence[BaseMessage] = ()
+) -> GuardrailResult:
     sanitized = sanitize_message(message)
 
     # 1. Prompt injection (regex, fast)
@@ -451,7 +475,7 @@ async def run_input_guardrails(message: str) -> GuardrailResult:
 
     # 4. LLM topic classifier (Claude - handles context, language, ambiguity)
     try:
-        is_on_topic = await classify_topic_relevance(sanitized)
+        is_on_topic = await classify_topic_relevance(sanitized, history)
     except Exception:
         logger.warning("LLM topic classifier failed, failing open")
         is_on_topic = True  # Fail-open: let system prompt handle edge cases

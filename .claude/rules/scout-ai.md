@@ -43,7 +43,7 @@ Node.js backend proxies `/chat` requests to Python service:
 1. **Prompt injection detection** (regex, ~0ms): instruction overrides, persona hijacking, delimiter injection
 2. **Harmful content blocking** (regex, ~0ms): code generation, medical/legal/financial advice — checked BEFORE travel keywords
 3. **Travel topic fast-path** (regex, ~0ms): if obviously travel-related, skip LLM
-4. **Topic classification** (Claude): only called when regex fast-path doesn't match; fails open
+4. **Topic classification** (Claude): only called when regex fast-path doesn't match; sees the last 4 messages so follow-ups like "take that one out" pass; fails open
 
 Also includes `generate_deflection_message()` (Claude) for localized rejection messages in user's language.
 Input sanitization: zero-width chars, whitespace normalization.

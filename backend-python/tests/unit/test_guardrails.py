@@ -260,6 +260,27 @@ class TestClassifyTopicRelevance:
             result = await classify_topic_relevance("rutina para el gimnasio")
             assert result is False
 
+    @pytest.mark.asyncio
+    async def test_reads_the_recent_conversation(self):
+        """A follow-up like "take that one out" only makes sense with what came before."""
+        with patch("app.agent.guardrails.create_llm") as mock_cls:
+            mock_instance = AsyncMock()
+            mock_instance.ainvoke.return_value = AIMessage(content="allowed")
+            mock_cls.return_value = mock_instance
+
+            await classify_topic_relevance(
+                "La de Riccardo sacala",
+                [
+                    HumanMessage(content="Que paradas de comida hay?"),
+                    AIMessage(content="1. Riccardo Taliani Banqueting"),
+                ],
+            )
+
+            prompt = mock_instance.ainvoke.call_args[0][0][-1].content
+            assert "User: Que paradas de comida hay?" in prompt
+            assert "Scout: 1. Riccardo Taliani Banqueting" in prompt
+            assert prompt.endswith("La de Riccardo sacala")
+
 
 class TestSanitizeMessage:
     def test_removes_zero_width_chars(self):
@@ -329,6 +350,17 @@ class TestRunInputGuardrails:
         ):
             result = await run_input_guardrails("dale hagamos ese cambio")
             assert result.passed is True
+
+    @pytest.mark.asyncio
+    async def test_passes_the_conversation_to_the_classifier(self):
+        history = [AIMessage(content="1. Riccardo Taliani Banqueting")]
+        with patch(
+            "app.agent.guardrails.classify_topic_relevance",
+            new_callable=AsyncMock,
+            return_value=True,
+        ) as mock_classify:
+            await run_input_guardrails("sacala", history)
+            mock_classify.assert_awaited_once_with("sacala", history)
 
     @pytest.mark.asyncio
     async def test_llm_classifier_blocks_off_topic(self):

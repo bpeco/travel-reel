@@ -200,7 +200,7 @@ async def chat(
                 detail="Message is required when not confirming an action",
             )
 
-        guardrail_result = await run_input_guardrails(body.message)
+        guardrail_result = await run_input_guardrails(body.message, session.messages)
         if not guardrail_result.passed:
             log_audit(
                 "guardrail_blocked",
@@ -321,16 +321,19 @@ async def chat(
 
         if pending_actions:
             # No text bubble — ActionCard shows the description. The history does need it:
-            # otherwise the agent forgets the proposal and makes it again.
+            # otherwise the agent forgets the proposal and makes it again. It goes as an app
+            # note because the agent copies its own past replies instead of calling the tool.
             response_text = ""
             proposed = "; ".join(a.description for a in pending_actions)
-            history_text = f"[Proposed with Confirm/Cancel buttons: {proposed}]"
+            history_reply = app_note(
+                f"Scout called its tools and the app is showing Confirm/Cancel buttons for: {proposed}"
+            )
         else:
             response_text = (
                 last_reply_text(all_messages)
                 or "I apologize, but I had trouble processing that. Could you try again?"
             )
-            history_text = response_text
+            history_reply = AIMessage(content=response_text)
 
         # Log tool calls for audit
         for msg in all_messages:
@@ -348,7 +351,7 @@ async def chat(
 
         # Add messages to session history
         await session_manager.add_messages(
-            session.id, [user_message, AIMessage(content=history_text)]
+            session.id, [user_message, history_reply]
         )
 
         return ChatResponse(
