@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi.testclient import TestClient
 from jose import jwt
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 
 from app.config import get_settings
 from app.main import app
@@ -242,4 +243,80 @@ class TestChatRateLimit:
 
         # Cleanup
         chat_rate_limiter.reset(user_id)
+        session_manager.clear_all()
+
+
+class TestClaudeMessages:
+    """Message shapes that are specific to Claude."""
+
+    def _post(self, body: dict, reply: BaseMessage) -> tuple[dict, list]:
+        """Send `body` with the agent mocked. Returns the response and the messages the agent got."""
+        with TestClient(app) as client, patch("app.routes.chat.graph") as mock_graph:
+            mock_graph.ainvoke = AsyncMock(return_value={"messages": [reply]})
+            resp = client.post(
+                "/chat", json=body, headers={"Authorization": f"Bearer {_make_token('claude-user')}"}
+            )
+            assert resp.status_code == 200
+            return resp.json(), mock_graph.ainvoke.call_args[0][0]["messages"]
+
+    def test_reads_text_after_thinking(self):
+        reply = AIMessage(content=[
+            {"type": "thinking", "thinking": "", "signature": "sig"},
+            {"type": "text", "text": "You have **2 trips**."},
+        ])
+        data, _ = self._post({"message": "What are my trips?"}, reply)
+        assert data["response"] == "You have 2 trips."
+
+    def test_apologizes_when_reply_has_no_text(self):
+        data, _ = self._post({"message": "What are my trips?"}, AIMessage(content=[]))
+        assert "trouble processing" in data["response"]
+
+    @pytest.mark.parametrize("confirmed", [True, False])
+    def test_confirmation_note_is_a_user_turn(self, confirmed):
+        """Claude rejects system messages in the middle of a conversation."""
+        from app.agent.session import session_manager
+
+        session = session_manager.create_session("claude-user")
+        session.messages = [HumanMessage(content="Agregá el Coliseo"), AIMessage(content="")]
+        action = {
+            "type": "add_stop",
+            "description": "Add Colosseum",
+            "params": {"itineraryId": "itin-1", "placeName": "Colosseum"},
+        }
+        with patch("app.routes.chat.execute_confirmed_actions", new_callable=AsyncMock) as mock_execute:
+            mock_execute.return_value = [(None, True, "Added Colosseum")]
+            data, sent = self._post(
+                {"sessionId": session.id, "confirmActions": {"confirmed": confirmed, "actions": [action]}},
+                AIMessage(content=[{"type": "text", "text": "¡Listo!"}]),
+            )
+
+        assert data["response"] == "¡Listo!"
+        assert not any(isinstance(m, SystemMessage) for m in sent)
+        assert isinstance(sent[-1], HumanMessage)
+        session_manager.clear_all()
+
+    def test_history_remembers_the_proposal(self):
+        """The client gets no text for a proposal, but the agent must remember making it."""
+        import json
+
+        from langchain_core.messages import ToolMessage
+
+        from app.agent.session import session_manager
+
+        proposal = ToolMessage(
+            tool_call_id="toolu_1",
+            name="add_stop_to_itinerary",
+            content=json.dumps({
+                "__pending_action__": True,
+                "type": "add_stop",
+                "description": 'Add "Colosseum" to the end of the itinerary',
+                "params": {"itineraryId": "itin-1", "placeName": "Colosseum"},
+            }),
+        )
+        data, _ = self._post({"message": "Add the Colosseum to my trip"}, proposal)
+
+        assert data["response"] == ""
+        assert data["pendingActions"][0]["type"] == "add_stop"
+        history = session_manager.get_session(data["sessionId"]).messages
+        assert 'Add "Colosseum"' in history[-1].content
         session_manager.clear_all()

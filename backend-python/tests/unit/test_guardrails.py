@@ -234,11 +234,10 @@ class TestTopicBoundary:
 class TestClassifyTopicRelevance:
     @pytest.mark.asyncio
     async def test_allows_on_topic(self):
-        mock_response = AsyncMock()
-        mock_response.content = "allowed"
+        mock_response = AIMessage(content="allowed")
 
         with patch(
-            "app.agent.guardrails.ChatOpenAI"
+            "app.agent.guardrails.create_llm"
         ) as mock_cls:
             mock_instance = AsyncMock()
             mock_instance.ainvoke.return_value = mock_response
@@ -249,11 +248,10 @@ class TestClassifyTopicRelevance:
 
     @pytest.mark.asyncio
     async def test_blocks_off_topic(self):
-        mock_response = AsyncMock()
-        mock_response.content = "not_allowed"
+        mock_response = AIMessage(content="not_allowed")
 
         with patch(
-            "app.agent.guardrails.ChatOpenAI"
+            "app.agent.guardrails.create_llm"
         ) as mock_cls:
             mock_instance = AsyncMock()
             mock_instance.ainvoke.return_value = mock_response
@@ -401,10 +399,9 @@ class TestRunInputGuardrails:
 class TestGenerateDeflectionMessage:
     @pytest.mark.asyncio
     async def test_returns_llm_response_when_successful(self):
-        mock_response = AsyncMock()
-        mock_response.content = "Solo puedo ayudarte con temas de viaje. Cuéntame sobre tu próximo destino."
+        mock_response = AIMessage(content="Solo puedo ayudarte con temas de viaje. Cuéntame sobre tu próximo destino.")
 
-        with patch("app.agent.guardrails.ChatOpenAI") as mock_cls:
+        with patch("app.agent.guardrails.create_llm") as mock_cls:
             mock_instance = AsyncMock()
             mock_instance.ainvoke.return_value = mock_response
             mock_cls.return_value = mock_instance
@@ -416,12 +413,12 @@ class TestGenerateDeflectionMessage:
             )
 
             assert result == "Solo puedo ayudarte con temas de viaje. Cuéntame sobre tu próximo destino."
-            mock_cls.assert_called_once_with(model="gpt-4o-mini", temperature=0.5, max_tokens=60)
+            mock_cls.assert_called_once_with(max_tokens=150, thinking=False)
             mock_instance.ainvoke.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_falls_back_to_english_on_llm_failure(self):
-        with patch("app.agent.guardrails.ChatOpenAI") as mock_cls:
+        with patch("app.agent.guardrails.create_llm") as mock_cls:
             mock_instance = AsyncMock()
             mock_instance.ainvoke.side_effect = Exception("LLM unavailable")
             mock_cls.return_value = mock_instance
@@ -436,7 +433,7 @@ class TestGenerateDeflectionMessage:
 
     @pytest.mark.asyncio
     async def test_falls_back_for_harmful_content_check(self):
-        with patch("app.agent.guardrails.ChatOpenAI") as mock_cls:
+        with patch("app.agent.guardrails.create_llm") as mock_cls:
             mock_instance = AsyncMock()
             mock_instance.ainvoke.side_effect = Exception("LLM unavailable")
             mock_cls.return_value = mock_instance
@@ -451,7 +448,7 @@ class TestGenerateDeflectionMessage:
 
     @pytest.mark.asyncio
     async def test_falls_back_for_prompt_injection_check(self):
-        with patch("app.agent.guardrails.ChatOpenAI") as mock_cls:
+        with patch("app.agent.guardrails.create_llm") as mock_cls:
             mock_instance = AsyncMock()
             mock_instance.ainvoke.side_effect = Exception("LLM unavailable")
             mock_cls.return_value = mock_instance
@@ -467,7 +464,7 @@ class TestGenerateDeflectionMessage:
     @pytest.mark.asyncio
     async def test_falls_back_for_none_check(self):
         """None failed_check should fall back gracefully."""
-        with patch("app.agent.guardrails.ChatOpenAI") as mock_cls:
+        with patch("app.agent.guardrails.create_llm") as mock_cls:
             mock_instance = AsyncMock()
             mock_instance.ainvoke.side_effect = Exception("LLM unavailable")
             mock_cls.return_value = mock_instance
@@ -479,10 +476,9 @@ class TestGenerateDeflectionMessage:
     @pytest.mark.asyncio
     async def test_falls_back_on_empty_llm_response(self):
         """Empty LLM content should trigger English fallback."""
-        mock_response = AsyncMock()
-        mock_response.content = ""
+        mock_response = AIMessage(content="")
 
-        with patch("app.agent.guardrails.ChatOpenAI") as mock_cls:
+        with patch("app.agent.guardrails.create_llm") as mock_cls:
             mock_instance = AsyncMock()
             mock_instance.ainvoke.return_value = mock_response
             mock_cls.return_value = mock_instance
@@ -498,8 +494,7 @@ class TestGenerateDeflectionMessage:
     @pytest.mark.asyncio
     async def test_includes_session_messages_as_language_context(self):
         """Recent HumanMessages from session are passed as language context."""
-        mock_response = AsyncMock()
-        mock_response.content = "Sólo ayudo con viajes."
+        mock_response = AIMessage(content="Sólo ayudo con viajes.")
 
         session_messages = [
             HumanMessage(content="Hola, quiero planear un viaje a México"),
@@ -507,7 +502,7 @@ class TestGenerateDeflectionMessage:
             HumanMessage(content="¿Cuál es el mejor mes para ir?"),
         ]
 
-        with patch("app.agent.guardrails.ChatOpenAI") as mock_cls:
+        with patch("app.agent.guardrails.create_llm") as mock_cls:
             mock_instance = AsyncMock()
             mock_instance.ainvoke.return_value = mock_response
             mock_cls.return_value = mock_instance

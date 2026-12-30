@@ -3,19 +3,11 @@ import { promisify } from 'util';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import OpenAI from 'openai';
-import { getEnv } from '../config/env';
+import Anthropic from '@anthropic-ai/sdk';
+import { TEXT_MODEL } from '../config/models';
+import { getAnthropic, MAX_OUTPUT_TOKENS } from './anthropic.service';
 
 const execFileAsync = promisify(execFile);
-
-let _openai: OpenAI | null = null;
-
-function getOpenAI(): OpenAI {
-  if (!_openai) {
-    _openai = new OpenAI({ apiKey: getEnv().OPENAI_API_KEY });
-  }
-  return _openai;
-}
 
 const VISION_SYSTEM_PROMPT = `You are analyzing frames from a travel video/reel. Extract ALL visible text overlay from each frame.
 Focus on:
@@ -36,6 +28,10 @@ Only output text that provides LOCATION NAMES, DAY LABELS, or TRAVEL TIPS.
 Return the extracted text organized chronologically (by frame order).
 Deduplicate text that appears in multiple consecutive frames.
 Format: plain text, one item per line. If a frame has a day label, start a new section with that label.`;
+
+// Cap frames at 1920px on the long side. Prompts over 100K tokens cost 5x more, and the API
+// rejects images over 3000px when a request has more than 20.
+const FRAME_SCALE = "scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease";
 
 export async function extractFrames(
   videoPath: string,
@@ -60,7 +56,7 @@ export async function extractFrames(
 
     await execFileAsync('ffmpeg', [
       '-i', videoPath,
-      '-vf', `fps=1/${intervalSeconds}`,
+      '-vf', `fps=1/${intervalSeconds},${FRAME_SCALE}`,
       '-q:v', '2',
       '-frames:v', '30',
       outputPattern,
@@ -87,27 +83,24 @@ export async function extractOverlayText(framePaths: string[]): Promise<string> 
 
   try {
     // Read each frame as base64 and build content blocks
-    const imageContents: OpenAI.Chat.Completions.ChatCompletionContentPart[] = [];
+    const imageContents: Anthropic.ImageBlockParam[] = [];
 
     for (const framePath of framePaths) {
       const imageBuffer = await fs.promises.readFile(framePath);
       const base64 = imageBuffer.toString('base64');
       imageContents.push({
-        type: 'image_url',
-        image_url: {
-          url: `data:image/jpeg;base64,${base64}`,
-        },
+        type: 'image',
+        source: { type: 'base64', media_type: 'image/jpeg', data: base64 },
       });
     }
 
-    console.log(`[Vision] Sending ${framePaths.length} frames to gpt-4.1-mini vision...`);
+    console.log(`[Vision] Sending ${framePaths.length} frames to ${TEXT_MODEL}...`);
 
-    const response = await getOpenAI().chat.completions.create({
-      model: 'gpt-4.1-mini',
-      temperature: 0,
-      max_tokens: 1000,
+    const response = await getAnthropic().messages.create({
+      model: TEXT_MODEL,
+      max_tokens: MAX_OUTPUT_TOKENS,
+      system: VISION_SYSTEM_PROMPT,
       messages: [
-        { role: 'system', content: VISION_SYSTEM_PROMPT },
         {
           role: 'user',
           content: [
@@ -118,9 +111,13 @@ export async function extractOverlayText(framePaths: string[]): Promise<string> 
       ],
     });
 
-    const rawText = response.choices[0]?.message?.content?.trim() || '';
-    const tokens = response.usage;
-    console.log(`[Vision] GPT response (${tokens?.prompt_tokens ?? '?'} input tokens, ${tokens?.completion_tokens ?? '?'} output tokens):`);
+    // The response can start with thinking blocks, so pick the text ones by type
+    const rawText = response.content
+      .flatMap((block) => (block.type === 'text' ? [block.text] : []))
+      .join('\n')
+      .trim();
+    const { input_tokens, output_tokens } = response.usage;
+    console.log(`[Vision] Response (${input_tokens} input tokens, ${output_tokens} output tokens, stop: ${response.stop_reason}):`);
     console.log(`[Vision] --- Raw Overlay Text Start ---`);
     console.log(rawText || '(empty)');
     console.log(`[Vision] --- Raw Overlay Text End ---`);
@@ -146,12 +143,7 @@ export async function extractOverlayText(framePaths: string[]): Promise<string> 
     return overlayText;
   } catch (error) {
     // API call failed — return empty string (graceful degradation)
-    console.error(`[Vision] GPT vision API call failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    console.error(`[Vision] Vision API call failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
     return '';
   }
-}
-
-/** Reset client (for testing) */
-export function resetVisionClient(): void {
-  _openai = null;
 }

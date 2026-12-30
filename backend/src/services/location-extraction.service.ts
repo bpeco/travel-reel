@@ -1,6 +1,6 @@
-import OpenAI from 'openai';
-import { getEnv } from '../config/env';
+import Anthropic from '@anthropic-ai/sdk';
 import { withRetry } from '../utils/retry';
+import { callTool } from './anthropic.service';
 import { ReelType } from './classification.service';
 import {
   LOCATION_EXTRACTION_SYSTEM_PROMPT,
@@ -12,15 +12,6 @@ import {
   RECOMMENDATIONS_EXTRACTION_SYSTEM_PROMPT,
   buildRecommendationsExtractionUserPrompt,
 } from '../prompts/location-extraction';
-
-let _openai: OpenAI | null = null;
-
-function getOpenAI(): OpenAI {
-  if (!_openai) {
-    _openai = new OpenAI({ apiKey: getEnv().OPENAI_API_KEY });
-  }
-  return _openai;
-}
 
 export interface ExtractedLocationItem {
   name: string;
@@ -55,208 +46,196 @@ export interface ExtractionResult {
 
 // --- Single-day extraction (existing behavior) ---
 
-const SINGLE_DAY_TOOL: OpenAI.Chat.Completions.ChatCompletionTool = {
-  type: 'function',
-  function: {
-    name: 'extract_locations',
-    description: 'Extract travel locations from a video transcript',
-    parameters: {
-      type: 'object',
-      properties: {
-        is_travel_related: {
-          type: 'boolean',
-          description: 'Whether the transcript is about travel',
-        },
-        locations: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              name: {
-                type: 'string',
-                description: 'Exact name of the location',
-              },
-              category: {
-                type: 'string',
-                enum: ['gastronomy', 'landmarks', 'culture', 'activities', 'shopping', 'nightlife', 'nature'],
-                description:
-                  'Category of the place',
-              },
-              context: {
-                type: 'string',
-                description:
-                  'A concise description of the place itself based on what the creator mentioned. Write in third person about the place, never in first person. Empty string if nothing specific was said.',
-              },
+const SINGLE_DAY_TOOL: Anthropic.Tool = {
+  name: 'extract_locations',
+  description: 'Extract travel locations from a video transcript',
+  input_schema: {
+    type: 'object',
+    properties: {
+      is_travel_related: {
+        type: 'boolean',
+        description: 'Whether the transcript is about travel',
+      },
+      locations: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            name: {
+              type: 'string',
+              description: 'Exact name of the location',
             },
-            required: ['name', 'category', 'context'],
+            category: {
+              type: 'string',
+              enum: ['gastronomy', 'landmarks', 'culture', 'activities', 'shopping', 'nightlife', 'nature'],
+              description:
+                'Category of the place',
+            },
+            context: {
+              type: 'string',
+              description:
+                'A concise description of the place itself based on what the creator mentioned. Write in third person about the place, never in first person. Empty string if nothing specific was said.',
+            },
           },
-        },
-        recommended_start: {
-          type: 'string',
-          description:
-            'The name of the location that should be the recommended starting point - the most iconic or must-see attraction. Must match exactly one of the location names in the locations array. Null if no locations or unclear.',
+          required: ['name', 'category', 'context'],
         },
       },
-      required: ['is_travel_related', 'locations'],
+      recommended_start: {
+        type: 'string',
+        description:
+          'The name of the location that should be the recommended starting point - the most iconic or must-see attraction. Must match exactly one of the location names in the locations array. Null if no locations or unclear.',
+      },
     },
+    required: ['is_travel_related', 'locations'],
   },
 };
 
 // --- Multi-day extraction tool ---
 
-const MULTI_DAY_TOOL: OpenAI.Chat.Completions.ChatCompletionTool = {
-  type: 'function',
-  function: {
-    name: 'extract_locations',
-    description: 'Extract travel locations from a multi-day trip transcript, grouped by day',
-    parameters: {
-      type: 'object',
-      properties: {
-        is_travel_related: {
-          type: 'boolean',
-          description: 'Whether the transcript is about travel',
-        },
-        locations: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              name: {
-                type: 'string',
-                description: 'Exact name of the location',
-              },
-              category: {
-                type: 'string',
-                enum: ['gastronomy', 'landmarks', 'culture', 'activities', 'shopping', 'nightlife', 'nature'],
-                description:
-                  'Category of the place',
-              },
-              context: {
-                type: 'string',
-                description:
-                  'A concise description of the place itself based on what the creator mentioned. Write in third person about the place, never in first person. Empty string if nothing specific was said.',
-              },
-              day_number: {
-                type: 'integer',
-                description: 'The day number this location belongs to (1-based)',
-              },
+const MULTI_DAY_TOOL: Anthropic.Tool = {
+  name: 'extract_locations',
+  description: 'Extract travel locations from a multi-day trip transcript, grouped by day',
+  input_schema: {
+    type: 'object',
+    properties: {
+      is_travel_related: {
+        type: 'boolean',
+        description: 'Whether the transcript is about travel',
+      },
+      locations: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            name: {
+              type: 'string',
+              description: 'Exact name of the location',
             },
-            required: ['name', 'category', 'context', 'day_number'],
-          },
-        },
-        recommended_starts_by_day: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              day_number: {
-                type: 'integer',
-                description: 'The day number (1-based)',
-              },
-              location_name: {
-                type: 'string',
-                description:
-                  'The name of the location that should be the recommended starting point for this day - the most iconic or must-see attraction. Must match exactly one of the location names for this day. Null if no locations or unclear.',
-              },
+            category: {
+              type: 'string',
+              enum: ['gastronomy', 'landmarks', 'culture', 'activities', 'shopping', 'nightlife', 'nature'],
+              description:
+                'Category of the place',
             },
-            required: ['day_number', 'location_name'],
+            context: {
+              type: 'string',
+              description:
+                'A concise description of the place itself based on what the creator mentioned. Write in third person about the place, never in first person. Empty string if nothing specific was said.',
+            },
+            day_number: {
+              type: 'integer',
+              description: 'The day number this location belongs to (1-based)',
+            },
           },
-          description: 'Recommended starting location for each day',
+          required: ['name', 'category', 'context', 'day_number'],
         },
       },
-      required: ['is_travel_related', 'locations'],
+      recommended_starts_by_day: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            day_number: {
+              type: 'integer',
+              description: 'The day number (1-based)',
+            },
+            location_name: {
+              type: 'string',
+              description:
+                'The name of the location that should be the recommended starting point for this day - the most iconic or must-see attraction. Must match exactly one of the location names for this day. Null if no locations or unclear.',
+            },
+          },
+          required: ['day_number', 'location_name'],
+        },
+        description: 'Recommended starting location for each day',
+      },
     },
+    required: ['is_travel_related', 'locations'],
   },
 };
 
 // --- Destination-guide extraction tool ---
 
-const DESTINATION_GUIDE_TOOL: OpenAI.Chat.Completions.ChatCompletionTool = {
-  type: 'function',
-  function: {
-    name: 'extract_destinations',
-    description: 'Extract destination cities/towns/regions from a travel guide transcript',
-    parameters: {
-      type: 'object',
-      properties: {
-        is_travel_related: {
-          type: 'boolean',
-          description: 'Whether the transcript is about travel',
-        },
-        destinations: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              name: {
-                type: 'string',
-                description: 'City/town/region name (include country for disambiguation)',
-              },
-              country: {
-                type: 'string',
-                description: 'The country this destination belongs to',
-              },
-              context: {
-                type: 'string',
-                description: 'Concise tip or recommendation about this destination',
-              },
+const DESTINATION_GUIDE_TOOL: Anthropic.Tool = {
+  name: 'extract_destinations',
+  description: 'Extract destination cities/towns/regions from a travel guide transcript',
+  input_schema: {
+    type: 'object',
+    properties: {
+      is_travel_related: {
+        type: 'boolean',
+        description: 'Whether the transcript is about travel',
+      },
+      destinations: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            name: {
+              type: 'string',
+              description: 'City/town/region name (include country for disambiguation)',
             },
-            required: ['name', 'country', 'context'],
+            country: {
+              type: 'string',
+              description: 'The country this destination belongs to',
+            },
+            context: {
+              type: 'string',
+              description: 'Concise tip or recommendation about this destination',
+            },
           },
+          required: ['name', 'country', 'context'],
         },
       },
-      required: ['is_travel_related', 'destinations'],
     },
+    required: ['is_travel_related', 'destinations'],
   },
 };
 
 // --- Recommendations extraction tool ---
 
-const RECOMMENDATIONS_TOOL: OpenAI.Chat.Completions.ChatCompletionTool = {
-  type: 'function',
-  function: {
-    name: 'extract_recommendations',
-    description: 'Extract recommended places from a curated list or recommendations transcript',
-    parameters: {
-      type: 'object',
-      properties: {
-        is_travel_related: {
-          type: 'boolean',
-          description: 'Whether the transcript is about travel',
-        },
-        places: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              name: {
-                type: 'string',
-                description: 'The exact name of the place',
-              },
-              category: {
-                type: 'string',
-                enum: ['gastronomy', 'landmarks', 'culture', 'activities', 'shopping', 'nightlife', 'nature'],
-                description: 'The category of the place',
-              },
-              creator_tip: {
-                type: 'string',
-                description: 'A concise description of the place itself based on what the creator mentioned. Write in third person about the place (e.g., "Known for affordable beers and a classic atmosphere"), never in first person. Empty string if nothing specific was said.',
-              },
+const RECOMMENDATIONS_TOOL: Anthropic.Tool = {
+  name: 'extract_recommendations',
+  description: 'Extract recommended places from a curated list or recommendations transcript',
+  input_schema: {
+    type: 'object',
+    properties: {
+      is_travel_related: {
+        type: 'boolean',
+        description: 'Whether the transcript is about travel',
+      },
+      places: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            name: {
+              type: 'string',
+              description: 'The exact name of the place',
             },
-            required: ['name', 'category'],
+            category: {
+              type: 'string',
+              enum: ['gastronomy', 'landmarks', 'culture', 'activities', 'shopping', 'nightlife', 'nature'],
+              description: 'The category of the place',
+            },
+            creator_tip: {
+              type: 'string',
+              description: 'A concise description of the place itself based on what the creator mentioned. Write in third person about the place (e.g., "Known for affordable beers and a classic atmosphere"), never in first person. Empty string if nothing specific was said.',
+            },
           },
-        },
-        city: {
-          type: 'string',
-          description: 'The city these places are in (if mentioned or can be inferred)',
-        },
-        country: {
-          type: 'string',
-          description: 'The country these places are in',
+          required: ['name', 'category'],
         },
       },
-      required: ['is_travel_related', 'places'],
+      city: {
+        type: 'string',
+        description: 'The city these places are in (if mentioned or can be inferred)',
+      },
+      country: {
+        type: 'string',
+        description: 'The country these places are in',
+      },
     },
+    required: ['is_travel_related', 'places'],
   },
 };
 
@@ -291,33 +270,7 @@ export async function extractLocations(
 
   const result = await withRetry(
     async () => {
-      const response = await getOpenAI().chat.completions.create({
-        model: 'gpt-4.1-mini',
-        temperature: 0,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
-        ],
-        tools: [tool],
-        tool_choice: {
-          type: 'function',
-          function: { name: 'extract_locations' },
-        },
-      });
-
-      const toolCalls = response.choices[0]?.message?.tool_calls;
-      if (!toolCalls || toolCalls.length === 0) {
-        throw new Error('No function call response from OpenAI');
-      }
-
-      const functionCall = toolCalls[0];
-      if (functionCall.function.name !== 'extract_locations') {
-        throw new Error(
-          `Unexpected function called: ${functionCall.function.name}`
-        );
-      }
-
-      const args = JSON.parse(functionCall.function.arguments) as {
+      const args = await callTool<{
         is_travel_related: boolean;
         locations: Array<{
           name: string;
@@ -330,7 +283,11 @@ export async function extractLocations(
           day_number: number;
           location_name: string | null;
         }>;
-      };
+      }>(
+        systemPrompt,
+        userPrompt,
+        tool
+      );
 
       // Validate recommended_start (single-day) or recommended_starts_by_day (multi-day)
       let validatedRecommendedStart: string | undefined;
@@ -420,40 +377,18 @@ async function extractDestinations(
 ): Promise<ExtractionResult> {
   const result = await withRetry(
     async () => {
-      const response = await getOpenAI().chat.completions.create({
-        model: 'gpt-4.1-mini',
-        temperature: 0,
-        messages: [
-          { role: 'system', content: DESTINATION_GUIDE_EXTRACTION_SYSTEM_PROMPT },
-          { role: 'user', content: buildDestinationGuideExtractionUserPrompt(transcript, country, subtitleText, descriptionText) },
-        ],
-        tools: [DESTINATION_GUIDE_TOOL],
-        tool_choice: {
-          type: 'function',
-          function: { name: 'extract_destinations' },
-        },
-      });
-
-      const toolCalls = response.choices[0]?.message?.tool_calls;
-      if (!toolCalls || toolCalls.length === 0) {
-        throw new Error('No function call response from OpenAI');
-      }
-
-      const functionCall = toolCalls[0];
-      if (functionCall.function.name !== 'extract_destinations') {
-        throw new Error(
-          `Unexpected function called: ${functionCall.function.name}`
-        );
-      }
-
-      const args = JSON.parse(functionCall.function.arguments) as {
+      const args = await callTool<{
         is_travel_related: boolean;
         destinations: Array<{
           name: string;
           country: string;
           context: string;
         }>;
-      };
+      }>(
+        DESTINATION_GUIDE_EXTRACTION_SYSTEM_PROMPT,
+        buildDestinationGuideExtractionUserPrompt(transcript, country, subtitleText, descriptionText),
+        DESTINATION_GUIDE_TOOL
+      );
 
       // Map destinations into the locations array format for geocoding,
       // and also return them as destinations for metadata
@@ -491,33 +426,7 @@ async function extractRecommendations(
 ): Promise<ExtractionResult> {
   const result = await withRetry(
     async () => {
-      const response = await getOpenAI().chat.completions.create({
-        model: 'gpt-4.1-mini',
-        temperature: 0,
-        messages: [
-          { role: 'system', content: RECOMMENDATIONS_EXTRACTION_SYSTEM_PROMPT },
-          { role: 'user', content: buildRecommendationsExtractionUserPrompt(transcript, country, subtitleText, descriptionText) },
-        ],
-        tools: [RECOMMENDATIONS_TOOL],
-        tool_choice: {
-          type: 'function',
-          function: { name: 'extract_recommendations' },
-        },
-      });
-
-      const toolCalls = response.choices[0]?.message?.tool_calls;
-      if (!toolCalls || toolCalls.length === 0) {
-        throw new Error('No function call response from OpenAI');
-      }
-
-      const functionCall = toolCalls[0];
-      if (functionCall.function.name !== 'extract_recommendations') {
-        throw new Error(
-          `Unexpected function called: ${functionCall.function.name}`
-        );
-      }
-
-      const args = JSON.parse(functionCall.function.arguments) as {
+      const args = await callTool<{
         is_travel_related: boolean;
         places: Array<{
           name: string;
@@ -526,7 +435,11 @@ async function extractRecommendations(
         }>;
         city?: string;
         country?: string;
-      };
+      }>(
+        RECOMMENDATIONS_EXTRACTION_SYSTEM_PROMPT,
+        buildRecommendationsExtractionUserPrompt(transcript, country, subtitleText, descriptionText),
+        RECOMMENDATIONS_TOOL
+      );
 
       // Map recommendations into both the recommendations array (for metadata)
       // and locations array (for geocoding)
@@ -555,9 +468,4 @@ async function extractRecommendations(
   );
 
   return result;
-}
-
-/** Reset client (for testing) */
-export function resetClient(): void {
-  _openai = null;
 }

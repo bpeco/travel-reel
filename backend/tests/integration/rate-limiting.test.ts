@@ -71,7 +71,6 @@ jest.mock('../../src/services/classification.service', () => ({
     dayCount: 1,
     destinationCountry: null,
   }),
-  resetClassificationClient: jest.fn(),
 }));
 
 jest.mock('../../src/services/location-extraction.service', () => ({
@@ -85,7 +84,6 @@ jest.mock('../../src/services/places.service', () => ({
 jest.mock('../../src/services/vision.service', () => ({
   extractFrames: jest.fn(),
   extractOverlayText: jest.fn(),
-  resetVisionClient: jest.fn(),
 }));
 
 jest.mock('../../src/services/itinerary.service', () => ({

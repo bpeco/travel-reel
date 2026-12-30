@@ -7,7 +7,7 @@ import logging
 import re
 
 from fastapi import APIRouter, Depends, HTTPException
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 
 from app.agent.actions import execute_confirmed_action, execute_confirmed_actions
 from app.agent.graph import graph
@@ -31,6 +31,22 @@ def strip_markdown(text: str) -> str:
     text = re.sub(r"```[\s\S]*?```", "", text)
     text = re.sub(r"`(.+?)`", r"\1", text)
     return text
+
+
+def last_reply_text(messages: list[BaseMessage]) -> str:
+    """Text of the last AI message without markdown, or "" if it has none."""
+    for msg in reversed(messages):
+        if isinstance(msg, AIMessage):
+            return strip_markdown(msg.text).strip()
+    return ""
+
+
+def app_note(text: str) -> HumanMessage:
+    """A note from the app to the agent, sent as a user turn.
+
+    Claude takes system messages only at the start of a conversation.
+    """
+    return HumanMessage(content=f"[Note from the app, not written by the user: {text}]")
 
 
 # Patterns that could be used as prompt injection delimiters in user-controlled context
@@ -108,12 +124,10 @@ async def chat(
                 # Pass through LLM for natural, language-matched response
                 final_response = summary
                 try:
-                    context_msg = SystemMessage(
-                        content=(
-                            f"The user confirmed {len(actions)} action(s). Results: {summary}. "
-                            f"Acknowledge in 1-3 sentences. "
-                            f"CRITICAL: respond in the SAME language the user has been writing in this conversation."
-                        )
+                    context_msg = app_note(
+                        f"The user confirmed {len(actions)} action(s) and the app already ran them. Results: {summary}. "
+                        f"Acknowledge in 1-3 sentences, without calling any tool. "
+                        f"CRITICAL: respond in the SAME language the user has been writing in this conversation."
                     )
                     llm_result = await graph.ainvoke(
                         {
@@ -125,13 +139,7 @@ async def chat(
                         },
                         config={"configurable": {"user_id": user_id}},
                     )
-                    all_msgs = llm_result["messages"]
-                    last_ai = next(
-                        (m for m in reversed(all_msgs) if isinstance(m, AIMessage)),
-                        None,
-                    )
-                    if last_ai and isinstance(last_ai.content, str) and last_ai.content.strip():
-                        final_response = strip_markdown(last_ai.content)
+                    final_response = last_reply_text(llm_result["messages"]) or final_response
                 except Exception:
                     pass  # Fallback to hardcoded English
 
@@ -155,12 +163,10 @@ async def chat(
                 # Pass through LLM for natural, language-matched response
                 cancel_msg = "No problem! I've cancelled that action. What else can I help you with?"
                 try:
-                    context_msg = SystemMessage(
-                        content=(
-                            "The user cancelled the pending action(s). "
-                            "Acknowledge the cancellation briefly and offer to help with something else. "
-                            "CRITICAL: respond in the SAME language the user has been writing in this conversation."
-                        )
+                    context_msg = app_note(
+                        "The user cancelled the pending action(s). "
+                        "Acknowledge the cancellation briefly, without calling any tool, and offer to help with something else. "
+                        "CRITICAL: respond in the SAME language the user has been writing in this conversation."
                     )
                     llm_result = await graph.ainvoke(
                         {
@@ -172,13 +178,7 @@ async def chat(
                         },
                         config={"configurable": {"user_id": user_id}},
                     )
-                    all_msgs = llm_result["messages"]
-                    last_ai = next(
-                        (m for m in reversed(all_msgs) if isinstance(m, AIMessage)),
-                        None,
-                    )
-                    if last_ai and isinstance(last_ai.content, str) and last_ai.content.strip():
-                        cancel_msg = strip_markdown(last_ai.content)
+                    cancel_msg = last_reply_text(llm_result["messages"]) or cancel_msg
                 except Exception:
                     pass  # Fallback to hardcoded English
 
@@ -319,20 +319,18 @@ async def chat(
                     except (json.JSONDecodeError, KeyError):
                         pass
 
-        # Extract the final AI message (may be absent if graph short-circuited on pending action)
-        last_ai_message = None
-        for msg in reversed(all_messages):
-            if isinstance(msg, AIMessage):
-                last_ai_message = msg
-                break
-
         if pending_actions:
-            # No text bubble — ActionCard shows the description
+            # No text bubble — ActionCard shows the description. The history does need it:
+            # otherwise the agent forgets the proposal and makes it again.
             response_text = ""
-        elif last_ai_message and isinstance(last_ai_message.content, str):
-            response_text = strip_markdown(last_ai_message.content)
+            proposed = "; ".join(a.description for a in pending_actions)
+            history_text = f"[Proposed with Confirm/Cancel buttons: {proposed}]"
         else:
-            response_text = "I apologize, but I had trouble processing that. Could you try again?"
+            response_text = (
+                last_reply_text(all_messages)
+                or "I apologize, but I had trouble processing that. Could you try again?"
+            )
+            history_text = response_text
 
         # Log tool calls for audit
         for msg in all_messages:
@@ -350,7 +348,7 @@ async def chat(
 
         # Add messages to session history
         await session_manager.add_messages(
-            session.id, [user_message, AIMessage(content=response_text)]
+            session.id, [user_message, AIMessage(content=history_text)]
         )
 
         return ChatResponse(

@@ -6,8 +6,8 @@ import uuid
 
 from cachetools import TTLCache
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
 
+from app.agent.llm import create_llm
 from app.types.chat import PendingAction
 
 MAX_MESSAGES = 25
@@ -88,7 +88,7 @@ class SessionManager:
 
 
 async def _summarize_messages(messages: list[BaseMessage]) -> str:
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0, max_tokens=300)
+    llm = create_llm(max_tokens=300, thinking=False)
 
     conversation_text = "\n".join(
         f"{'User' if isinstance(m, HumanMessage) else 'Assistant' if isinstance(m, AIMessage) else 'System'}: {m.content}"
@@ -108,7 +108,7 @@ async def _summarize_messages(messages: list[BaseMessage]) -> str:
         HumanMessage(content=conversation_text),
     ])
 
-    return str(result.content) if isinstance(result.content, str) else str(result.content)
+    return result.text
 
 
 # Global session manager instance

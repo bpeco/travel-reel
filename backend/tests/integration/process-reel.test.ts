@@ -65,7 +65,6 @@ jest.mock('../../src/services/vision.service', () => ({
     cleanup: jest.fn().mockResolvedValue(undefined),
   }),
   extractOverlayText: jest.fn().mockResolvedValue(''),
-  resetVisionClient: jest.fn(),
 }));
 
 jest.mock('../../src/services/whisper.service', () => ({
@@ -80,7 +79,6 @@ jest.mock('../../src/services/classification.service', () => ({
     reelType: 'single-day',
     isTravelRelated: true,
   }),
-  resetClassificationClient: jest.fn(),
 }));
 
 jest.mock('../../src/services/location-extraction.service', () => ({
@@ -94,7 +92,6 @@ jest.mock('../../src/services/location-extraction.service', () => ({
       },
     ],
   }),
-  resetClient: jest.fn(),
 }));
 
 jest.mock('../../src/services/places.service', () => ({

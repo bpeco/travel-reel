@@ -146,9 +146,9 @@ class TestSessionManager:
             messages.append(msg)
 
         # Mock the LLM to capture the prompt
-        with patch("app.agent.session.ChatOpenAI") as MockLLM:
+        with patch("app.agent.session.create_llm") as MockLLM:
             mock_llm_instance = AsyncMock()
-            mock_llm_instance.ainvoke = AsyncMock(return_value=AsyncMock(content="Test summary"))
+            mock_llm_instance.ainvoke = AsyncMock(return_value=AIMessage(content="Test summary"))
             MockLLM.return_value = mock_llm_instance
 
             await self.manager.add_messages(session.id, messages)

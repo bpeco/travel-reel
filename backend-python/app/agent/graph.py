@@ -5,10 +5,10 @@ from __future__ import annotations
 from typing import Any
 
 from langchain_core.messages import AIMessage, SystemMessage, ToolMessage
-from langchain_openai import ChatOpenAI
 from langgraph.graph import StateGraph
 from langgraph.prebuilt import ToolNode
 
+from app.agent.llm import create_llm
 from app.agent.prompts import SYSTEM_PROMPT
 from app.agent.state import AgentState
 from app.agent.tools.add_stop import add_stop_to_itinerary
@@ -33,7 +33,7 @@ all_tools = [
     create_itinerary,
 ]
 
-llm = ChatOpenAI(model="gpt-4.1-mini", temperature=0.5).bind_tools(all_tools)
+llm = create_llm(max_tokens=8000).bind_tools(all_tools)
 
 
 async def agent_node(state: AgentState, config: dict[str, Any] | None = None) -> dict:

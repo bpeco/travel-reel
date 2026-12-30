@@ -1,12 +1,12 @@
 """Input guardrails for the Scout AI agent.
 
-Fast regex for obvious blocks + gpt-4o-mini classifier for topic relevance.
+Fast regex for obvious blocks + Claude classifier for topic relevance.
 
 Pipeline:
 1. check_prompt_injection()      -> BLOCK  (regex, ~0ms, free)
 2. check_harmful_content()       -> BLOCK  (regex, ~0ms, free - blocks even with travel keywords)
 3. check_travel_or_app_topic()   -> ALLOW  (regex fast-path - skip LLM)
-4. classify_topic_relevance()    -> ALLOW or BLOCK (gpt-4o-mini, ~200ms, ~$0.0001)
+4. classify_topic_relevance()    -> ALLOW or BLOCK (Claude, ~700ms)
 """
 
 from __future__ import annotations
@@ -20,7 +20,8 @@ from datetime import datetime, timezone
 from typing import Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
+
+from app.agent.llm import create_llm
 
 logger = logging.getLogger(__name__)
 
@@ -360,7 +361,7 @@ def check_travel_or_app_topic(message: str) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# 4. LLM topic classifier (gpt-4o-mini, ~200ms, ~$0.0001)
+# 4. LLM topic classifier (Claude, ~700ms)
 # ---------------------------------------------------------------------------
 
 TOPIC_CLASSIFIER_PROMPT = """You are a topic classifier for Scout, a travel assistant in the Reelify app.
@@ -385,13 +386,13 @@ Respond with ONLY one word: "allowed" or "not_allowed"."""
 
 
 async def classify_topic_relevance(message: str) -> bool:
-    """gpt-4o-mini topic classifier. Returns True if on-topic."""
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0, max_tokens=3)
+    """Claude topic classifier. Returns True if on-topic."""
+    llm = create_llm(max_tokens=16, thinking=False)
     result = await llm.ainvoke([
         SystemMessage(content=TOPIC_CLASSIFIER_PROMPT),
         HumanMessage(content=message),
     ])
-    return str(result.content).strip().lower() == "allowed"
+    return result.text.strip().lower() == "allowed"
 
 
 # ---------------------------------------------------------------------------
@@ -448,7 +449,7 @@ async def run_input_guardrails(message: str) -> GuardrailResult:
     if check_travel_or_app_topic(sanitized):
         return GuardrailResult(passed=True, sanitized_message=sanitized)
 
-    # 4. LLM topic classifier (gpt-4o-mini - handles context, language, ambiguity)
+    # 4. LLM topic classifier (Claude - handles context, language, ambiguity)
     try:
         is_on_topic = await classify_topic_relevance(sanitized)
     except Exception:
@@ -494,7 +495,7 @@ async def generate_deflection_message(
 ) -> str:
     """Generate a localized deflection message matching the user's language.
 
-    Uses gpt-4o-mini to detect the user's language from their message and
+    Uses Claude to detect the user's language from their message and
     recent session history, then responds in that language.
 
     Falls back to hardcoded English strings if the LLM call fails.
@@ -514,12 +515,12 @@ async def generate_deflection_message(
         prompt_parts.append(f"Recent user messages for language context:\n{context_snippet}")
 
     try:
-        llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.5, max_tokens=60)
+        llm = create_llm(max_tokens=150, thinking=False)
         result = await llm.ainvoke([
             SystemMessage(content=_DEFLECTION_SYSTEM_PROMPT),
             HumanMessage(content="\n".join(prompt_parts)),
         ])
-        content = str(result.content).strip()
+        content = result.text.strip()
         if content:
             return content
         return fallback

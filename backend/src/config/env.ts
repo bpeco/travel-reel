@@ -5,7 +5,10 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   SUPABASE_URL: z.string().url(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
+  // Audio transcription only
   OPENAI_API_KEY: z.string().min(1),
+  // Classification, extraction and vision
+  ANTHROPIC_API_KEY: z.string().min(1),
   GOOGLE_PLACES_API_KEY: z.string().min(1),
   DISABLE_REEL_LIMIT: z.coerce.boolean().default(false),
   // yt-dlp cookies for Instagram/TikTok auth (base64-encoded Netscape cookies file)

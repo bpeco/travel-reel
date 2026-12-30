@@ -4,6 +4,7 @@ process.env.PORT = '3000';
 process.env.SUPABASE_URL = 'https://test.supabase.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
 process.env.OPENAI_API_KEY = 'sk-test-key';
+process.env.ANTHROPIC_API_KEY = 'sk-ant-test-key';
 process.env.GOOGLE_PLACES_API_KEY = 'test-google-places-key';
 process.env.INTERNAL_API_SECRET = 'test-internal-secret';
 process.env.SCOUT_API_URL = 'http://localhost:3001';

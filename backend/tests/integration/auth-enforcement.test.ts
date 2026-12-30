@@ -41,7 +41,6 @@ jest.mock('../../src/services/whisper.service', () => ({
 
 jest.mock('../../src/services/classification.service', () => ({
   classifyReel: jest.fn(),
-  resetClassificationClient: jest.fn(),
 }));
 
 jest.mock('../../src/services/location-extraction.service', () => ({
@@ -55,7 +54,6 @@ jest.mock('../../src/services/places.service', () => ({
 jest.mock('../../src/services/vision.service', () => ({
   extractFrames: jest.fn(),
   extractOverlayText: jest.fn(),
-  resetVisionClient: jest.fn(),
 }));
 
 jest.mock('../../src/services/itinerary.service', () => ({

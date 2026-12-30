@@ -13,14 +13,8 @@ jest.mock('util', () => ({
   promisify: () => mockExecFileAsync,
 }));
 
-jest.mock('openai', () => {
-  return jest.fn().mockImplementation(() => ({
-    chat: {
-      completions: {
-        create: mockCreate,
-      },
-    },
-  }));
+jest.mock('@anthropic-ai/sdk', () => {
+  return jest.fn().mockImplementation(() => ({ messages: { create: mockCreate } }));
 });
 
 // Mock fs
@@ -43,11 +37,12 @@ jest.mock('fs', () => {
   };
 });
 
-import { extractFrames, extractOverlayText, resetVisionClient } from '../../src/services/vision.service';
+import { extractFrames, extractOverlayText } from '../../src/services/vision.service';
+import { resetAnthropicClient } from '../../src/services/anthropic.service';
 
 describe('Vision Service', () => {
   beforeEach(() => {
-    resetVisionClient();
+    resetAnthropicClient();
     mockCreate.mockReset();
     mockExecFileAsync.mockReset();
     mockReaddir.mockReset().mockResolvedValue([]);
@@ -98,14 +93,13 @@ describe('Vision Service', () => {
       expect(mockCreate).not.toHaveBeenCalled();
     });
 
-    it('should call OpenAI with image content blocks', async () => {
+    it('should send the frames to Claude and read the text after its thinking', async () => {
       mockCreate.mockResolvedValue({
-        choices: [
-          {
-            message: {
-              content: 'Day 1\nColosseum\nPantheon\nTrevi Fountain',
-            },
-          },
+        stop_reason: 'end_turn',
+        usage: { input_tokens: 10, output_tokens: 5 },
+        content: [
+          { type: 'thinking', thinking: '', signature: 'sig' },
+          { type: 'text', text: 'Day 1\nColosseum\nPantheon\nTrevi Fountain' },
         ],
       });
 
@@ -115,19 +109,18 @@ describe('Vision Service', () => {
       expect(mockCreate).toHaveBeenCalledTimes(1);
 
       const callArgs = mockCreate.mock.calls[0][0];
-      expect(callArgs.model).toBe('gpt-4.1-mini');
-      expect(callArgs.temperature).toBe(0);
-      expect(callArgs.max_tokens).toBe(1000);
+      expect(callArgs.model).toBe('claude-haiku-5-5');
+      // Claude Haiku 5.5 rejects sampling parameters
+      expect(callArgs).not.toHaveProperty('temperature');
 
-      // Verify messages contain image content blocks
-      const userMessage = callArgs.messages[1];
+      const [userMessage] = callArgs.messages;
       expect(userMessage.role).toBe('user');
-      expect(Array.isArray(userMessage.content)).toBe(true);
-      // Text block + 2 image blocks
-      expect(userMessage.content).toHaveLength(3);
-      expect(userMessage.content[0].type).toBe('text');
-      expect(userMessage.content[1].type).toBe('image_url');
-      expect(userMessage.content[2].type).toBe('image_url');
+      expect(userMessage.content.map((b: { type: string }) => b.type)).toEqual(['text', 'image', 'image']);
+      expect(userMessage.content[1].source).toEqual({
+        type: 'base64',
+        media_type: 'image/jpeg',
+        data: Buffer.from('fake-image-data').toString('base64'),
+      });
     });
 
     it('should return empty string when API call fails', async () => {
@@ -140,7 +133,9 @@ describe('Vision Service', () => {
 
     it('should return empty string when response has no content', async () => {
       mockCreate.mockResolvedValue({
-        choices: [{ message: { content: null } }],
+        stop_reason: 'end_turn',
+        usage: { input_tokens: 10, output_tokens: 0 },
+        content: [],
       });
 
       const result = await extractOverlayText(['/tmp/frame_001.jpg']);

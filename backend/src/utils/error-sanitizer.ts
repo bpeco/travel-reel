@@ -21,6 +21,8 @@ const INTERNAL_ERROR_PATTERNS = [
   /fetch failed/i,
   /network error/i,
   /openai/i,
+  /anthropic/i,
+  /claude/i,
   /whisper/i,
   /google.*api/i,
   /api[_\s-]?key/i,

@@ -1,5 +1,8 @@
 from pydantic_settings import BaseSettings
 
+# Claude model for the agent, session summaries and guardrails
+SCOUT_MODEL = "claude-haiku-5-5"
+
 
 class Settings(BaseSettings):
     PORT: int = 3001
@@ -7,7 +10,7 @@ class Settings(BaseSettings):
     SUPABASE_URL: str
     SUPABASE_SERVICE_ROLE_KEY: str
     SUPABASE_JWT_SECRET: str
-    OPENAI_API_KEY: str
+    ANTHROPIC_API_KEY: str
     GOOGLE_PLACES_API_KEY: str
     INTERNAL_API_SECRET: str = ""
 
