@@ -164,6 +164,32 @@ describe('POST /chat (proxy to Python Scout)', () => {
     expect(sentBody.tripContext.itineraryId).toBe('660e8400-e29b-41d4-a716-446655440000');
   });
 
+  it('should forward the draft itinerary context to Python service', async () => {
+    mockFetch.mockResolvedValueOnce({
+      status: 200,
+      json: async () => ({ response: 'Your draft has 2 stops.', sessionId: 'abc-123' }),
+    });
+
+    // Same shape the app sends while previewing a reel before saving it
+    const tripContext = {
+      tripId: '550e8400-e29b-41d4-a716-446655440000',
+      itineraryName: 'Rome Day 1',
+      stopsContext: '1. Colosseum (landmarks, Rome)\n2. Trevi Fountain (landmarks, Rome)',
+      isCreationMode: true,
+    };
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/chat',
+      payload: { message: 'Add a gelato place', tripContext },
+    });
+
+    expect(response.statusCode).toBe(200);
+
+    const sentBody = JSON.parse(mockFetch.mock.calls[0][1].body);
+    expect(sentBody.tripContext).toEqual(tripContext);
+  });
+
   describe('Zod validation', () => {
     it('should reject request with missing message', async () => {
       const response = await app.inject({

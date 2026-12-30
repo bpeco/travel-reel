@@ -13,6 +13,7 @@ const ChatRequestSchema = z.object({
     itineraryId: z.string().uuid().optional(),
     itineraryName: z.string().optional(),
     stopsContext: z.string().optional(),
+    isCreationMode: z.boolean().optional(),
   }).optional(),
   confirmActions: z.object({
     confirmed: z.boolean(),
