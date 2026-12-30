@@ -146,7 +146,7 @@ trips <-1:N- trip_places -N:1-> locations
 
 All tables have RLS enabled:
 
-- **profiles**: SELECT/INSERT/UPDATE own (auth.uid() = id)
+- **profiles**: SELECT/INSERT/UPDATE own (auth.uid() = id); users can't change their own `subscription_tier` or `reels_processed_this_month`
 - **trips**: SELECT/INSERT/UPDATE own (auth.uid() = user_id)
 - **reels**: INSERT by authenticated; SELECT/UPDATE via trip_reels -> trips ownership chain
 - **trip_reels**: SELECT/INSERT/DELETE for own trips (via trips.user_id)
