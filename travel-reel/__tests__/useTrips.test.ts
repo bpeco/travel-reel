@@ -105,7 +105,7 @@ jest.mock('../services/supabase', () => ({
       if (table === 'stops') {
         return mockStopsFrom;
       }
-      if (table === 'reels') {
+      if (table === 'trip_reels') {
         return mockReelsFrom;
       }
       return {

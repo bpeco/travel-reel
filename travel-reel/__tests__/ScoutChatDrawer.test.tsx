@@ -115,7 +115,7 @@ describe('ScoutChatDrawer', () => {
 
   it('sends messages via input', async () => {
     const chat = createMockChat();
-    const { getByPlaceholderText } = render(
+    const { getByPlaceholderText, getByLabelText } = render(
       <ScoutChatDrawer
         visible={true}
         onClose={mockOnClose}
@@ -124,9 +124,8 @@ describe('ScoutChatDrawer', () => {
       />
     );
 
-    const input = getByPlaceholderText('Ask Scout anything...');
-    fireEvent.changeText(input, 'Find me a good cafe');
-    fireEvent(input, 'submitEditing');
+    fireEvent.changeText(getByPlaceholderText('Ask Scout anything...'), 'Find me a good cafe');
+    fireEvent.press(getByLabelText('Send message'));
 
     await waitFor(() => {
       expect(chat.sendMessage).toHaveBeenCalledWith('Find me a good cafe');

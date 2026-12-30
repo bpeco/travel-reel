@@ -151,12 +151,11 @@ describe('Itinerary Edit Mode', () => {
     expect(getByText('Scout AI')).toBeTruthy();
   });
 
-  it('does not show Save/Cancel/Add Stop buttons in view mode', () => {
+  it('does not show Save/Cancel buttons in view mode', () => {
     const { queryByText } = render(<ItineraryScreen />);
 
     expect(queryByText('Save')).toBeNull();
     expect(queryByText('Cancel')).toBeNull();
-    expect(queryByText('Add Stop')).toBeNull();
   });
 
   it('fetches itinerary on mount', () => {

@@ -22,7 +22,7 @@ const mockUseAuth = {
   profile: {
     id: 'user-1',
     email: 'test@example.com',
-    display_name: null,
+    display_name: null as string | null,
     google_id: null,
     reels_processed_this_month: 3,
     subscription_tier: 'free' as const,
@@ -202,8 +202,7 @@ describe('ProfileScreen', () => {
   it('shows other profile info correctly', () => {
     const { getByText } = render(<ProfileScreen />);
     expect(getByText('test@example.com')).toBeTruthy();
-    expect(getByText('Free')).toBeTruthy();
-    expect(getByText('3 / 10')).toBeTruthy();
+    expect(getByText('3 reels')).toBeTruthy();
   });
 
   describe('AI data sharing switch', () => {

@@ -124,7 +124,9 @@ export default function SavePlacesScreen() {
     }
     api.getTripPlaces(tripId).then((response) => {
       if (!response.error && response.data) {
-        const ids = new Set(response.data.places.map((p: Record<string, unknown>) => (p.location_id ?? p.locationId) as string));
+        // The API sends snake_case rows, unlike the TripPlace type
+        const rows = response.data.places as unknown as Record<string, unknown>[];
+        const ids = new Set(rows.map((p) => (p.location_id ?? p.locationId) as string));
         setSavedLocationIds(ids);
       }
       setLoadingSaved(false);

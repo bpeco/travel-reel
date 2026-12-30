@@ -22,7 +22,6 @@ describe('ItineraryMapView - Category Filter', () => {
   const mockStops: ItineraryStop[] = [
     {
       id: '1',
-      itineraryId: 'itin-1',
       orderIndex: 0,
       location: {
         id: 'loc-1',
@@ -32,13 +31,12 @@ describe('ItineraryMapView - Category Filter', () => {
         lng: 2.3376,
         city: 'Paris',
         country: 'France',
-        googlePlaceId: 'place-1',
+        placeId: 'place-1',
       },
-      createdAt: '2024-01-01T00:00:00Z',
+      distanceToNextKm: null,
     },
     {
       id: '2',
-      itineraryId: 'itin-1',
       orderIndex: 1,
       location: {
         id: 'loc-2',
@@ -48,13 +46,12 @@ describe('ItineraryMapView - Category Filter', () => {
         lng: 2.3368,
         city: 'Paris',
         country: 'France',
-        googlePlaceId: 'place-2',
+        placeId: 'place-2',
       },
-      createdAt: '2024-01-01T00:00:00Z',
+      distanceToNextKm: null,
     },
     {
       id: '3',
-      itineraryId: 'itin-1',
       orderIndex: 2,
       location: {
         id: 'loc-3',
@@ -64,9 +61,9 @@ describe('ItineraryMapView - Category Filter', () => {
         lng: 2.2945,
         city: 'Paris',
         country: 'France',
-        googlePlaceId: 'place-3',
+        placeId: 'place-3',
       },
-      createdAt: '2024-01-01T00:00:00Z',
+      distanceToNextKm: null,
     },
   ];
 

@@ -86,7 +86,7 @@ export const SearchLocationModal: React.FC<SearchLocationModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [adding, setAdding] = useState(false);
   const [successState, setSuccessState] = useState(false);
-  const debounceTimer = useRef<NodeJS.Timeout | null>(null);
+  const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<TextInput>(null);
 
   // State 2: Confirm phase (with-position mode)

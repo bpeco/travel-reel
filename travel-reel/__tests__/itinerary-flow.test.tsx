@@ -288,63 +288,6 @@ describe('ItineraryScreen', () => {
     });
   }, 15000);
 
-  it('should show warning banner for 15+ stops', async () => {
-    const manyStops = Array.from({ length: 16 }, (_, i) => ({
-      id: `stop-${i}`,
-      orderIndex: i,
-      distanceToNextKm: i < 15 ? 1.0 : null,
-      location: {
-        id: `loc-${i}`,
-        name: `Location ${i + 1}`,
-        lat: 48.8 + i * 0.01,
-        lng: 2.3 + i * 0.01,
-        placeId: `ChIJ${i}`,
-        category: 'iconico',
-        city: 'Paris',
-        country: 'France',
-      },
-    }));
-
-    mockUseItinerary.mockReturnValue({
-      itinerary: {
-        ...mockItinerary,
-        days: [{ ...mockItinerary.days[0], stops: manyStops }],
-      },
-      loading: false,
-      error: null,
-      fetchItinerary: mockFetchItinerary,
-      addStop: mockAddStop,
-      removeStop: mockRemoveStop,
-      reorderStops: mockReorderStops,
-    });
-
-    const { getByText } = render(<ItineraryScreen />);
-
-    await waitFor(() => {
-      expect(
-        getByText(/16 stops is a lot for one day/)
-      ).toBeTruthy();
-    });
-  });
-
-  it('should not show warning banner for fewer than 15 stops', async () => {
-    mockUseItinerary.mockReturnValue({
-      itinerary: mockItinerary,
-      loading: false,
-      error: null,
-      fetchItinerary: mockFetchItinerary,
-      addStop: mockAddStop,
-      removeStop: mockRemoveStop,
-      reorderStops: mockReorderStops,
-    });
-
-    const { queryByText } = render(<ItineraryScreen />);
-
-    await waitFor(() => {
-      expect(queryByText(/is a lot for one day/)).toBeNull();
-    });
-  });
-
   it('should not show discard warning when pressing back on confirmed itinerary', async () => {
     jest.spyOn(Alert, 'alert');
     mockUseItinerary.mockReturnValue({

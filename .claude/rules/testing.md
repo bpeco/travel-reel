@@ -23,8 +23,8 @@ npx tsc --noEmit
 
 | Layer | Test Files | Tests | Framework |
 |-------|-----------|-------|-----------|
-| Frontend | 44+ files | 388+ tests | Jest + React Testing Library |
-| Node Backend | ~12 files | 49+ tests | Jest |
+| Frontend | 46 files | 472 tests | Jest + React Testing Library |
+| Node Backend | 19 files | 262 tests | Jest |
 | Python Backend | ~6 files | 103+ tests | pytest |
 
 ## What's Tested

@@ -33,8 +33,9 @@ describe('AnimatedSplash', () => {
     const { getByText } = render(
       <AnimatedSplash onAnimationComplete={mockOnAnimationComplete} />
     );
-    expect(getByText('Reels')).toBeTruthy();
-    expect(getByText('Itineraries')).toBeTruthy();
+    expect(getByText('Scroll.')).toBeTruthy();
+    expect(getByText('Plan.')).toBeTruthy();
+    expect(getByText('Travel.')).toBeTruthy();
   });
 
   it('renders 3 loading dots', () => {

@@ -287,6 +287,8 @@ export function ScoutChatDrawer({
             />
             <TouchableOpacity
               onPress={handleSend}
+              accessibilityRole="button"
+              accessibilityLabel="Send message"
               disabled={!inputText.trim() || chat.loading}
               activeOpacity={0.8}
             >

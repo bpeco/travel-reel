@@ -5,8 +5,9 @@ import { Trip } from '../types/database.types';
 
 // Mock useTrips hook
 const mockUseTrips = jest.fn();
+const mockFetchTrips = jest.fn();
 jest.mock('../hooks/useTrips', () => ({
-  useTrips: () => mockUseTrips(),
+  useTrips: () => ({ fetchTrips: mockFetchTrips, ...mockUseTrips() }),
 }));
 
 // Mock expo-linear-gradient

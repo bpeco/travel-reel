@@ -60,7 +60,7 @@ export const DestinationInput: React.FC<DestinationInputProps> = ({
   const [loading, setLoading] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
-  const debounceTimer = useRef<NodeJS.Timeout | null>(null);
+  const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const applyFallback = (query: string, errorMsg: string) => {
     setApiError(errorMsg);
