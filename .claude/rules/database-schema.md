@@ -1,6 +1,6 @@
 # Database Schema (Supabase PostgreSQL)
 
-## Tables (11 total)
+## Tables (12 total)
 
 ```sql
 profiles:
@@ -95,6 +95,11 @@ trip_places:                                        -- Saved places for a trip
 
 rejected_reel_urls:                                 -- Cache table
   - url (VARCHAR, PK), reason (VARCHAR), created_at (TIMESTAMPTZ)
+
+waitlist_emails:                                    -- Old waitlist; no longer blocks signup (20261230_120000)
+  - email (VARCHAR, PK), name (VARCHAR, nullable)
+  - status (VARCHAR, default 'pending', CHECK: 'pending'|'approved')
+  - created_at, approved_at (TIMESTAMPTZ)
 ```
 
 ## Enums
@@ -146,6 +151,7 @@ All tables have RLS enabled:
 - **locations**: Authenticated SELECT only (shared cache, read-only)
 - **trip_places**: Full CRUD via trips ownership
 - **rejected_reel_urls**: Authenticated SELECT; service_role INSERT + bypass
+- **waitlist_emails**: INSERT by anyone; service_role full access
 
 ## Indexes
 
