@@ -499,6 +499,36 @@ describe('API Routes', () => {
       expect(body.result.transcript).toContain(overlay);
     });
 
+    it('should read the frames and description when the video has no audio track', async () => {
+      const overlay = 'Colosseum, Trevi Fountain, Pantheon and Piazza Navona';
+      const description = 'How to spend 1 perfect day in Rome';
+      visionService.extractOverlayText.mockResolvedValueOnce(overlay);
+      whisperService.transcribeAudio.mockClear();
+      ytdlpService.downloadAudio.mockResolvedValueOnce({
+        audioPath: null,
+        subtitleTier: 'none',
+        subtitleText: null,
+        description,
+        title: '',
+        contentType: 'video',
+        cleanup: jest.fn().mockResolvedValue(undefined),
+      });
+
+      const res = await app.inject({
+        method: 'POST',
+        url: '/process-reel',
+        payload: { url: VALID_TIKTOK_URL, tripId: VALID_TRIP_ID },
+      });
+      const { jobId } = res.json();
+      await new Promise((r) => setTimeout(r, 300));
+
+      const body = (await app.inject({ method: 'GET', url: `/job/${jobId}` })).json();
+      expect(whisperService.transcribeAudio).not.toHaveBeenCalled();
+      expect(body.status).toBe('completed');
+      expect(body.result.transcript).toContain(overlay);
+      expect(body.result.transcript).toContain(description);
+    });
+
     it('should use the auto-subs as transcript when nobody speaks (tier 2)', async () => {
       whisperService.transcribeAudio.mockResolvedValueOnce('');
       ytdlpService.downloadAudio.mockResolvedValueOnce({

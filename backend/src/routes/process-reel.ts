@@ -279,7 +279,7 @@ async function processReel(
             percent: 50,
           });
           // No speech found: the auto-subs are all we have
-          transcript = (await transcribeAudio(audioPath!)) || (subtitleText ?? '');
+          transcript = (audioPath ? await transcribeAudio(audioPath) : '') || (subtitleText ?? '');
           subtitlesForContext = subtitleText ?? undefined;
           console.log(`[Subtitles] Tier 2 — auto-subs (${subtitleText ? subtitleText.split(/\s+/).length : 0} words), combining with Whisper`);
           break;
@@ -291,7 +291,8 @@ async function processReel(
             step: 'Transcribing audio...',
             percent: 50,
           });
-          transcript = await transcribeAudio(audioPath!);
+          // No audio track: an empty transcript sends it to the vision fallback below
+          transcript = audioPath ? await transcribeAudio(audioPath) : '';
           console.log(`[Subtitles] Tier 3 — no subs, Whisper only`);
           break;
       }

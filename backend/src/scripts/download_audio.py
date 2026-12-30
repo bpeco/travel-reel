@@ -256,7 +256,7 @@ def download_subtitles_only(url: str, output_dir: str, lang: str, auto: bool = F
 
 
 def download_audio_file(url: str, output_dir: str, cookie_file: str | None = None) -> str | None:
-    """Download audio only. Returns audio path or None."""
+    """Download audio only. Returns audio path, or None if the video has no audio track."""
     output_template = os.path.join(output_dir, "%(id)s.%(ext)s")
 
     ydl_opts = {
@@ -285,6 +285,9 @@ def download_audio_file(url: str, output_dir: str, cookie_file: str | None = Non
         # Expected — max_downloads=1 triggers this after the first file completes.
         pass
     except yt_dlp.utils.DownloadError as e:
+        # Instagram serves some reels without an audio track
+        if "unable to obtain file audio codec" in str(e):
+            return None
         error_type, message = classify_error(str(e))
         output_error(message, error_type)
     except Exception as e:
@@ -359,35 +362,22 @@ def main() -> None:
         # Fallback: manual sub download failed, try audio instead
 
     # Tier 2: Auto-generated subtitles available
+    subtitle_text = None
     if auto_lang:
         subtitle_text = download_subtitles_only(url, output_dir, auto_lang, auto=True, cookie_file=cookie_file)
-        audio_path = download_audio_file(url, output_dir, cookie_file)
 
-        if audio_path:
-            output_success(
-                subtitle_tier="auto",
-                subtitle_text=subtitle_text,  # may be None if sub download failed
-                audio_path=audio_path,
-                description=description,
-                title=title,
-                content_type=content_type,
-            )
-        # If audio download failed, download_audio_file already called output_error
-
-    # Tier 3: No subtitles — download audio only (original behavior)
+    # Tier 2 and 3: download the audio (exits with an error if the download fails)
     audio_path = download_audio_file(url, output_dir, cookie_file)
-    if audio_path:
-        output_success(
-            subtitle_tier="none",
-            subtitle_text=None,
-            audio_path=audio_path,
-            description=description,
-            title=title,
-            content_type=content_type,
-        )
 
-    # If we get here, nothing worked
-    output_error("yt-dlp did not produce an audio file", "download_failed")
+    # Without audio or subtitles the caller falls back to the frames and the description
+    output_success(
+        subtitle_tier="auto" if auto_lang and (audio_path or subtitle_text) else "none",
+        subtitle_text=subtitle_text,
+        audio_path=audio_path,
+        description=description,
+        title=title,
+        content_type=content_type,
+    )
 
 
 def download_video(url: str, output_dir: str, cookie_file: str | None = None) -> str | None:
