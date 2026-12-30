@@ -12,7 +12,7 @@
  * - Keyboard-aware layout
  */
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -24,6 +24,7 @@ import {
   Platform,
   useColorScheme,
 } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -72,12 +73,15 @@ export default function ChatScreen() {
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
   const sendSound = useAudioPlayer(require('../../assets/sounds/send_message.mp3'));
 
-  // Show consent modal when chat screen mounts without consent
-  useEffect(() => {
-    if (!hasAIConsent) {
-      showAIConsentModal();
-    }
-  }, [hasAIConsent, showAIConsentModal]);
+  // Show consent modal when the chat tab is open without consent. Tied to focus because
+  // the tab stays mounted, and turning consent off in Profile must not reopen the modal.
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasAIConsent) {
+        showAIConsentModal();
+      }
+    }, [hasAIConsent, showAIConsentModal])
+  );
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {

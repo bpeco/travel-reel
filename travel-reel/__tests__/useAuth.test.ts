@@ -1,6 +1,6 @@
 import React from 'react';
 import { renderHook, act, waitFor } from '@testing-library/react-native';
-import { mockSupabaseAuth } from './setup';
+import { mockSupabaseAuth, mockSupabaseFrom } from './setup';
 
 // Import setup to ensure mocks are registered
 import './setup';
@@ -555,6 +555,61 @@ describe('useAuth hook', () => {
       expect(result.current.user).toEqual({ id: 'user-1', email: 'test@example.com' });
       expect(result.current.actionLoading).toBe(false);
       expect(result.current.initialized).toBe(true);
+    });
+  });
+
+  describe('privacy', () => {
+    const session = {
+      user: { id: 'user-1', email: 'test@example.com' },
+      access_token: 'token-1',
+    };
+
+    describe('revokeAIConsent', () => {
+      let consentAt: string | null;
+      let updateError: Error | null;
+      const update = jest.fn();
+
+      beforeEach(() => {
+        consentAt = '2026-01-01T00:00:00Z';
+        updateError = null;
+        mockSupabaseAuth.getSession.mockResolvedValue({ data: { session } });
+        update.mockImplementation((values: { ai_data_consent_at: string | null }) => ({
+          eq: jest.fn(async () => {
+            if (!updateError) consentAt = values.ai_data_consent_at;
+            return { error: updateError };
+          }),
+        }));
+        mockSupabaseFrom.mockImplementation(() => ({
+          select: jest.fn().mockReturnThis(),
+          eq: jest.fn().mockReturnThis(),
+          single: jest.fn(async () => ({ data: { id: 'user-1', ai_data_consent_at: consentAt }, error: null })),
+          update,
+        }));
+      });
+
+      it('clears the consent date and turns the permission off', async () => {
+        const { result } = renderHook(() => useAuth(), { wrapper });
+        await waitFor(() => expect(result.current.hasAIConsent).toBe(true));
+
+        await act(async () => {
+          await result.current.revokeAIConsent();
+        });
+
+        expect(update).toHaveBeenCalledWith({ ai_data_consent_at: null });
+        expect(result.current.hasAIConsent).toBe(false);
+      });
+
+      it('keeps the permission on and throws when saving fails', async () => {
+        updateError = new Error('network');
+        const { result } = renderHook(() => useAuth(), { wrapper });
+        await waitFor(() => expect(result.current.hasAIConsent).toBe(true));
+
+        await act(async () => {
+          await expect(result.current.revokeAIConsent()).rejects.toThrow('network');
+        });
+
+        expect(result.current.hasAIConsent).toBe(true);
+      });
     });
   });
 });

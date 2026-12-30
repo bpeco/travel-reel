@@ -26,11 +26,19 @@ describe('AIConsentModal', () => {
     expect(getByText('Your permission is required')).toBeTruthy();
   });
 
-  it('displays data sharing description', () => {
+  it('names each AI provider and the data it receives', () => {
     const { getByText } = render(<AIConsentModal {...defaultProps} />);
 
-    expect(getByText(/reel audio, transcripts, and chat messages/)).toBeTruthy();
-    expect(getByText(/personal info.*never shared/)).toBeTruthy();
+    expect(getByText(/OpenAI.*reel audio/)).toBeTruthy();
+    expect(getByText(/Anthropic \(Claude\).*transcripts, captions, and video images/)).toBeTruthy();
+    expect(getByText(/Anthropic \(Claude\).*Scout AI messages/)).toBeTruthy();
+  });
+
+  it('says what is not sent and where to turn it off', () => {
+    const { getByText } = render(<AIConsentModal {...defaultProps} />);
+
+    expect(getByText(/never send them your email or name/)).toBeTruthy();
+    expect(getByText(/turn this off anytime in your Profile/)).toBeTruthy();
   });
 
   it('calls onAccept when I Agree is pressed', () => {

@@ -30,6 +30,15 @@ interface AIConsentModalProps {
 
 const PRIVACY_URL = 'https://reelify-waitlist.vercel.app/privacy';
 
+// Apple 5.1.2(i): name who receives the data. Keep in sync with the privacy policy.
+const AI_PROVIDERS = [
+  { name: 'OpenAI', data: 'reel audio, to transcribe it.' },
+  {
+    name: 'Anthropic (Claude)',
+    data: 'reel transcripts, captions, and video images, your Scout AI messages, and the trips and places needed to answer you.',
+  },
+];
+
 export function AIConsentModal({
   visible,
   onAccept,
@@ -70,11 +79,17 @@ export function AIConsentModal({
           {/* Body */}
           <View style={styles.body}>
             <Text style={[styles.bodyText, { color: c.foreground }]}>
-              Reelify sends reel audio, transcripts, and chat messages to third-party AI services to extract locations and power Scout AI.
+              To find places in your reels and power Scout AI, Reelify sends data to these third-party AI services:
             </Text>
 
+            {AI_PROVIDERS.map(({ name, data }) => (
+              <Text key={name} style={[styles.bodyText, { color: c.foreground }]}>
+                <Text style={styles.providerName}>{name}:</Text> {data}
+              </Text>
+            ))}
+
             <Text style={[styles.bodyTextSecondary, { color: c.mutedForeground }]}>
-              Your personal info (email, name) is never shared.
+              We never send them your email or name. You can turn this off anytime in your Profile.
             </Text>
 
             <TouchableOpacity
@@ -173,6 +188,9 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.regular,
     fontSize: 14,
     lineHeight: 21,
+  },
+  providerName: {
+    fontFamily: typography.fontFamily.semiBold,
   },
   bodyTextSecondary: {
     fontFamily: typography.fontFamily.medium,

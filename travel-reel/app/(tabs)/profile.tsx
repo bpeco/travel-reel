@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, Alert } from 'react-native';
+import { View, Text, TextInput, Pressable, StyleSheet, Alert, Switch } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Mail, BarChart3, User, Pencil, Check, X, ShieldCheck } from 'lucide-react-native';
@@ -8,7 +8,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Button, Card } from '../../components/common';
 
 export default function ProfileScreen() {
-  const { user, profile, signOut, updateDisplayName, deleteAccount, actionLoading, hasAIConsent, showAIConsentModal } = useAuth();
+  const { user, profile, signOut, updateDisplayName, deleteAccount, actionLoading, hasAIConsent, showAIConsentModal, revokeAIConsent } = useAuth();
 
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState('');
@@ -62,6 +62,32 @@ export default function ProfileScreen() {
             const { error } = await signOut();
             if (error) {
               Alert.alert('Error', error.message);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleAIConsentChange = (enabled: boolean) => {
+    if (enabled) {
+      showAIConsentModal();
+      return;
+    }
+
+    Alert.alert(
+      'Turn Off AI Data Sharing',
+      'Reelify will stop sending your data to AI services. You won\'t be able to process reels or use Scout AI until you turn it back on. Your trips and places stay the same.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Turn Off',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await revokeAIConsent();
+            } catch (error) {
+              Alert.alert('Error', 'Failed to turn off AI data sharing. Please try again.');
             }
           },
         },
@@ -195,18 +221,19 @@ export default function ProfileScreen() {
 
             <View style={styles.divider} />
 
-            <Pressable
-              style={styles.infoRow}
-              onPress={hasAIConsent ? undefined : showAIConsentModal}
-            >
+            <View style={styles.infoRow}>
               <View style={styles.infoLabelContainer}>
                 <ShieldCheck size={16} color={hasAIConsent ? colors.light.primary : colors.light.mutedForeground} />
                 <Text style={styles.infoLabel}>AI Data Sharing</Text>
               </View>
-              <Text style={[styles.infoValue, hasAIConsent && { color: colors.light.primary }]}>
-                {hasAIConsent ? 'Enabled' : 'Not Enabled'}
-              </Text>
-            </Pressable>
+              <Switch
+                testID="ai-consent-switch"
+                accessibilityLabel="AI Data Sharing"
+                value={hasAIConsent}
+                onValueChange={handleAIConsentChange}
+                trackColor={{ true: colors.light.primary }}
+              />
+            </View>
           </Card.Content>
         </Card>
 

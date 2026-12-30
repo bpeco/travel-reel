@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
+import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 
 // Import setup first
 import './setup';
@@ -12,6 +13,8 @@ jest.mock('expo-router', () => ({
 
 // Mock useAuth with controllable state
 const mockUpdateDisplayName = jest.fn();
+const mockShowAIConsentModal = jest.fn();
+const mockRevokeAIConsent = jest.fn();
 
 const mockUseAuth = {
   user: { id: 'user-1', email: 'test@example.com' } as any,
@@ -40,6 +43,9 @@ const mockUseAuth = {
   refreshProfile: jest.fn(),
   deleteAccount: jest.fn(),
   isPasswordRecovery: false,
+  hasAIConsent: false,
+  showAIConsentModal: mockShowAIConsentModal,
+  revokeAIConsent: mockRevokeAIConsent,
 };
 
 jest.mock('../contexts/AuthContext', () => ({
@@ -198,5 +204,60 @@ describe('ProfileScreen', () => {
     expect(getByText('test@example.com')).toBeTruthy();
     expect(getByText('Free')).toBeTruthy();
     expect(getByText('3 / 10')).toBeTruthy();
+  });
+
+  describe('AI data sharing switch', () => {
+    let alertSpy: jest.SpyInstance;
+
+    const pressAlertButton = async (label: string) => {
+      const buttons = alertSpy.mock.calls[0][2] as { text: string; onPress?: () => unknown }[];
+      await act(async () => {
+        await buttons.find((button) => button.text === label)?.onPress?.();
+      });
+    };
+
+    beforeEach(() => {
+      alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      mockRevokeAIConsent.mockResolvedValue(undefined);
+    });
+
+    afterEach(() => {
+      alertSpy.mockRestore();
+      mockUseAuth.hasAIConsent = false;
+    });
+
+    it('asks for permission when turned on', () => {
+      const { getByTestId } = render(<ProfileScreen />);
+      expect(getByTestId('ai-consent-switch').props.value).toBe(false);
+
+      fireEvent(getByTestId('ai-consent-switch'), 'valueChange', true);
+
+      expect(mockShowAIConsentModal).toHaveBeenCalledTimes(1);
+      expect(mockRevokeAIConsent).not.toHaveBeenCalled();
+    });
+
+    it('withdraws permission only after confirming', async () => {
+      mockUseAuth.hasAIConsent = true;
+      const { getByTestId } = render(<ProfileScreen />);
+      expect(getByTestId('ai-consent-switch').props.value).toBe(true);
+
+      fireEvent(getByTestId('ai-consent-switch'), 'valueChange', false);
+      expect(mockRevokeAIConsent).not.toHaveBeenCalled();
+
+      await pressAlertButton('Turn Off');
+      expect(mockRevokeAIConsent).toHaveBeenCalledTimes(1);
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells the user when it could not be turned off', async () => {
+      mockUseAuth.hasAIConsent = true;
+      mockRevokeAIConsent.mockRejectedValue(new Error('network'));
+      const { getByTestId } = render(<ProfileScreen />);
+
+      fireEvent(getByTestId('ai-consent-switch'), 'valueChange', false);
+      await pressAlertButton('Turn Off');
+
+      expect(alertSpy).toHaveBeenLastCalledWith('Error', expect.any(String));
+    });
   });
 });

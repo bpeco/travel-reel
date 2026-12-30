@@ -39,6 +39,7 @@ interface AuthActions {
   showAIConsentModal: () => void;
   hideAIConsentModal: () => void;
   grantAIConsent: () => Promise<void>;
+  revokeAIConsent: () => Promise<void>;
 }
 
 export type UseAuthReturn = AuthState & AuthActions;
@@ -512,6 +513,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, aiConsentModalVisible: false }));
   }, [state.user, refreshProfile]);
 
+  const revokeAIConsent = useCallback(async () => {
+    if (!state.user) return;
+
+    const { error } = await supabase
+      .from('profiles')
+      .update({ ai_data_consent_at: null })
+      .eq('id', state.user.id);
+
+    if (error) {
+      console.error('Error revoking AI consent:', error);
+      throw error;
+    }
+
+    await refreshProfile();
+  }, [state.user, refreshProfile]);
+
   const value: UseAuthReturn = {
     ...state,
     signUp,
@@ -529,6 +546,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     showAIConsentModal,
     hideAIConsentModal,
     grantAIConsent,
+    revokeAIConsent,
   };
 
   return (
