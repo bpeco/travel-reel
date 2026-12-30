@@ -73,7 +73,7 @@ export default function SignupScreen() {
     } else {
       Alert.alert(
         'Check Your Email',
-        'We sent you a confirmation email. Please verify your email to continue.',
+        'We sent you a confirmation email. Please verify your email to continue. If you already have an account with this email, you won\'t get one: sign in or reset your password instead.',
         [{
           text: 'OK',
           onPress: () => {
