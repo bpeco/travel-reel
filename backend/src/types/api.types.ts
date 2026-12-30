@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { canonicalizeReelUrl } from '../utils/reel-url';
 
 // TikTok and Instagram URL patterns
 const TIKTOK_REGEX = /^https?:\/\/(www\.|vm\.|vt\.)?tiktok\.com\/.+/i;
@@ -11,7 +12,8 @@ export const ProcessReelRequestSchema = z.object({
     .refine(
       (url) => TIKTOK_REGEX.test(url) || INSTAGRAM_REGEX.test(url),
       'URL must be from TikTok or Instagram'
-    ),
+    )
+    .transform(canonicalizeReelUrl),
   tripId: z.string().uuid('tripId must be a valid UUID'),
 });
 

@@ -57,7 +57,7 @@ Job result includes `subtitleTier` to indicate which path was taken.
 
 ## Reel Deduplication
 
-If a reel URL was already processed successfully in another trip:
+If a reel URL was already processed successfully in another trip (links are compared without the `?igsh=...` part that changes on every share, see `backend/src/utils/reel-url.ts`):
 - Backend copies existing transcript + reel_locations instead of re-downloading/re-processing
 - Progress updates include `isReusing: true` flag
 - Still creates trip_reels junction and increments user's monthly count

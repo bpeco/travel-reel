@@ -60,7 +60,7 @@ travel-reel/                          # Expo/React Native frontend
 │   ├── colors.ts, typography.ts (Plus Jakarta Sans), spacing.ts (8-based grid)
 │   ├── shadows.ts, borderRadius.ts, gradients.ts, animations.ts (springs, durations)
 │   └── index.ts                     # Barrel with theme object + helpers
-└── __tests__/                       # 44+ test files (Jest + React Testing Library)
+└── __tests__/                       # 46 test files (Jest + React Testing Library)
 
 backend/                             # Node.js API (Fastify 5.2.1)
 ├── src/
@@ -96,6 +96,7 @@ backend/                             # Node.js API (Fastify 5.2.1)
 │   ├── utils/
 │   │   ├── routing.ts               # Haversine + nearest-neighbor + 2-opt
 │   │   ├── retry.ts                 # Exponential backoff retry
+│   │   ├── reel-url.ts              # Same link for every share of a reel
 │   │   ├── categories.ts            # Google Place type → app category
 │   │   └── country-coordinates.ts   # 150+ country bounding boxes
 │   ├── prompts/
