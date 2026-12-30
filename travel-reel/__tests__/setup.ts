@@ -26,6 +26,8 @@ jest.mock('react-native-reanimated', () => {
     },
     useSharedValue: jest.fn((init) => ({ value: init })),
     useAnimatedStyle: jest.fn((fn) => fn()),
+    useAnimatedScrollHandler: jest.fn(() => jest.fn()),
+    interpolateColor: jest.fn((_value, _inputRange, outputRange) => outputRange[0]),
     withTiming: jest.fn((val, _config, callback) => {
       if (callback) callback(true);
       return val;
@@ -69,6 +71,7 @@ jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(),
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
   notificationAsync: jest.fn(),
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
   selectionAsync: jest.fn(),
 }));
 
@@ -319,6 +322,11 @@ jest.mock('react-native-draggable-flatlist', () => {
     ScaleDecorator,
   };
 });
+
+// Mock expo-audio
+jest.mock('expo-audio', () => ({
+  useAudioPlayer: jest.fn(() => ({ play: jest.fn(), pause: jest.fn(), seekTo: jest.fn() })),
+}));
 
 // Mock posthog-react-native
 jest.mock('posthog-react-native', () => ({

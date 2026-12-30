@@ -16,10 +16,6 @@ jest.mock('expo-router', () => ({
   },
 }));
 
-jest.mock('expo-audio', () => ({
-  useAudioPlayer: () => ({ play: jest.fn(), seekTo: jest.fn() }),
-}));
-
 jest.mock('../contexts/AuthContext', () => ({ useAuth: () => mockAuth }));
 
 jest.mock('../hooks/useChat', () => ({

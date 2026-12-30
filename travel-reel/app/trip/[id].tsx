@@ -68,6 +68,7 @@ export default function TripDetailScreen() {
   const [trip, setTrip] = useState<Trip | null>(null);
   const [itineraries, setItineraries] = useState<ItinerarySummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [itinerariesLoading, setItinerariesLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>('itineraries');
   const [datePickerVisible, setDatePickerVisible] = useState(false);
@@ -84,6 +85,19 @@ export default function TripDetailScreen() {
         return;
       }
 
+      // Load the itineraries and places while the trip loads, and show each part as it arrives
+      if (user) {
+        api
+          .getItinerariesForTrip(id)
+          .then((response) => {
+            if (response.data) {
+              setItineraries(response.data.itineraries);
+            }
+          })
+          .finally(() => setItinerariesLoading(false));
+        fetchPlaces(id);
+      }
+
       try {
         const { data, error: fetchError } = await supabase
           .from('trips')
@@ -97,15 +111,6 @@ export default function TripDetailScreen() {
           return;
         }
         setTrip(data);
-
-        if (user) {
-          const itinResponse = await api.getItinerariesForTrip(id);
-          if (itinResponse.data) {
-            setItineraries(itinResponse.data.itineraries);
-          }
-
-          await fetchPlaces(id);
-        }
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Failed to load trip');
       } finally {
@@ -249,6 +254,14 @@ export default function TripDetailScreen() {
 
   const renderTabContent = () => {
     if (activeTab === 'itineraries') {
+      if (itinerariesLoading) {
+        return (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={c.primary} />
+          </View>
+        );
+      }
+
       const itineraryCount = itineraries.length;
       return (
         <ScrollView style={styles.content} contentContainerStyle={styles.contentInner}>
