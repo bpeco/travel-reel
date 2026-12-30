@@ -21,7 +21,7 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://travel-reel-production.up.railway.app",
         "EXPO_PUBLIC_SUPABASE_URL": "https://kvhpipvfazcoihmjfryq.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt2aHBpcHZmYXpjb2lobWpmcnlxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjkyODk5MDgsImV4cCI6MjA4NDg2NTkwOH0.uOeZ7RbyIHe_aLtoRia67OU3aeKS4BRfxlsaM8zGAAo"
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_7bz_MUB0bCle_fdF6LQKcA_sS6fERTP"
       }
     }
   },
