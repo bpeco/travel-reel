@@ -62,6 +62,33 @@ function buildPhotoUrl(photoName: string): string {
 }
 
 /**
+ * Get a new photo URL for a place Google already identified.
+ * Returns null if the place has no photos or no longer exists; throws on any other error.
+ */
+export async function fetchPlacePhotoUrl(placeId: string): Promise<string | null> {
+  const response = await fetch(
+    `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`,
+    {
+      headers: {
+        'X-Goog-Api-Key': getEnv().GOOGLE_PLACES_API_KEY,
+        // Only these fields: any other one makes the request a paid one
+        'X-Goog-FieldMask': 'id,photos',
+      },
+      signal: AbortSignal.timeout(3000),
+    }
+  );
+
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    throw new Error(`Google Places returned ${response.status}`);
+  }
+
+  const place = (await response.json()) as PlaceDetailsResponse;
+  const photoName = place.photos?.[0]?.name;
+  return photoName ? buildPhotoUrl(photoName) : null;
+}
+
+/**
  * Normalize UPPERCASE location names to Title Case for better Google Places results.
  * Only activates when >70% of alphabetic chars are uppercase (e.g., "SIENA", "VAL D'ORCIA").
  * Handles common prepositions that should stay lowercase.

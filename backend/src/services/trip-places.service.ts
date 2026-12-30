@@ -1,5 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { getEnv } from '../config/env';
+import { getFreshPhotoUrls } from './place-photos.service';
 
 let _supabase: SupabaseClient | null = null;
 
@@ -93,7 +94,8 @@ export async function listTripPlaces(
         country,
         photo_url,
         rating,
-        price_level
+        price_level,
+        cached_at
       )
     `)
     .eq('trip_id', tripId)
@@ -129,10 +131,16 @@ export async function listTripPlaces(
       photo_url: string | null;
       rating: number | null;
       price_level: number | null;
+      cached_at: string | null;
     };
   };
 
-  return (data as unknown as TripPlaceRow[]).map((row) => ({
+  const rows = data as unknown as TripPlaceRow[];
+  const photoUrls = await getFreshPhotoUrls(
+    rows.map((row) => ({ ...row.location, id: row.location_id }))
+  );
+
+  return rows.map(({ location: { cached_at: _cachedAt, ...location }, ...row }) => ({
     id: row.id,
     trip_id: row.trip_id,
     location_id: row.location_id,
@@ -142,7 +150,7 @@ export async function listTripPlaces(
     reel_id: row.reel_id,
     created_at: row.created_at,
     deleted_at: row.deleted_at,
-    location: row.location,
+    location: { ...location, photo_url: photoUrls.get(row.location_id) ?? null },
   }));
 }
 

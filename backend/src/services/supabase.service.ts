@@ -2,6 +2,7 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { getEnv } from '../config/env';
 import { ResolvedLocation, ExtractedLocation, ExtractedPlace } from '../types/job.types';
 import { ReelType } from './classification.service';
+import { getFreshPhotoUrls } from './place-photos.service';
 
 let _supabase: SupabaseClient | null = null;
 
@@ -559,6 +560,7 @@ export async function getLocationsFromReel(
       raw_text,
       day_number,
       locations:resolved_location_id (
+        id,
         name,
         lat,
         lng,
@@ -568,7 +570,8 @@ export async function getLocationsFromReel(
         country,
         photo_url,
         rating,
-        price_level
+        price_level,
+        cached_at
       )
     `)
     .eq('reel_id', reelId);
@@ -581,6 +584,7 @@ export async function getLocationsFromReel(
     raw_text: string;
     day_number: number | null;
     locations: {
+      id: string;
       name: string;
       lat: number;
       lng: number;
@@ -591,10 +595,16 @@ export async function getLocationsFromReel(
       photo_url: string | null;
       rating: number | null;
       price_level: number | null;
+      cached_at: string | null;
     } | null;
   };
 
-  return (data as unknown as ReelLocationRow[]).map((row) => ({
+  const rows = data as unknown as ReelLocationRow[];
+  const photoUrls = await getFreshPhotoUrls(
+    rows.flatMap((row) => (row.locations ? [row.locations] : []))
+  );
+
+  return rows.map((row) => ({
     rawText: row.raw_text,
     dayNumber: row.day_number ?? undefined,
     resolvedLocation: row.locations
@@ -606,7 +616,7 @@ export async function getLocationsFromReel(
           category: row.locations.category,
           city: row.locations.city || undefined,
           country: row.locations.country || undefined,
-          photoUrl: row.locations.photo_url || undefined,
+          photoUrl: photoUrls.get(row.locations.id) || undefined,
           rating: row.locations.rating || undefined,
           priceLevel: row.locations.price_level || undefined,
         }
@@ -636,7 +646,8 @@ export async function getPlacesFromReel(
         country,
         photo_url,
         rating,
-        price_level
+        price_level,
+        cached_at
       )
     `)
     .eq('reel_id', reelId);
@@ -659,10 +670,16 @@ export async function getPlacesFromReel(
       photo_url: string | null;
       rating: number | null;
       price_level: number | null;
+      cached_at: string | null;
     } | null;
   };
 
-  return (data as unknown as ReelLocationRow[]).map((row) => ({
+  const rows = data as unknown as ReelLocationRow[];
+  const photoUrls = await getFreshPhotoUrls(
+    rows.flatMap((row) => (row.locations ? [row.locations] : []))
+  );
+
+  return rows.map((row) => ({
     rawText: row.raw_text,
     category: row.locations?.category || 'landmarks',
     creatorTip: row.context || undefined,
@@ -676,7 +693,7 @@ export async function getPlacesFromReel(
           category: row.locations.category,
           city: row.locations.city || undefined,
           country: row.locations.country || undefined,
-          photoUrl: row.locations.photo_url || undefined,
+          photoUrl: photoUrls.get(row.locations.id) || undefined,
           rating: row.locations.rating || undefined,
           priceLevel: row.locations.price_level || undefined,
         }
