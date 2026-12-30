@@ -65,7 +65,6 @@ const mockUseTrips = {
     updated_at: string;
     deleted_at: string | null;
   }>,
-  totalPlaces: 0,
   loading: false,
   error: null as string | null,
   fetchTrips: jest.fn(),
@@ -99,7 +98,6 @@ describe('Trip Management', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockUseTrips.trips = [];
-    mockUseTrips.totalPlaces = 0;
     mockUseTrips.loading = false;
     mockUseTrips.error = null;
     mockUseTrips.createTrip.mockResolvedValue({ data: null, error: null });
@@ -148,7 +146,6 @@ describe('Trip Management', () => {
           deleted_at: null,
         },
       ];
-      mockUseTrips.totalPlaces = 8;
 
       const { getByText, getAllByText, queryByText } = render(<HomeScreen />);
 

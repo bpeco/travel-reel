@@ -18,7 +18,6 @@ export interface TripCreateInput {
 
 interface UseTripsReturn {
   trips: TripWithCounts[];
-  totalPlaces: number;
   totalReels: number;
   loading: boolean;
   error: string | null;
@@ -33,7 +32,6 @@ export function useTrips(): UseTripsReturn {
   const { user } = useAuth();
   const posthog = usePostHog();
   const [trips, setTrips] = useState<TripWithCounts[]>([]);
-  const [totalPlaces, setTotalPlaces] = useState(0);
   const [totalReels, setTotalReels] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -75,30 +73,6 @@ export function useTrips(): UseTripsReturn {
       } else {
         const tripsData = (data || []) as unknown as TripWithCounts[];
         setTrips(tripsData);
-
-        // Fetch total places count across all itineraries
-        const itineraryIds: string[] = [];
-        for (const trip of tripsData) {
-          const { data: itinData } = await supabase
-            .from('itineraries')
-            .select('id')
-            .eq('trip_id', trip.id)
-            .is('deleted_at', null);
-          if (itinData) {
-            itineraryIds.push(...itinData.map((i) => i.id));
-          }
-        }
-
-        if (itineraryIds.length > 0) {
-          const { count } = await supabase
-            .from('stops')
-            .select('*', { count: 'exact', head: true })
-            .in('itinerary_id', itineraryIds)
-            .is('deleted_at', null);
-          setTotalPlaces(count || 0);
-        } else {
-          setTotalPlaces(0);
-        }
 
         // Fetch total completed reels count across all trips
         // Reels are linked to trips via trip_reels junction table
@@ -260,7 +234,6 @@ export function useTrips(): UseTripsReturn {
 
   return {
     trips,
-    totalPlaces,
     totalReels,
     loading,
     error,
