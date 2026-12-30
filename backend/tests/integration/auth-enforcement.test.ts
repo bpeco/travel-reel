@@ -1,7 +1,7 @@
 import '../setup';
 import { buildApp } from '../../src/app';
 import { FastifyInstance } from 'fastify';
-import { authMiddleware } from '../../src/middleware/auth';
+import { authMiddleware, strictAuthMiddleware } from '../../src/middleware/auth';
 
 // Mock all external services so routes can register
 jest.mock('../../src/services/supabase.service', () => ({
@@ -128,7 +128,6 @@ describe('Auth middleware enforcement', () => {
     { method: 'DELETE', url: `/trips/${VALID_UUID}/places/${VALID_UUID}` },
     { method: 'POST', url: '/chat', payload: { message: 'hello' } },
     { method: 'POST', url: '/auth/apple-token', payload: { authorizationCode: 'test' } },
-    { method: 'DELETE', url: '/account' },
   ];
 
   it.each(protectedRoutes)(
@@ -152,6 +151,13 @@ describe('Auth middleware enforcement', () => {
       url: '/health',
     });
 
+    expect(mockAuthMiddleware).not.toHaveBeenCalled();
+  });
+
+  it('DELETE /account should check the live session', async () => {
+    await app.inject({ method: 'DELETE', url: '/account' });
+
+    expect(strictAuthMiddleware).toHaveBeenCalledTimes(1);
     expect(mockAuthMiddleware).not.toHaveBeenCalled();
   });
 

@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { createClient } from '@supabase/supabase-js';
-import { authMiddleware } from '../middleware/auth';
+import { authMiddleware, strictAuthMiddleware } from '../middleware/auth';
 import { getEnv } from '../config/env';
 import {
   exchangeAuthorizationCode,
@@ -137,7 +137,7 @@ export async function accountRoute(app: FastifyInstance): Promise<void> {
    */
   app.delete(
     '/account',
-    { preHandler: authMiddleware },
+    { preHandler: strictAuthMiddleware },
     async (request, reply) => {
       const userId = request.userId;
 

@@ -19,9 +19,28 @@ function getSupabase() {
   return _supabase;
 }
 
-export async function authMiddleware(
+type VerifyToken = (token: string) => Promise<string | null>;
+
+/**
+ * Checks the token's signature and expiry here, with the project's public key.
+ * Supabase falls back to asking its server when the token isn't signed with that key.
+ */
+const verifySignature: VerifyToken = async (token) => {
+  const { data, error } = await getSupabase().auth.getClaims(token);
+  if (error || data?.claims.role !== 'authenticated') return null;
+  return data.claims.sub || null;
+};
+
+/** Asks Supabase, so signed-out sessions and deleted users are rejected right away. */
+const verifySession: VerifyToken = async (token) => {
+  const { data, error } = await getSupabase().auth.getUser(token);
+  return error ? null : (data.user?.id ?? null);
+};
+
+async function authenticate(
   request: FastifyRequest,
-  reply: FastifyReply
+  reply: FastifyReply,
+  verify: VerifyToken
 ): Promise<void> {
   const authHeader = request.headers.authorization;
 
@@ -32,17 +51,26 @@ export async function authMiddleware(
   const token = authHeader.slice(7);
 
   try {
-    const { data, error } = await getSupabase().auth.getUser(token);
+    const userId = await verify(token);
 
-    if (error || !data.user) {
+    if (!userId) {
       return reply.status(401).send({ error: 'Invalid or expired token' });
     }
 
     // Attach JWT-derived userId to request for downstream handlers
-    request.userId = data.user.id;
+    request.userId = userId;
   } catch {
     return reply.status(401).send({ error: 'Authentication failed' });
   }
+}
+
+export async function authMiddleware(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  return authenticate(request, reply, verifySignature);
+}
+
+/** For actions that can't be undone. Adds a round trip to the database region. */
+export async function strictAuthMiddleware(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  return authenticate(request, reply, verifySession);
 }
 
 /** Reset client (for testing) */

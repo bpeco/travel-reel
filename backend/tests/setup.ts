@@ -11,9 +11,13 @@ process.env.SCOUT_API_URL = 'http://localhost:3001';
 
 // Mock auth middleware globally — allows all requests through with a test userId.
 // Individual test files can override this mock or spy on it as needed.
-jest.mock('../src/middleware/auth', () => ({
-  authMiddleware: jest.fn(async (request: Record<string, unknown>) => {
+jest.mock('../src/middleware/auth', () => {
+  const allow = async (request: Record<string, unknown>) => {
     request.userId = '660e8400-e29b-41d4-a716-446655440000';
-  }),
-  resetAuthClient: jest.fn(),
-}));
+  };
+  return {
+    authMiddleware: jest.fn(allow),
+    strictAuthMiddleware: jest.fn(allow),
+    resetAuthClient: jest.fn(),
+  };
+});
