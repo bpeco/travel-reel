@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { Alert } from 'react-native';
 import { Session, User, AuthError } from '@supabase/supabase-js';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
@@ -45,6 +46,19 @@ interface AuthActions {
 export type UseAuthReturn = AuthState & AuthActions;
 
 const AuthContext = createContext<UseAuthReturn | null>(null);
+
+/** The first request after the app comes back from the background can fail, so try again. */
+async function setSessionWithRetry(accessToken: string, refreshToken: string): Promise<Error | null> {
+  for (let attempt = 1; ; attempt++) {
+    const { error } = await supabase.auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken,
+    });
+    if (!error) return null;
+    if (error.name !== 'AuthRetryableFetchError' || attempt === 3) return error;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AuthState>({
@@ -166,34 +180,50 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Handle incoming deep links with auth tokens (email confirmation, password recovery)
   useEffect(() => {
+    let lastUrl: string | null = null;
+
     const handleAuthUrl = async (url: string) => {
       const hashIndex = url.indexOf('#');
-      if (hashIndex === -1) return;
+      if (hashIndex === -1 || url === lastUrl) return;
+      lastUrl = url;
 
       const hashParams = new URLSearchParams(url.substring(hashIndex + 1));
       const accessToken = hashParams.get('access_token');
       const refreshToken = hashParams.get('refresh_token');
-      const type = hashParams.get('type');
+      const isRecovery = hashParams.get('type') === 'recovery';
+
+      if (hashParams.get('error_code') === 'otp_expired') {
+        Alert.alert(
+          'Link Expired',
+          'This link has expired or was already used. If you already confirmed your email, just log in.'
+        );
+        return;
+      }
 
       if (accessToken && refreshToken) {
-        if (type === 'recovery') {
+        if (isRecovery) {
           setIsPasswordRecovery(true);
           AsyncStorage.setItem(PASSWORD_RECOVERY_KEY, 'true');
         }
 
-        const { error } = await supabase.auth.setSession({
-          access_token: accessToken,
-          refresh_token: refreshToken,
-        });
+        const error = await setSessionWithRetry(accessToken, refreshToken);
 
         if (error) {
           console.error('Error setting session from deep link:', error);
-          return;
+          if (isRecovery) {
+            setIsPasswordRecovery(false);
+            AsyncStorage.removeItem(PASSWORD_RECOVERY_KEY);
+            Alert.alert('Something Went Wrong', 'Please request a new password reset email.');
+          } else {
+            Alert.alert('Email Confirmed', 'Log in with your email and password to continue.');
+          }
         }
       }
     };
 
     // Cold start: app was opened via the URL
+    const launchUrl = Linking.getLinkingURL();
+    if (launchUrl) handleAuthUrl(launchUrl);
     Linking.getInitialURL().then((url) => {
       if (url) handleAuthUrl(url);
     });

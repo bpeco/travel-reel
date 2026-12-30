@@ -181,6 +181,7 @@ jest.mock('expo-web-browser', () => ({
 jest.mock('expo-linking', () => ({
   createURL: jest.fn((path) => `reelify://${path}`),
   getInitialURL: jest.fn().mockResolvedValue(null),
+  getLinkingURL: jest.fn().mockReturnValue(null),
   addEventListener: jest.fn().mockReturnValue({ remove: jest.fn() }),
 }));
 
