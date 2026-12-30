@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { MapPin } from 'lucide-react-native';
 import { colors, typography, spacing, borderRadius, shadows, addOpacity } from '@/constants';
+import { googlePlacesHeaders } from '../../utils/google-headers';
 
 export interface DestinationSuggestion {
   description: string;
@@ -89,7 +90,7 @@ export const DestinationInput: React.FC<DestinationInputProps> = ({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-Goog-Api-Key': apiKey,
+          ...googlePlacesHeaders(apiKey),
         },
         body: JSON.stringify({
           input: query,

@@ -67,6 +67,7 @@ import { DetourSuggestion } from '../../hooks/useDetourSuggestions';
 import { PendingAction } from '../../types/chat.types';
 import { findOptimalInsertionIndex, haversineDistance } from '../../utils/routing';
 import { inferCategory, extractCity, extractCountry } from '../../utils/place-details';
+import { googlePlacesHeaders } from '../../utils/google-headers';
 
 const GOOGLE_MAPS_MAX_STOPS = 7;
 
@@ -699,7 +700,7 @@ export default function ItineraryScreen() {
         `https://places.googleapis.com/v1/places/${place.placeId}?fields=displayName,location,types,addressComponents`,
         {
           headers: {
-            'X-Goog-Api-Key': apiKey,
+            ...googlePlacesHeaders(apiKey),
             'X-Goog-FieldMask': 'displayName,location,types,addressComponents',
           },
         }

@@ -55,6 +55,7 @@ travel-reel/                          # Expo/React Native frontend
 │   ├── url-validation.ts            # TikTok/Instagram URL regex validation
 │   ├── categories.ts                # Google Place type → app category mapping (70+ types)
 │   ├── place-details.ts             # Google Places API v1 fetch + address parsing
+│   ├── google-headers.ts            # Headers that identify the app to Google Places
 │   └── pending-places.ts            # In-memory cache for places between screens
 ├── constants/                       # Design token system
 │   ├── colors.ts, typography.ts (Plus Jakarta Sans), spacing.ts (8-based grid)

@@ -28,6 +28,7 @@ import { isValidCategory } from '../../utils/categories';
 import { fetchPlaceDetails, PlaceDetails } from '../../utils/place-details';
 import { findOptimalInsertionIndex } from '../../utils/routing';
 import { ItineraryStop } from '../../types/api.types';
+import { googlePlacesHeaders } from '../../utils/google-headers';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const SHEET_HEIGHT = SCREEN_HEIGHT * 0.75;
@@ -170,7 +171,7 @@ export const SearchLocationModal: React.FC<SearchLocationModalProps> = ({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-Goog-Api-Key': apiKey,
+          ...googlePlacesHeaders(apiKey),
         },
         body: JSON.stringify({
           input: searchQuery,

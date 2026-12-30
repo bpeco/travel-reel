@@ -1,3 +1,5 @@
+import { googlePlacesHeaders } from './google-headers';
+
 /**
  * Shared utilities for fetching and parsing Google Places details.
  * Extracted from itinerary/[id].tsx to be reused by SearchLocationModal's confirm flow.
@@ -54,7 +56,7 @@ export async function fetchPlaceDetails(placeId: string): Promise<PlaceDetails> 
     `https://places.googleapis.com/v1/places/${placeId}?fields=displayName,location,types,addressComponents`,
     {
       headers: {
-        'X-Goog-Api-Key': apiKey,
+        ...googlePlacesHeaders(apiKey),
         'X-Goog-FieldMask': 'displayName,location,types,addressComponents',
       },
     }
