@@ -318,16 +318,40 @@ export async function getItinerary(
 ): Promise<ItineraryResponse> {
   const supabase = getSupabase();
 
-  // Fetch itinerary with trip ownership check
-  const { data: itinerary, error: itinError } = await supabase
-    .from('itineraries')
-    .select(`
-      id, name, status, reel_id, trip_id, created_at,
-      trips!inner(user_id)
-    `)
-    .eq('id', itineraryId)
-    .is('deleted_at', null)
-    .single();
+  // Independent queries: run them together, each round trip to the database is slow.
+  // Nothing is returned until the ownership check below passes.
+  const [
+    { data: itinerary, error: itinError },
+    { data: days, error: daysError },
+    { data: stops, error: stopsError },
+  ] = await Promise.all([
+    supabase
+      .from('itineraries')
+      .select(`
+        id, name, status, reel_id, trip_id, created_at,
+        trips!inner(user_id)
+      `)
+      .eq('id', itineraryId)
+      .is('deleted_at', null)
+      .single(),
+    supabase
+      .from('itinerary_days')
+      .select('id, day_number, name, planned_date')
+      .eq('itinerary_id', itineraryId)
+      .is('deleted_at', null)
+      .order('day_number', { ascending: true }),
+    supabase
+      .from('stops')
+      .select(`
+        id, order_index, user_notes, day_id,
+        locations:location_id (
+          id, name, lat, lng, google_place_id, category, city, country
+        )
+      `)
+      .eq('itinerary_id', itineraryId)
+      .is('deleted_at', null)
+      .order('order_index', { ascending: true }),
+  ]);
 
   if (itinError || !itinerary) {
     throw new Error('Itinerary not found');
@@ -338,41 +362,15 @@ export async function getItinerary(
     throw new Error('Access denied');
   }
 
-  // Fetch days
-  const { data: days, error: daysError } = await supabase
-    .from('itinerary_days')
-    .select('id, day_number, name, planned_date')
-    .eq('itinerary_id', itineraryId)
-    .is('deleted_at', null)
-    .order('day_number', { ascending: true });
-
   if (daysError) {
     throw new Error(`Failed to fetch days: ${daysError.message}`);
   }
 
-  const dayIds = (days || []).map((d) => d.id);
-
-  // Fetch all stops for all days at once
-  let allStopRows: StopRow[] = [];
-  if (dayIds.length > 0) {
-    const { data: stops, error: stopsError } = await supabase
-      .from('stops')
-      .select(`
-        id, order_index, user_notes, day_id,
-        locations:location_id (
-          id, name, lat, lng, google_place_id, category, city, country
-        )
-      `)
-      .eq('itinerary_id', itineraryId)
-      .in('day_id', dayIds)
-      .is('deleted_at', null)
-      .order('order_index', { ascending: true });
-
-    if (stopsError) {
-      throw new Error(`Failed to fetch stops: ${stopsError.message}`);
-    }
-    allStopRows = (stops as unknown as StopRow[]) || [];
+  if (stopsError) {
+    throw new Error(`Failed to fetch stops: ${stopsError.message}`);
   }
+
+  const allStopRows = (stops as unknown as StopRow[]) || [];
 
   // Group stops by day_id
   const stopsByDay: Record<string, StopRow[]> = {};
@@ -410,74 +408,53 @@ export async function getItinerariesForTrip(
 ): Promise<ItinerarySummaryResponse[]> {
   const supabase = getSupabase();
 
-  // Validate ownership
-  const { data: trip, error: tripError } = await supabase
-    .from('trips')
-    .select('id')
-    .eq('id', tripId)
-    .eq('user_id', userId)
-    .is('deleted_at', null)
-    .single();
+  // Independent queries: run them together, each round trip to the database is slow.
+  // Nothing is returned until the ownership check below passes.
+  const [{ data: trip, error: tripError }, { data, error }] = await Promise.all([
+    supabase
+      .from('trips')
+      .select('id')
+      .eq('id', tripId)
+      .eq('user_id', userId)
+      .is('deleted_at', null)
+      .single(),
+    supabase
+      .from('itineraries')
+      .select(`
+        id, name, status, created_at, reel_id, num_days,
+        stops(locations:location_id (category))
+      `)
+      .eq('trip_id', tripId)
+      .is('deleted_at', null)
+      .is('stops.deleted_at', null)
+      .order('created_at', { ascending: false }),
+  ]);
 
   if (tripError || !trip) {
     throw new Error('Trip not found or access denied');
   }
 
-  const { data, error } = await supabase
-    .from('itineraries')
-    .select('id, name, status, created_at, reel_id, num_days')
-    .eq('trip_id', tripId)
-    .is('deleted_at', null)
-    .order('created_at', { ascending: false });
-
   if (error) {
     throw new Error(`Failed to fetch itineraries: ${error.message}`);
   }
 
-  const itineraryIds = (data || []).map((row) => row.id);
+  type StopCategoryRow = { locations: { category: string } | null };
 
-  const categoriesMap: Record<string, string[]> = {};
-  const stopCountMap: Record<string, number> = {};
+  return (data || []).map((row) => {
+    const stops = (row.stops as unknown as StopCategoryRow[] | null) || [];
+    const categories = stops.flatMap((stop) => stop.locations?.category || []);
 
-  if (itineraryIds.length > 0) {
-    // Stop counts + categories
-    const { data: stopsData, error: stopsError } = await supabase
-      .from('stops')
-      .select('itinerary_id, locations:location_id (category)')
-      .in('itinerary_id', itineraryIds)
-      .is('deleted_at', null);
-
-    if (!stopsError && stopsData) {
-      type StopCategoryRow = {
-        itinerary_id: string;
-        locations: { category: string } | null;
-      };
-      const rows = stopsData as unknown as StopCategoryRow[];
-      for (const row of rows) {
-        stopCountMap[row.itinerary_id] = (stopCountMap[row.itinerary_id] || 0) + 1;
-
-        if (row.locations?.category) {
-          if (!categoriesMap[row.itinerary_id]) {
-            categoriesMap[row.itinerary_id] = [];
-          }
-          if (!categoriesMap[row.itinerary_id].includes(row.locations.category)) {
-            categoriesMap[row.itinerary_id].push(row.locations.category);
-          }
-        }
-      }
-    }
-  }
-
-  return (data || []).map((row) => ({
-    id: row.id,
-    name: row.name,
-    status: row.status,
-    createdAt: row.created_at,
-    reelId: row.reel_id,
-    dayCount: row.num_days ?? 0,
-    categories: categoriesMap[row.id] || [],
-    stopCount: stopCountMap[row.id] || 0,
-  }));
+    return {
+      id: row.id,
+      name: row.name,
+      status: row.status,
+      createdAt: row.created_at,
+      reelId: row.reel_id,
+      dayCount: row.num_days ?? 0,
+      categories: [...new Set(categories)],
+      stopCount: stops.length,
+    };
+  });
 }
 
 /**

@@ -254,8 +254,9 @@ describe('Places Routes', () => {
       expect(tripPlacesService.listTripPlaces).toHaveBeenCalledWith('d290f1ee-6c54-4b01-90e6-d701748f0851', 'gastronomy');
     });
 
-    it('should reject if trip not owned by user', async () => {
+    it('should reject if trip not owned by user, without sending its places', async () => {
       jest.spyOn(supabaseService, 'validateTripOwnership').mockResolvedValue(false);
+      jest.spyOn(tripPlacesService, 'listTripPlaces').mockResolvedValue([{ id: 'private-place' }] as never);
 
       const response = await app.inject({
         method: 'GET',
@@ -263,6 +264,7 @@ describe('Places Routes', () => {
       });
 
       expect(response.statusCode).toBe(403);
+      expect(response.body).not.toContain('private-place');
     });
   });
 

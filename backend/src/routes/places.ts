@@ -104,16 +104,17 @@ export async function placesRoute(app: FastifyInstance): Promise<void> {
     const userId = request.userId;
 
     try {
-      // Validate trip ownership
-      const ownsTrip = await validateTripOwnership(tripId, userId);
+      // Run together, each round trip to the database is slow.
+      // The places are only sent if the trip belongs to the user.
+      const [ownsTrip, places] = await Promise.all([
+        validateTripOwnership(tripId, userId),
+        listTripPlaces(tripId, category),
+      ]);
       if (!ownsTrip) {
         return reply.status(403).send({
           error: 'Trip not found or access denied',
         });
       }
-
-      // List places
-      const places = await listTripPlaces(tripId, category);
 
       return reply.status(200).send({ places });
     } catch (error) {
