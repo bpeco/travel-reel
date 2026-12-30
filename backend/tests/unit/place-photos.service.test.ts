@@ -16,6 +16,8 @@ jest.mock('../../src/config/env', () => ({
     SUPABASE_URL: 'https://test.supabase.co',
     SUPABASE_SERVICE_ROLE_KEY: 'test-key',
     GOOGLE_PLACES_API_KEY: 'test-places-key',
+    INTERNAL_API_SECRET: 'test-secret',
+    RAILWAY_PUBLIC_DOMAIN: 'api.test',
   })),
 }));
 
@@ -59,7 +61,7 @@ describe('place photos', () => {
 
     const urls = await getFreshPhotoUrls([location()]);
 
-    expect(urls.get('loc-1')).toContain('places/place-1/photos/new/media');
+    expect(urls.get('loc-1')).toContain('https://api.test/photos/places/place-1/photos/new?s=');
     const [url, options] = mockFetch.mock.calls[0];
     expect(url).toBe('https://places.googleapis.com/v1/places/place-1');
     expect(options.headers['X-Goog-FieldMask']).toBe('id,photos');

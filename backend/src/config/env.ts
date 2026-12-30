@@ -15,7 +15,9 @@ const envSchema = z.object({
   YTDLP_COOKIES_BASE64: z.string().optional(),
   // Python Scout AI service URL
   SCOUT_API_URL: z.string().url(),
-  // Shared secret for internal service-to-service calls (Node -> Python)
+  // Set by Railway. Photo links point here
+  RAILWAY_PUBLIC_DOMAIN: z.string().min(1).optional(),
+  // Shared secret for internal service-to-service calls (Node -> Python). Also signs photo links
   INTERNAL_API_SECRET: z.string().min(1),
   // Apple Sign-In credentials (optional — only required when Apple OAuth is configured)
   APPLE_TEAM_ID: z.string().optional(),

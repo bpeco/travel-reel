@@ -8,6 +8,7 @@ import { itinerariesRoute } from './routes/itineraries';
 import { chatRoute } from './routes/chat';
 import { placesRoute } from './routes/places';
 import { accountRoute } from './routes/account';
+import { photosRoute } from './routes/photos';
 import { sanitizeErrorMessage } from './utils/error-sanitizer';
 
 /** Railway's proxy puts the client IP in X-Real-IP; request.ip is the proxy itself. */
@@ -79,6 +80,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(chatRoute);
   await app.register(placesRoute);
   await app.register(accountRoute);
+  await app.register(photosRoute);
 
   return app;
 }

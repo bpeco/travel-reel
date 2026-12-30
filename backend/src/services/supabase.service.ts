@@ -3,6 +3,7 @@ import { getEnv } from '../config/env';
 import { ResolvedLocation, ExtractedLocation, ExtractedPlace } from '../types/job.types';
 import { ReelType } from './classification.service';
 import { getFreshPhotoUrls } from './place-photos.service';
+import { toPhotoLink } from '../utils/photo-link';
 
 let _supabase: SupabaseClient | null = null;
 
@@ -402,7 +403,7 @@ export async function findCachedLocationByName(
         category: data.category,
         city: data.city,
         country: data.country,
-        photoUrl: data.photo_url,
+        photoUrl: toPhotoLink(data.photo_url) ?? undefined,
         rating: data.rating,
         priceLevel: data.price_level,
       };
@@ -428,7 +429,7 @@ export async function findCachedLocationByName(
     category: data.category,
     city: data.city,
     country: data.country,
-    photoUrl: data.photo_url,
+    photoUrl: toPhotoLink(data.photo_url) ?? undefined,
     rating: data.rating,
     priceLevel: data.price_level,
   };

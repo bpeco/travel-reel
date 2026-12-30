@@ -76,6 +76,7 @@ backend/                             # Node.js API (Fastify 5.2.1)
 │   │   ├── itineraries.ts           # Itinerary + stop + day CRUD (14 endpoints)
 │   │   ├── places.ts                # Trip places CRUD
 │   │   ├── account.ts               # Apple token exchange + account deletion
+│   │   ├── photos.ts                # Place photos without exposing Google's key
 │   │   └── chat.ts                  # Proxy to Python Scout AI service
 │   ├── services/
 │   │   ├── job.service.ts           # In-memory job store (24h TTL, hourly cleanup)
@@ -97,6 +98,7 @@ backend/                             # Node.js API (Fastify 5.2.1)
 │   │   ├── routing.ts               # Haversine + nearest-neighbor + 2-opt
 │   │   ├── retry.ts                 # Exponential backoff retry
 │   │   ├── reel-url.ts              # Same link for every share of a reel
+│   │   ├── photo-link.ts            # Signed links to place photos
 │   │   ├── categories.ts            # Google Place type → app category
 │   │   └── country-coordinates.ts   # 150+ country bounding boxes
 │   ├── prompts/

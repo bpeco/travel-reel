@@ -3,6 +3,7 @@ import { withRetry } from '../utils/retry';
 import { ResolvedLocation } from '../types/job.types';
 import { mapGoogleTypeToCategory } from '../utils/categories';
 import { getCountryBounds } from '../utils/country-coordinates';
+import { buildPhotoLink } from '../utils/photo-link';
 
 interface PlacesApiResponse {
   places?: Array<{
@@ -54,11 +55,27 @@ function parsePriceLevel(priceLevel?: string): number | undefined {
 }
 
 /**
- * Build photo URL from photo resource name.
+ * Get Google's temporary link to a photo, which doesn't include the key.
+ * Returns null if the photo no longer exists; throws on any other error.
  */
-function buildPhotoUrl(photoName: string): string {
-  const apiKey = getEnv().GOOGLE_PLACES_API_KEY;
-  return `https://places.googleapis.com/v1/${photoName}/media?maxHeightPx=400&maxWidthPx=400&key=${apiKey}`;
+export async function fetchPhotoUri(photoName: string): Promise<string | null> {
+  const response = await fetch(
+    `https://places.googleapis.com/v1/${photoName}/media?maxHeightPx=400&maxWidthPx=400&skipHttpRedirect=true`,
+    {
+      headers: { 'X-Goog-Api-Key': getEnv().GOOGLE_PLACES_API_KEY },
+      signal: AbortSignal.timeout(5000),
+    }
+  );
+
+  if (!response.ok) {
+    // Google answers 400 both when the photo's name has expired and when the key is wrong
+    const isKeyError = (await response.text()).includes('API_KEY_INVALID');
+    if ((response.status === 404 || response.status === 400) && !isKeyError) return null;
+    throw new Error(`Google Places returned ${response.status}`);
+  }
+
+  const { photoUri } = (await response.json()) as { photoUri?: string };
+  return photoUri ?? null;
 }
 
 /**
@@ -85,7 +102,7 @@ export async function fetchPlacePhotoUrl(placeId: string): Promise<string | null
 
   const place = (await response.json()) as PlaceDetailsResponse;
   const photoName = place.photos?.[0]?.name;
-  return photoName ? buildPhotoUrl(photoName) : null;
+  return photoName ? buildPhotoLink(photoName) : null;
 }
 
 /**
@@ -192,7 +209,7 @@ export async function geocodeLocation(
 
         // Extract photo URL from first photo if available
         const photoUrl = place.photos?.[0]?.name
-          ? buildPhotoUrl(place.photos[0].name)
+          ? buildPhotoLink(place.photos[0].name)
           : undefined;
 
         // Detect if this place is a destination (city/region/country level)
@@ -273,7 +290,7 @@ export async function searchPlaces(
           }
 
           const photoUrl = place.photos?.[0]?.name
-            ? buildPhotoUrl(place.photos[0].name)
+            ? buildPhotoLink(place.photos[0].name)
             : undefined;
 
           return {

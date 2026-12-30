@@ -107,6 +107,12 @@ Request:  { tripId, userId, places: [{ locationId, reelId?, category, creatorTip
 
 **DELETE /trip-places/:id?userId=&tripId=** -- Soft-delete place
 
+## Place Photos
+
+**GET /photos/places/:placeId/photos/:photoId?s=** -- Redirect to a Google place photo (no auth required)
+- `photo_url` values returned by the API point here, so Google's key is never in a link
+- `s` is a signature made by the server (`backend/src/utils/photo-link.ts`); without it the answer is 404
+
 ## Account Management
 
 **POST /auth/apple-token** -- Exchange Apple authorization code for refresh token

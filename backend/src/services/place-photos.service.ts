@@ -1,5 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { getEnv } from '../config/env';
+import { toPhotoLink } from '../utils/photo-link';
 import { fetchPlacePhotoUrl } from './places.service';
 
 /**
@@ -40,7 +41,7 @@ async function renewPhoto(location: LocationWithPhoto): Promise<string | null> {
     photoUrl = await fetchPlacePhotoUrl(location.google_place_id);
   } catch (error) {
     console.warn(`Failed to renew photo of location ${location.id}:`, error);
-    return location.photo_url;
+    return toPhotoLink(location.photo_url);
   }
 
   // expires_at stays as it was: only the photo is new, not the rest of the place
@@ -66,12 +67,12 @@ export async function getFreshPhotoUrls(
 
   const entries = await Promise.all(
     [...byId.values()].map(async (location): Promise<[string, string | null]> => {
-      if (!isOld(location)) return [location.id, location.photo_url];
+      if (!isOld(location)) return [location.id, toPhotoLink(location.photo_url)];
       try {
         return [location.id, await renewPhoto(location)];
       } catch (error) {
         console.warn(`Failed to renew photo of location ${location.id}:`, error);
-        return [location.id, location.photo_url];
+        return [location.id, toPhotoLink(location.photo_url)];
       }
     })
   );
