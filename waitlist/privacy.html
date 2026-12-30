@@ -148,7 +148,8 @@
         <li><strong>Account information:</strong> Email address and display name when you create an account.</li>
         <li><strong>Content you provide:</strong> Reel URLs you submit, trips you create, places you save, and itineraries you build.</li>
         <li><strong>Chat messages:</strong> Messages you send to Scout AI to help plan your trips.</li>
-        <li><strong>Authentication data:</strong> If you sign in with Google, we receive your name and email from your Google account.</li>
+        <li><strong>Authentication data:</strong> If you sign in with Google, we receive your name and email from your Google account. If you sign in with Apple, we receive the name and email you choose to share.</li>
+        <li><strong>Usage data:</strong> Basic actions in the app (such as opening it, signing in, or creating a trip), linked to your account ID, along with device information such as model, operating system, and app version.</li>
       </ul>
     </div>
 
@@ -166,7 +167,7 @@
 
     <div class="section">
       <h2>Third-Party AI Services &amp; Data Sharing</h2>
-      <p>Reelify uses the following third-party AI and platform services to operate its core features. The table below describes exactly what data leaves your device and to whom it is sent.</p>
+      <p>Reelify uses the following third-party AI and platform services to operate its core features. The list below describes exactly what data leaves your device and to whom it is sent.</p>
       <ul>
         <li><strong>Supabase:</strong> Authentication and database storage. Your account credentials, trips, itineraries, and saved places are stored here.</li>
         <li>
@@ -178,21 +179,25 @@
         <li>
           <strong>Google Places API (geocoding &amp; place search):</strong> Location names extracted from reels, and search queries you type in the location search modal, are sent to Google Places API to resolve coordinates and place details. No personal information is included in these requests. Google's privacy policy applies: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">https://policies.google.com/privacy</a>.
         </li>
+        <li>
+          <strong>PostHog (analytics):</strong> The usage data described above is sent to PostHog so we can understand how the app is used and improve it. PostHog also receives your IP address, which can indicate your approximate location. We do not send PostHog your email address, display name, chat messages, or the content of your trips, and we do not use this data for advertising or to track you across other apps. PostHog's privacy policy applies: <a href="https://posthog.com/privacy" target="_blank" rel="noopener noreferrer">https://posthog.com/privacy</a>.
+        </li>
       </ul>
       <p>We do not include your email address, display name, or account ID in the requests we send to OpenAI, Anthropic, or Google for AI processing. Please avoid typing sensitive personal information in chat messages, trip names, or notes.</p>
     </div>
 
     <div class="section">
       <h2>AI Feature Consent</h2>
-      <p>Before Reelify sends any reel audio or chat messages to third-party AI services, the app presents an explicit in-app consent prompt that explains that:</p>
+      <p>Before Reelify sends any of your data to third-party AI services, the app presents an explicit in-app consent prompt that explains that:</p>
       <ul>
-        <li>Reel audio, transcripts, and chat messages will be shared with third-party AI services</li>
-        <li>Those services are used to extract locations and to power Scout AI</li>
-        <li>Your personal account information (email, name) is not shared with them</li>
+        <li>Reel audio is sent to OpenAI</li>
+        <li>Reel transcripts, captions, and video images, your Scout AI messages, and the trips and places needed to answer you are sent to Anthropic (Claude)</li>
+        <li>This data is used to find places in your reels and to power Scout AI</li>
+        <li>Your email and name are never sent to them</li>
       </ul>
-      <p>The prompt links to this policy, which names each provider in the section above.</p>
+      <p>The prompt links to this policy.</p>
       <p>You may decline consent. If you do, you can still use Reelify's non-AI features, including creating and managing trips, building itineraries manually, and saving places. AI-powered features (reel processing and Scout AI chat) will be unavailable until consent is granted.</p>
-      <p>Your current consent status is visible and can be changed at any time in the <strong>Profile</strong> tab under <strong>Settings</strong>.</p>
+      <p>You can turn this permission on or off at any time with the <strong>AI Data Sharing</strong> switch in the <strong>Profile</strong> tab. When you turn it off, Reelify stops sending your data to these AI services.</p>
     </div>
 
     <div class="section">
