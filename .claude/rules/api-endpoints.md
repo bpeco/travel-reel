@@ -13,7 +13,7 @@ Errors:   400 (invalid URL), 401, 403, 409 (duplicate), 422 (not travel), 429 (r
 ```
 - Validates URL (TikTok/Instagram regex), trip ownership, monthly limit (10/month free), uniqueness
 - Deduplication: if URL already processed elsewhere, reuses transcript + extractions (isReusing flag)
-- 5-tier content pipeline: manual subs > auto subs > Whisper > vision extraction > carousel description
+- 5-tier content pipeline: manual subs > auto subs > audio transcription > vision extraction > carousel description
 
 **GET /job/:id** -- Poll processing status
 ```

@@ -45,10 +45,10 @@ Both `destination-guide` and `city-guide` route through the recommendations extr
 
 In `process-reel.ts` / `ytdlp.service.ts` / `vision.service.ts`:
 
-1. **Tier 1:** Manual subtitles available -> use directly (skip Whisper)
-2. **Tier 2:** Auto-generated subtitles -> use them + run Whisper (combine)
-3. **Tier 3:** No subtitles -> Whisper transcription only
-4. **Tier 4:** Music video (Whisper returns < 15 words, no subs) -> vision pipeline: ffmpeg extracts frames (1/sec, max 30), gpt-4.1-mini reads overlay text from frames
+1. **Tier 1:** Manual subtitles available -> use directly (skip transcription)
+2. **Tier 2:** Auto-generated subtitles -> use them + transcribe the audio (combine); if nobody speaks, the auto subs are the transcript
+3. **Tier 3:** No subtitles -> audio transcription only (gpt-transcribe)
+4. **Tier 4:** Music video (transcription returns < 15 words or nothing, no subs) -> vision pipeline: ffmpeg extracts frames (1/sec, max 30), Claude reads overlay text from frames
 5. **Tier 5:** Carousel content (`contentType === 'carousel'`) -> use post description directly (no audio/video)
 
 yt-dlp now also captures `description`, `title`, and `contentType` metadata, passed to classification + extraction as supplementary context.
@@ -61,7 +61,7 @@ If a reel URL was already processed successfully in another trip:
 - Backend copies existing transcript + reel_locations instead of re-downloading/re-processing
 - Progress updates include `isReusing: true` flag
 - Still creates trip_reels junction and increments user's monthly count
-- Saves API costs (Whisper + gpt-4.1-mini)
+- Saves API costs (transcription + Claude)
 
 ## PendingItineraryContext
 

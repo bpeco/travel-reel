@@ -4,16 +4,18 @@
 
 - **Runtime:** Python / FastAPI (separate service from Node.js backend)
 - **Framework:** LangGraph StateGraph (start -> agent -> tools -> agent loop -> end)
-- **Main model:** gpt-4.1-mini with tool binding (temperature 0.5)
-- **Summarization model:** gpt-4o-mini (temperature 0, max_tokens 300)
+- **Model:** claude-haiku-5-5 for everything (`SCOUT_MODEL` in `app/config.py`, client in `app/agent/llm.py`)
+  - Agent: tool binding, adaptive thinking, max_tokens 8000 (thinking counts toward it)
+  - Summarization (max_tokens 300) and guardrails (16 and 150): thinking off
+- **Claude message rules:** system messages only at the start (app notes go as `HumanMessage`), the conversation can't end with an assistant message, no `temperature`, and replies are read with `message.text`
 - **State:** messages, userId, activeTripId, activeTripName, isDraftMode
 
 ## Communication Pattern
 
 Node.js backend proxies `/chat` requests to Python service:
 - Passes `Authorization` header for JWT validation
-- Adds `X-User-Id` internal header
-- Python service trusts `X-User-Id` for internal calls only
+- Adds `X-User-Id` and `X-Internal-Secret` internal headers
+- Python service trusts `X-User-Id` only when `X-Internal-Secret` matches `INTERNAL_API_SECRET`
 
 ## Tools (9)
 
@@ -32,7 +34,7 @@ Node.js backend proxies `/chat` requests to Python service:
 ## Sessions
 
 - In-memory Map with **30-minute TTL**
-- **15-message window** with automatic summarization via gpt-4o-mini
+- **15-message window** with automatic summarization via Claude
 - Cleanup every 5 minutes
 - Sessions keyed by sessionId (UUID generated on first message)
 
@@ -41,9 +43,9 @@ Node.js backend proxies `/chat` requests to Python service:
 1. **Prompt injection detection** (regex, ~0ms): instruction overrides, persona hijacking, delimiter injection
 2. **Harmful content blocking** (regex, ~0ms): code generation, medical/legal/financial advice — checked BEFORE travel keywords
 3. **Travel topic fast-path** (regex, ~0ms): if obviously travel-related, skip LLM
-4. **Topic classification** (gpt-4o-mini, ~200ms): only called when regex fast-path doesn't match; fails open
+4. **Topic classification** (Claude): only called when regex fast-path doesn't match; fails open
 
-Also includes `generate_deflection_message()` (gpt-4o-mini) for localized rejection messages in user's language.
+Also includes `generate_deflection_message()` (Claude) for localized rejection messages in user's language.
 Input sanitization: zero-width chars, whitespace normalization.
 
 ## Rate Limiting (per-user, sliding window)

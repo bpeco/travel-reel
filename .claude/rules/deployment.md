@@ -70,21 +70,27 @@ PORT
 NODE_ENV
 SUPABASE_URL
 SUPABASE_SERVICE_ROLE_KEY
-OPENAI_API_KEY
+OPENAI_API_KEY               # Audio transcription only
+ANTHROPIC_API_KEY            # Classification, extraction and vision
 GOOGLE_PLACES_API_KEY
 APPLE_CLIENT_ID              # Apple Sign-In
 APPLE_TEAM_ID
 APPLE_KEY_ID
 APPLE_PRIVATE_KEY
-SCOUT_API_URL                # Python service URL for chat proxy
+SCOUT_API_URL                # Python service URL for chat proxy (required)
+INTERNAL_API_SECRET          # Same value in both services (required)
+YTDLP_COOKIES_BASE64         # Optional
+DISABLE_REEL_LIMIT           # Leave unset: any non-empty value, even "false", removes the monthly limit
 ```
 
 ### Python Backend (backend-python/.env)
 ```
 SUPABASE_URL
 SUPABASE_SERVICE_ROLE_KEY
-OPENAI_API_KEY
+SUPABASE_JWT_SECRET
+ANTHROPIC_API_KEY
 GOOGLE_PLACES_API_KEY
+INTERNAL_API_SECRET          # Same value as the Node backend
 ```
 
 ## Analytics

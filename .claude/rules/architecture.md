@@ -67,6 +67,7 @@ backend/                             # Node.js API (Fastify 5.2.1)
 │   ├── index.ts                     # Entry point (yt-dlp check + server start)
 │   ├── app.ts                       # Fastify setup: CORS, health check, all route registrations
 │   ├── config/env.ts                # Zod env validation
+│   ├── config/models.ts             # AI model names (TEXT_MODEL, TRANSCRIPTION_MODEL)
 │   ├── middleware/auth.ts           # JWT auth middleware (Supabase)
 │   ├── routes/
 │   │   ├── process-reel.ts          # POST /process-reel
@@ -79,10 +80,11 @@ backend/                             # Node.js API (Fastify 5.2.1)
 │   ├── services/
 │   │   ├── job.service.ts           # In-memory job store (24h TTL, hourly cleanup)
 │   │   ├── ytdlp.service.ts         # Video download + subtitle detection + metadata
-│   │   ├── whisper.service.ts       # OpenAI Whisper transcription
-│   │   ├── vision.service.ts        # Frame extraction (ffmpeg) + gpt-4.1-mini overlay text reading
-│   │   ├── classification.service.ts # gpt-4.1-mini reel type classification (5 types)
-│   │   ├── location-extraction.service.ts # gpt-4.1-mini function calling (5 extraction types)
+│   │   ├── whisper.service.ts       # OpenAI transcription (gpt-transcribe)
+│   │   ├── anthropic.service.ts     # Claude client + callTool helper (forced tool call)
+│   │   ├── vision.service.ts        # Frame extraction (ffmpeg, max 1920 px) + Claude overlay text reading
+│   │   ├── classification.service.ts # Claude reel type classification (5 types)
+│   │   ├── location-extraction.service.ts # Claude tool use (5 extraction types)
 │   │   ├── places.service.ts        # Google Places Text Search API v1
 │   │   ├── supabase.service.ts      # Database operations (service_role)
 │   │   ├── itinerary.service.ts     # Itinerary CRUD + route optimization
@@ -109,16 +111,17 @@ backend/                             # Node.js API (Fastify 5.2.1)
 backend-python/                      # Python API (Scout AI only)
 ├── app/
 │   ├── main.py                      # FastAPI entry + CORS
-│   ├── config.py                    # Pydantic settings
+│   ├── config.py                    # Pydantic settings + SCOUT_MODEL
 │   ├── middleware/auth.py           # JWT auth (trusts X-User-Id from Node proxy)
 │   ├── routes/chat.py               # POST /chat endpoint
 │   ├── services/
 │   │   ├── supabase_service.py      # Database operations
 │   │   └── places_service.py        # Google Places search
 │   ├── agent/
-│   │   ├── graph.py                 # LangGraph StateGraph (gpt-4.1-mini)
+│   │   ├── llm.py                   # create_llm(): Claude client for Scout
+│   │   ├── graph.py                 # LangGraph StateGraph (Claude Haiku 5.5)
 │   │   ├── state.py                 # AgentState TypedDict
-│   │   ├── session.py               # In-memory sessions (30-min TTL, gpt-4o-mini summarization)
+│   │   ├── session.py               # In-memory sessions (30-min TTL, Claude summarization)
 │   │   ├── prompts.py               # System prompt
 │   │   ├── actions.py               # Execute confirmed batch mutations
 │   │   ├── guardrails.py            # Hybrid guardrails (regex + LLM topic classification)
@@ -131,16 +134,16 @@ backend-python/                      # Python API (Scout AI only)
 ├── tests/                           # pytest: unit/ + integration/
 ├── Dockerfile                       # Python 3.11-slim + uvicorn
 ├── railway.json                     # Railway: Dockerfile + uvicorn start command
-└── pyproject.toml                   # Python >= 3.11, fastapi, langgraph, langchain-openai, supabase
+└── pyproject.toml                   # Python >= 3.11, fastapi, langgraph, langchain-anthropic, supabase
 ```
 
 ## External API Configuration
 
 | API | Model/Version | Cost |
 |-----|--------------|------|
-| OpenAI Whisper | whisper-1, max 25MB | ~$0.006/min |
-| OpenAI (extraction + classification + Scout agent + vision) | gpt-4.1-mini | ~$0.002/reel, ~$0.001/chat |
-| OpenAI (session summarization + guardrail topic classification) | gpt-4o-mini | Minimal |
+| OpenAI (transcription only) | gpt-transcribe, max 25MB | ~$0.006/min |
+| Anthropic (extraction + classification + vision) | claude-haiku-5-5 | ~$0.004/reel (max seen $0.0095) |
+| Anthropic (Scout agent + session summarization + guardrails) | claude-haiku-5-5 | $0.10 / $0.50 per MTok in/out, 5x above 100K prompt tokens |
 | Google Places Text Search API v1 | With country bounding box bias | ~$0.034/lookup |
 | Google Places Autocomplete | Frontend search modal | Per-request |
 
