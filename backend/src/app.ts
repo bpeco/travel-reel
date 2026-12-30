@@ -1,4 +1,4 @@
-import Fastify, { FastifyInstance } from 'fastify';
+import Fastify, { FastifyInstance, FastifyRequest } from 'fastify';
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
 import { processReelRoute } from './routes/process-reel';
@@ -9,6 +9,12 @@ import { chatRoute } from './routes/chat';
 import { placesRoute } from './routes/places';
 import { accountRoute } from './routes/account';
 import { sanitizeErrorMessage } from './utils/error-sanitizer';
+
+/** Railway's proxy puts the client IP in X-Real-IP; request.ip is the proxy itself. */
+function getClientIp(request: FastifyRequest): string {
+  const realIp = request.headers['x-real-ip'];
+  return typeof realIp === 'string' && realIp ? realIp : request.ip;
+}
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
@@ -28,7 +34,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     await app.register(rateLimit, {
       max: 60,
       timeWindow: '1 minute',
-      keyGenerator: (request) => request.userId || request.ip,
+      // Runs after authMiddleware (also a preHandler), so request.userId is already set
+      hook: 'preHandler',
+      keyGenerator: (request) => request.userId || getClientIp(request),
       errorResponseBuilder: () => ({
         statusCode: 429,
         error: 'Too Many Requests',

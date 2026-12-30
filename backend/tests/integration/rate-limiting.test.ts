@@ -12,10 +12,10 @@ process.env.INTERNAL_API_SECRET = 'test-internal-secret';
 
 const TEST_USER_ID = '660e8400-e29b-41d4-a716-446655440000';
 
-// Mock auth middleware to pass through with a test userId
+// Mock auth middleware to pass through with a test userId (x-test-user overrides it)
 jest.mock('../../src/middleware/auth', () => ({
-  authMiddleware: jest.fn(async (request: Record<string, unknown>) => {
-    request.userId = TEST_USER_ID;
+  authMiddleware: jest.fn(async (request: { userId?: string; headers: Record<string, string | undefined> }) => {
+    request.userId = request.headers['x-test-user'] ?? TEST_USER_ID;
   }),
   resetAuthClient: jest.fn(),
 }));
@@ -233,6 +233,41 @@ describe('Rate limiting', () => {
 
       expect(res.statusCode).toBe(429);
       expect(res.headers['retry-after']).toBeDefined();
+    });
+  });
+
+  // Behind Railway's proxy every request shares the same socket IP
+  describe('limits are not shared between clients', () => {
+    const submitReel = (user: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/process-reel',
+        headers: { 'x-test-user': user },
+        payload: {
+          url: 'https://www.tiktok.com/@user/video/1234',
+          tripId: VALID_UUID,
+        },
+      });
+
+    const health = (ip: string) =>
+      app.inject({ method: 'GET', url: '/health', headers: { 'x-real-ip': ip } });
+
+    it('should count each authenticated user separately', async () => {
+      for (let i = 0; i < 5; i++) {
+        expect((await submitReel('user-a')).statusCode).toBe(202);
+      }
+      expect((await submitReel('user-a')).statusCode).toBe(429);
+
+      expect((await submitReel('user-b')).statusCode).toBe(202);
+    });
+
+    it('should count each client IP separately on routes without auth', async () => {
+      for (let i = 0; i < 60; i++) {
+        expect((await health('203.0.113.1')).statusCode).toBe(200);
+      }
+      expect((await health('203.0.113.1')).statusCode).toBe(429);
+
+      expect((await health('203.0.113.2')).statusCode).toBe(200);
     });
   });
 });
