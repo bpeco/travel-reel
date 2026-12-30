@@ -278,7 +278,8 @@ async function processReel(
             step: 'Transcribing audio...',
             percent: 50,
           });
-          transcript = await transcribeAudio(audioPath!);
+          // No speech found: the auto-subs are all we have
+          transcript = (await transcribeAudio(audioPath!)) || (subtitleText ?? '');
           subtitlesForContext = subtitleText ?? undefined;
           console.log(`[Subtitles] Tier 2 — auto-subs (${subtitleText ? subtitleText.split(/\s+/).length : 0} words), combining with Whisper`);
           break;

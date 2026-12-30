@@ -1,6 +1,7 @@
 import OpenAI from 'openai';
 import * as fs from 'fs';
 import { getEnv } from '../config/env';
+import { TRANSCRIPTION_MODEL } from '../config/models';
 import { withRetry } from '../utils/retry';
 
 let _openai: OpenAI | null = null;
@@ -12,26 +13,20 @@ function getOpenAI(): OpenAI {
   return _openai;
 }
 
+/** Transcribe an audio file. Returns '' when nobody speaks, e.g. music-only reels. */
 export async function transcribeAudio(audioPath: string): Promise<string> {
-  const fileStream = fs.createReadStream(audioPath);
-
-  const transcript = await withRetry(
+  return withRetry(
     async () => {
       const response = await getOpenAI().audio.transcriptions.create({
-        model: 'whisper-1',
-        file: fileStream,
-        response_format: 'text',
+        model: TRANSCRIPTION_MODEL,
+        // A stream can only be read once, so each attempt needs its own
+        file: fs.createReadStream(audioPath),
+        response_format: 'json',
       });
-      return response as unknown as string;
+      return response.text.trim();
     },
     { maxAttempts: 3, baseDelayMs: 2000 }
   );
-
-  if (!transcript || transcript.trim().length === 0) {
-    throw new Error('Transcription returned empty result');
-  }
-
-  return transcript.trim();
 }
 
 /** Reset client (for testing) */

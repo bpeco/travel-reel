@@ -143,6 +143,12 @@ const whisperService = jest.requireMock(
   resetWhisperClient: jest.Mock;
 };
 
+const visionService = jest.requireMock(
+  '../../src/services/vision.service'
+) as {
+  extractOverlayText: jest.Mock;
+};
+
 const VALID_TIKTOK_URL = 'https://www.tiktok.com/@user/video/1234567890';
 const VALID_INSTAGRAM_URL = 'https://www.instagram.com/reel/ABC123/';
 const VALID_TRIP_ID = '550e8400-e29b-41d4-a716-446655440000';
@@ -473,6 +479,49 @@ describe('API Routes', () => {
       // Whisper SHOULD have been called (tier 2 uses Whisper + subs as context)
       expect(whisperService.transcribeAudio).toHaveBeenCalledWith('/tmp/test-audio.mp3');
       expect(body.result.subtitleTier).toBe('auto');
+    });
+
+    it('should read the video frames when nobody speaks (tier 4)', async () => {
+      whisperService.transcribeAudio.mockResolvedValueOnce('');
+      const overlay = 'Day 1 Colosseum, Trevi Fountain, Pantheon and Piazza Navona in Rome Italy';
+      visionService.extractOverlayText.mockResolvedValueOnce(overlay);
+
+      const res = await app.inject({
+        method: 'POST',
+        url: '/process-reel',
+        payload: { url: VALID_TIKTOK_URL, tripId: VALID_TRIP_ID },
+      });
+      const { jobId } = res.json();
+      await new Promise((r) => setTimeout(r, 300));
+
+      const body = (await app.inject({ method: 'GET', url: `/job/${jobId}` })).json();
+      expect(body.status).toBe('completed');
+      expect(body.result.transcript).toContain(overlay);
+    });
+
+    it('should use the auto-subs as transcript when nobody speaks (tier 2)', async () => {
+      whisperService.transcribeAudio.mockResolvedValueOnce('');
+      ytdlpService.downloadAudio.mockResolvedValueOnce({
+        audioPath: '/tmp/test-audio.mp3',
+        subtitleTier: 'auto',
+        subtitleText: 'Colosseum and Trevi Fountain in Rome',
+        description: '',
+        title: '',
+        contentType: 'video',
+        cleanup: jest.fn().mockResolvedValue(undefined),
+      });
+
+      const res = await app.inject({
+        method: 'POST',
+        url: '/process-reel',
+        payload: { url: VALID_TIKTOK_URL, tripId: VALID_TRIP_ID },
+      });
+      const { jobId } = res.json();
+      await new Promise((r) => setTimeout(r, 300));
+
+      const body = (await app.inject({ method: 'GET', url: `/job/${jobId}` })).json();
+      expect(body.status).toBe('completed');
+      expect(body.result.transcript).toBe('Colosseum and Trevi Fountain in Rome');
     });
 
     it('should reuse existing reel data when URL was already processed', async () => {
