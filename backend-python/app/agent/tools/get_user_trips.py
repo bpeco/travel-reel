@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import json
+import logging
 
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 
 from app.services import supabase_service
+
+logger = logging.getLogger(__name__)
 
 
 @tool
@@ -23,5 +26,6 @@ async def get_user_trips(config: RunnableConfig) -> str:
     try:
         trips = await supabase_service.get_user_trips(user_id)
         return json.dumps({"trips": trips})
-    except Exception as e:
-        return json.dumps({"error": str(e)})
+    except Exception:
+        logger.exception("Tool error in get_user_trips")
+        return json.dumps({"error": "Failed to process request. Please try again."})

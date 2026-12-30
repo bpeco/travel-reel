@@ -10,6 +10,7 @@ import {
   saveReelLocation,
 } from '../services/supabase.service';
 import { geocodeLocation } from '../services/places.service';
+import { sanitizeErrorMessage } from '../utils/error-sanitizer';
 
 const AddLocationRequestSchema = z.object({
   name: z.string().min(1, 'Location name is required').max(200),
@@ -17,7 +18,15 @@ const AddLocationRequestSchema = z.object({
 });
 
 export async function locationsRoute(app: FastifyInstance): Promise<void> {
-  app.post('/reels/:reelId/locations', { preHandler: authMiddleware }, async (request, reply) => {
+  app.post('/reels/:reelId/locations', {
+    preHandler: authMiddleware,
+    config: {
+      rateLimit: {
+        max: 20,
+        timeWindow: '1 minute',
+      },
+    },
+  }, async (request, reply) => {
     const { reelId } = request.params as { reelId: string };
 
     // Validate reelId is UUID
@@ -101,9 +110,8 @@ export async function locationsRoute(app: FastifyInstance): Promise<void> {
         },
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
       app.log.error({ error, reelId, name }, 'Failed to add location');
-      return reply.status(500).send({ error: message });
+      return reply.status(500).send({ error: sanitizeErrorMessage(error) });
     }
   });
 }

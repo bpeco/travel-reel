@@ -125,9 +125,9 @@ async def add_stop_to_itinerary(
                 "country": resolved_country,
                 "google_place_id": place_id,
             })
-        except Exception as e:
-            logger.error("[add_stop tool] Failed to upsert location: place=%s placeId=%s error=%s", place_name, place_id, e)
-            return json.dumps({"error": f"Failed to cache location: {e}"})
+        except Exception:
+            logger.exception("Tool error in add_stop upsert_location for place=%s", place_name)
+            return json.dumps({"error": "Failed to process request. Please try again."})
 
         # Use resolved values
         lat = resolved_lat

@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import json
+import logging
 
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 
 from app.agent.rate_limiter import search_places_rate_limiter
 from app.services import places_service
+
+logger = logging.getLogger(__name__)
 
 
 @tool
@@ -38,5 +41,6 @@ async def search_nearby_places(
                 "message": "No places found for that query. Try a different search term."
             })
         return json.dumps({"places": results})
-    except Exception as e:
-        return json.dumps({"error": str(e)})
+    except Exception:
+        logger.exception("Tool error in search_nearby_places")
+        return json.dumps({"error": "Failed to process request. Please try again."})

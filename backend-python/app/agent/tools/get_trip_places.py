@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import json
+import logging
 
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 
 from app.services import supabase_service
+
+logger = logging.getLogger(__name__)
 
 
 @tool
@@ -30,5 +33,6 @@ async def get_trip_places(trip_id: str, category: str | None = None, config: Run
         if not places:
             return json.dumps({"places": [], "message": "No saved places found for this trip."})
         return json.dumps({"places": places, "count": len(places)})
-    except Exception as e:
-        return json.dumps({"error": str(e)})
+    except Exception:
+        logger.exception("Tool error in get_trip_places")
+        return json.dumps({"error": "Failed to process request. Please try again."})

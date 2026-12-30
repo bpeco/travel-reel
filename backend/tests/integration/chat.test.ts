@@ -91,7 +91,7 @@ describe('POST /chat (proxy to Python Scout)', () => {
     expect(body.error).toContain('temporarily unavailable');
   });
 
-  it('should forward confirmAction payload to Python service', async () => {
+  it('should forward confirmActions payload to Python service', async () => {
     mockFetch.mockResolvedValueOnce({
       status: 200,
       json: async () => ({
@@ -102,18 +102,20 @@ describe('POST /chat (proxy to Python Scout)', () => {
 
     const payload = {
       message: 'confirmed',
-      sessionId: 'abc-123',
-      confirmAction: {
+      sessionId: '550e8400-e29b-41d4-a716-446655440001',
+      confirmActions: {
         confirmed: true,
-        action: {
-          type: 'add_stop',
-          description: 'Add Trattoria Mario',
-          params: {
-            itineraryId: '550e8400-e29b-41d4-a716-446655440000',
-            placeName: 'Trattoria Mario',
-            placeId: 'xyz',
+        actions: [
+          {
+            type: 'add_stop',
+            description: 'Add Trattoria Mario',
+            params: {
+              itineraryId: '550e8400-e29b-41d4-a716-446655440000',
+              placeName: 'Trattoria Mario',
+              placeId: 'xyz',
+            },
           },
-        },
+        ],
       },
     };
 
@@ -126,8 +128,8 @@ describe('POST /chat (proxy to Python Scout)', () => {
     expect(response.statusCode).toBe(200);
 
     const sentBody = JSON.parse(mockFetch.mock.calls[0][1].body);
-    expect(sentBody.confirmAction.confirmed).toBe(true);
-    expect(sentBody.confirmAction.action.type).toBe('add_stop');
+    expect(sentBody.confirmActions.confirmed).toBe(true);
+    expect(sentBody.confirmActions.actions[0].type).toBe('add_stop');
   });
 
   it('should forward tripContext to Python service', async () => {
@@ -160,5 +162,139 @@ describe('POST /chat (proxy to Python Scout)', () => {
     const sentBody = JSON.parse(mockFetch.mock.calls[0][1].body);
     expect(sentBody.tripContext.tripId).toBe('550e8400-e29b-41d4-a716-446655440000');
     expect(sentBody.tripContext.itineraryId).toBe('660e8400-e29b-41d4-a716-446655440000');
+  });
+
+  describe('Zod validation', () => {
+    it('should reject request with missing message', async () => {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/chat',
+        payload: {},
+      });
+
+      expect(response.statusCode).toBe(400);
+      const body = JSON.parse(response.body);
+      expect(body.error).toBe('Invalid request body');
+    });
+
+    it('should reject request with empty message', async () => {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/chat',
+        payload: { message: '' },
+      });
+
+      expect(response.statusCode).toBe(400);
+      const body = JSON.parse(response.body);
+      expect(body.error).toBe('Invalid request body');
+    });
+
+    it('should reject message exceeding 2000 characters', async () => {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/chat',
+        payload: { message: 'a'.repeat(2001) },
+      });
+
+      expect(response.statusCode).toBe(400);
+      const body = JSON.parse(response.body);
+      expect(body.error).toBe('Invalid request body');
+    });
+
+    it('should reject invalid sessionId format', async () => {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/chat',
+        payload: { message: 'Hello', sessionId: 'not-a-uuid' },
+      });
+
+      expect(response.statusCode).toBe(400);
+      const body = JSON.parse(response.body);
+      expect(body.error).toBe('Invalid request body');
+    });
+
+    it('should reject invalid tripContext.tripId format', async () => {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/chat',
+        payload: {
+          message: 'Hello',
+          tripContext: { tripId: 'not-a-uuid' },
+        },
+      });
+
+      expect(response.statusCode).toBe(400);
+      const body = JSON.parse(response.body);
+      expect(body.error).toBe('Invalid request body');
+    });
+
+    it('should reject confirmActions with missing confirmed field', async () => {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/chat',
+        payload: {
+          message: 'confirmed',
+          confirmActions: { actions: [] },
+        },
+      });
+
+      expect(response.statusCode).toBe(400);
+    });
+
+    it('should accept valid message-only request', async () => {
+      mockFetch.mockResolvedValueOnce({
+        status: 200,
+        json: async () => ({ response: 'ok', sessionId: 'abc' }),
+      });
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/chat',
+        payload: { message: 'Hello Scout!' },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('should strip unknown fields from the validated body', async () => {
+      mockFetch.mockResolvedValueOnce({
+        status: 200,
+        json: async () => ({ response: 'ok', sessionId: 'abc' }),
+      });
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/chat',
+        payload: {
+          message: 'Hello',
+          maliciousField: 'DROP TABLE users',
+          __proto__: { admin: true },
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      const sentBody = JSON.parse(mockFetch.mock.calls[0][1].body);
+      expect(sentBody.maliciousField).toBeUndefined();
+      expect(sentBody.message).toBe('Hello');
+    });
+  });
+
+  describe('SCOUT_API_URL env config', () => {
+    it('should use SCOUT_API_URL from validated env config', async () => {
+      mockFetch.mockResolvedValueOnce({
+        status: 200,
+        json: async () => ({ response: 'ok', sessionId: 'abc' }),
+      });
+
+      await app.inject({
+        method: 'POST',
+        url: '/chat',
+        payload: { message: 'Hello' },
+      });
+
+      const [url] = mockFetch.mock.calls[0];
+      expect(url).toBe('http://localhost:3001/chat');
+    });
   });
 });

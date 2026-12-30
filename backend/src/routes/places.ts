@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { authMiddleware } from '../middleware/auth';
 import { validateTripOwnership } from '../services/supabase.service';
+import { sanitizeErrorMessage } from '../utils/error-sanitizer';
 import {
   bulkSavePlaces,
   listTripPlaces,
@@ -76,9 +77,8 @@ export async function placesRoute(app: FastifyInstance): Promise<void> {
 
       return reply.status(201).send({ places: savedPlaces });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
       app.log.error({ error, tripId }, 'Failed to save trip places');
-      return reply.status(500).send({ error: message });
+      return reply.status(500).send({ error: sanitizeErrorMessage(error) });
     }
   });
 
@@ -117,9 +117,8 @@ export async function placesRoute(app: FastifyInstance): Promise<void> {
 
       return reply.status(200).send({ places });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
       app.log.error({ error, tripId }, 'Failed to list trip places');
-      return reply.status(500).send({ error: message });
+      return reply.status(500).send({ error: sanitizeErrorMessage(error) });
     }
   });
 
@@ -151,9 +150,8 @@ export async function placesRoute(app: FastifyInstance): Promise<void> {
 
       return reply.status(204).send();
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
       app.log.error({ error, tripId, id }, 'Failed to delete trip place');
-      return reply.status(500).send({ error: message });
+      return reply.status(500).send({ error: sanitizeErrorMessage(error) });
     }
   });
 }

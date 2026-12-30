@@ -101,9 +101,9 @@ async def create_itinerary(
     # Fetch location data for all location_ids
     try:
         locations = await supabase_service.get_locations_by_ids(location_ids)
-    except Exception as e:
-        logger.error("[create_itinerary tool] Failed to fetch locations: %s", e)
-        return json.dumps({"error": f"Failed to fetch location data: {e}"})
+    except Exception:
+        logger.exception("Tool error in create_itinerary fetch_locations")
+        return json.dumps({"error": "Failed to process request. Please try again."})
 
     # Validate all locations were found
     if len(locations) != len(location_ids):
