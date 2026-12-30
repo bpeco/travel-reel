@@ -108,6 +108,18 @@ describe('Ytdlp Service', () => {
       expect(typeof result.cleanup).toBe('function');
     });
 
+    it('should pass the URL as an argument, never inside the Python code', async () => {
+      mockExecFile.mockResolvedValue({ stdout: '/tmp/video.mp4\n' });
+      const url = "https://www.instagram.com/reel/abc/?x=\\');print(31337)#";
+
+      await downloadVideo(url);
+
+      const [, args] = mockExecFile.mock.calls[0];
+      expect(args[0]).toBe('-c');
+      expect(args[1]).not.toContain('31337');
+      expect(args.slice(2)).toContain(url);
+    });
+
     it('should throw when video download fails', async () => {
       mockExecFile.mockResolvedValue({
         stdout: '\n',

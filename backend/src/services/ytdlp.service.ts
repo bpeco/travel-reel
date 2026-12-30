@@ -195,18 +195,18 @@ export async function downloadVideo(url: string): Promise<{ videoPath: string; c
   try {
     const scriptPath = getScriptPath();
 
-    // Use Python to call the download_video function
+    // Values go as arguments: the URL comes from the user and must never be part of the code
     const pyCode = `
 import sys
-sys.path.insert(0, '${path.dirname(scriptPath).replace(/'/g, "\\'")}')
+script_dir, url, output_dir, cookie_file = sys.argv[1:5]
+sys.path.insert(0, script_dir)
 from download_audio import download_video
-result = download_video('${url.replace(/'/g, "\\'")}', '${tmpDir.replace(/'/g, "\\'")}', ${cookieFilePath ? `'${cookieFilePath.replace(/'/g, "\\'")}'` : 'None'})
-print(result or '')
+print(download_video(url, output_dir, cookie_file or None) or '')
 `.trim();
 
     const { stdout } = await execFileAsync(
       'python3',
-      ['-c', pyCode],
+      ['-c', pyCode, path.dirname(scriptPath), url, tmpDir, cookieFilePath ?? ''],
       { timeout: 180_000 }
     );
 
