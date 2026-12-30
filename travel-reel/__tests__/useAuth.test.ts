@@ -1,5 +1,6 @@
 import React from 'react';
 import { renderHook, act, waitFor } from '@testing-library/react-native';
+import { usePostHog } from 'posthog-react-native';
 import { mockSupabaseAuth, mockSupabaseFrom } from './setup';
 
 // Import setup to ensure mocks are registered
@@ -563,6 +564,25 @@ describe('useAuth hook', () => {
       user: { id: 'user-1', email: 'test@example.com' },
       access_token: 'token-1',
     };
+
+    it('identifies the user in analytics without the email', async () => {
+      const identify = jest.fn();
+      (usePostHog as jest.Mock).mockReturnValue({ capture: jest.fn(), identify, reset: jest.fn() });
+      let authChangeCallback: ((event: string, session: unknown) => void) | null = null;
+      mockSupabaseAuth.onAuthStateChange.mockImplementation((callback: (event: string, session: unknown) => void) => {
+        authChangeCallback = callback;
+        return { data: { subscription: { unsubscribe: jest.fn() } } };
+      });
+      mockSupabaseAuth.getSession.mockResolvedValue({ data: { session } });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.initialized).toBe(true));
+      await act(async () => {
+        authChangeCallback?.('SIGNED_IN', session);
+      });
+
+      expect(identify.mock.calls).toEqual([['user-1'], ['user-1']]);
+    });
 
     describe('revokeAIConsent', () => {
       let consentAt: string | null;

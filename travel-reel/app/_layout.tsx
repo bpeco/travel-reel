@@ -232,6 +232,8 @@ export default function RootLayout() {
           options={{
             host: posthogHost,
             enableSessionReplay: false,
+            // Flags are unused, and their request resends the email that 1.2.0 stored on the device
+            preloadFeatureFlags: false,
           }}
           autocapture={false}
         >

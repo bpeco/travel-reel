@@ -99,9 +99,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       let profile: Profile | null = null;
       if (session?.user) {
         profile = await fetchProfile(session.user.id);
-        posthogRef.current?.identify(session.user.id, {
-          ...(session.user.email ? { email: session.user.email } : {}),
-        });
+        posthogRef.current?.identify(session.user.id);
       }
 
       setState((prev) => ({
@@ -135,11 +133,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         actionLoading: false,
       }));
 
-      // Identify user in PostHog on session change
+      // Identify user in PostHog on session change (ID only, never the email)
       if (session?.user) {
-        posthogRef.current?.identify(session.user.id, {
-          ...(session.user.email ? { email: session.user.email } : {}),
-        });
+        posthogRef.current?.identify(session.user.id);
       }
 
       // Fetch profile in a detached async call - does NOT block the callback
